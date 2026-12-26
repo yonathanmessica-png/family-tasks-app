@@ -640,7 +640,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 
 
-    /* --- « Je m'en occupe » + calendrier + ajout vocal complet --- */
+    /* --- « Je m'en occupe » + calendrier + sans vocal --- */
     const ellaLogin = await req('/api/login', { method: 'POST', body: { username: 'ella', password: 'secret3' } });
     const ellaToken = ellaLogin.json.token;
     const claimTask = await req('/api/tasks', {
@@ -676,87 +676,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const claimDone = await req('/api/tasks/' + claimRecur.json.task.id, { method: 'PATCH', token: yairToken, body: { done: true } });
     check('je m’en occupe : reset à l’occurrence suivante', claimDone.status === 200 && claimDone.json.task.claim === null
       && claimDone.json.task.dueAt > claimRecur.json.task.dueAt, JSON.stringify(claimDone.json.task?.claim));
-    check('app.js : bouton je m’en occupe + calendrier + vocal complet FR/HE',
+    check('app.js : bouton je m’en occupe + calendrier, sans dictée vocale',
       (appJs.text.match(/claimBtn:/g) || []).length === 2
       && (appJs.text.match(/tabCalendar:/g) || []).length === 2
-      && appJs.text.includes("data-tab=\"calendrier\"") && appJs.text.includes('renderCalendar')
-      && appJs.text.includes('occurrencesInWeek') && appJs.text.includes('weekStartSunday')
-      && (appJs.text.match(/voiceFullBtn:/g) || []).length === 2
-      && appJs.text.includes('parseVoiceTask') && appJs.text.includes('voice-parse-btn'));
-    /* Parseur vocal FR + HE (fonction pure extraite de app.js) */
-    const voiceFn = appJs.text.match(/function parseVoiceTask[\s\S]*?\n}\n/)?.[0];
-    const parseVoiceTask = voiceFn ? eval('(' + voiceFn.replace('function parseVoiceTask', 'function') + ')') : null;
-    const voiceUsers = [
-      { id: 'y', name: 'Yonathan', nameFr: 'Yonathan', nameHe: 'יונתן' },
-      { id: 'd', name: 'Deborah', nameFr: 'Deborah', nameHe: 'דבורה' },
-      { id: 'ya', name: 'Yair', nameFr: 'Yair', nameHe: 'יאיר' },
-      { id: 'e', name: 'Ella', nameFr: 'Ella', nameHe: 'אלה' },
-    ];
-    const voiceNow = new Date(2026, 11, 26, 12, 35); // samedi
-    const vFr = parseVoiceTask && parseVoiceTask('Demain 17h, Yair récupère Liroy, rappel 30 minutes avant', voiceUsers, voiceNow);
-    check('vocal FR : demain 17h Yair rappel 30 min',
-      !!vFr && vFr.title === 'Récupère Liroy' && vFr.assigneeIds.join() === 'ya'
-      && new Date(vFr.dueAt).getDate() === 27 && new Date(vFr.dueAt).getHours() === 17
-      && vFr.reminderSpecs.join() === 'm30' && !vFr.recurrence, JSON.stringify(vFr));
-    const vHe = parseVoiceTask && parseVoiceTask('מחר בשעה 17 יאיר אוסף את לירוי, תזכורת 30 דקות לפני', voiceUsers, voiceNow);
-    check('vocal HE : מחר 17 יאיר תזכורת 30',
-      !!vHe && vHe.title === 'אוסף את לירוי' && vHe.assigneeIds.join() === 'ya'
-      && new Date(vHe.dueAt).getDate() === 27 && new Date(vHe.dueAt).getHours() === 17
-      && vHe.reminderSpecs.join() === 'm30', JSON.stringify(vHe));
-    const vWeekly = parseVoiceTask && parseVoiceTask('Tous les lundis et jeudis, Ella sort les poubelles à 19h, rappel 15 minutes avant', voiceUsers, voiceNow);
-    check('vocal FR : hebdo lundi+jeudi Ella 19h',
-      !!vWeekly && vWeekly.recurrence?.type === 'weekly' && vWeekly.recurrence.days.join() === '1,4'
-      && vWeekly.assigneeIds.join() === 'e' && vWeekly.title === 'Sort les poubelles', JSON.stringify(vWeekly));
-    const vWeeklyHe = parseVoiceTask && parseVoiceTask('כל יום שני ויום חמישי אלה מוציאה את הפח בשעה 19, תזכורת 15 דקות לפני', voiceUsers, voiceNow);
-    check('vocal HE : כל יום שני וחמישי אלה 19',
-      !!vWeeklyHe && vWeeklyHe.recurrence?.type === 'weekly' && vWeeklyHe.recurrence.days.join() === '1,4'
-      && vWeeklyHe.assigneeIds.join() === 'e' && vWeeklyHe.title === 'מוציאה את הפח', JSON.stringify(vWeeklyHe));
-    const vDaily = parseVoiceTask && parseVoiceTask('כל יום דבורה מכינה ארוחת ערב בשעה 18', voiceUsers, voiceNow);
-    check('vocal HE : כל יום = quotidien Deborah',
-      !!vDaily && vDaily.recurrence?.type === 'daily' && vDaily.assigneeIds.join() === 'd', JSON.stringify(vDaily));
-    const vAccent = parseVoiceTask && parseVoiceTask('Demain à 17h, Yair récupère Liroy, rappel 30 minutes avant', voiceUsers, voiceNow);
-    check('vocal FR : demain à 17h avec accents', !!vAccent && vAccent.hasDate && vAccent.hasTime
-      && vAccent.title === 'Récupère Liroy' && vAccent.assigneeIds.join() === 'ya'
-      && new Date(vAccent.dueAt).getHours() === 17 && vAccent.reminderSpecs.join() === 'm30', JSON.stringify(vAccent));
-    const vNoDate = parseVoiceTask && parseVoiceTask('Ella fait ses devoirs de mathématiques', voiceUsers, voiceNow);
-    check('vocal FR : sans date, ne pas écraser la date du formulaire', !!vNoDate && !vNoDate.hasDate && !vNoDate.hasTime
-      && vNoDate.assigneeIds.join() === 'e', JSON.stringify(vNoDate));
-    const vHours = parseVoiceTask && parseVoiceTask('Yair récupère Liroy demain à 17 heures, rappel 30 minutes avant', voiceUsers, voiceNow);
-    check('vocal FR : 17 heures, titre propre', !!vHours && vHours.title === 'Récupère Liroy', JSON.stringify(vHours));
-    check('vocal UI : champ texte dédié + retour compris',
-      appJs.text.includes('id="voice-text"') && appJs.text.includes('voiceUnderstood')
-      && (appJs.text.match(/voiceUnderstood:/g) || []).length === 2);
-    const vWords = parseVoiceTask && parseVoiceTask('Demain à dix-sept heures et demie, Yair récupère Liroy, rappelle-moi 30 minutes avant', voiceUsers, voiceNow);
-    check('vocal FR : dix-sept heures et demie', !!vWords && new Date(vWords.dueAt).getHours() === 17
-      && new Date(vWords.dueAt).getMinutes() === 30 && vWords.reminderSpecs.join() === 'm30', JSON.stringify(vWords));
-    check('vocal UI : dictée continue + Stop + relance auto',
-      appJs.text.includes('rec.continuous = true') && appJs.text.includes('voice-stop-btn')
-      && appJs.text.includes('setTimeout(startRec') && (appJs.text.match(/voiceStop:/g) || []).length === 2);
-    check('vocal UI : alternatives Chrome scorées prénoms + grammaire contexte',
-      appJs.text.includes('rec.maxAlternatives = 5') && appJs.text.includes('scoreAlt')
-      && appJs.text.includes('SpeechGrammarList') && appJs.text.includes("lang === 'he' ? 'he-IL' : 'fr-FR'"));
-    const vMulti = parseVoiceTask && parseVoiceTask('Pour qui ? Pour moi, Ella et Liroy et Yair. Allez chercher Liroy à 18h.', voiceUsers, voiceNow, 'y');
-    check('vocal FR : pour moi + Ella + Yair, Liroy dans le titre, 18h',
-      !!vMulti && vMulti.assigneeIds.join() === 'y,ya,e' && vMulti.title === 'Aller chercher Liroy'
-      && new Date(vMulti.dueAt).getHours() === 18, JSON.stringify(vMulti));
-    const vMulti2 = parseVoiceTask && parseVoiceTask('Pour Ella, Yair et Deborah, récupérer Leroy à 18h', voiceUsers, voiceNow, 'y');
-    check('vocal FR : Ella+Yair+Deborah, Leroy -> Liroy',
-      !!vMulti2 && vMulti2.assigneeIds.join() === 'd,ya,e' && /Liroy/.test(vMulti2.title)
-      && new Date(vMulti2.dueAt).getHours() === 18, JSON.stringify(vMulti2));
-    const vMultiHe = parseVoiceTask && parseVoiceTask('בשבילי, אלה ויאיר לאסוף את לירוי בשעה 18', voiceUsers, voiceNow, 'y');
-    check('vocal HE : בשבילי + אלה + יאיר',
-      !!vMultiHe && vMultiHe.assigneeIds.join() === 'y,ya,e'
-      && new Date(vMultiHe.dueAt).getHours() === 18, JSON.stringify(vMultiHe));
-    const vMishear = parseVoiceTask && parseVoiceTask('Pour moi, elle a et hier, aller chercher Leroy à 18h', voiceUsers, voiceNow, 'y');
-    check('vocal FR : mauvaises auditions elle a/hier dans liste pour',
-      !!vMishear && vMishear.assigneeIds.join() === 'y,ya,e' && vMishear.title === 'Aller chercher Liroy',
-      JSON.stringify(vMishear));
-    const vMonthly = parseVoiceTask && parseVoiceTask('Le 15 de chaque mois Yonathan paie les factures à 9h', voiceUsers, voiceNow);
-    check('vocal FR : mensuel le 15 Yonathan',
-      !!vMonthly && vMonthly.recurrence?.type === 'monthly' && vMonthly.recurrence.day === 15
-      && vMonthly.assigneeIds.join() === 'y' && new Date(vMonthly.dueAt).getDate() === 15, JSON.stringify(vMonthly));
-
-
+      && appJs.text.includes('data-tab="calendrier"') && appJs.text.includes('renderCalendar')
+      && !appJs.text.includes('voice-full-btn') && !appJs.text.includes('SpeechRecognition')
+      && !appJs.text.includes('mic-btn') && !appJs.text.includes('parseVoiceTask'));
     const delAdmin = await req('/api/tasks/' + taskId, { method: 'DELETE', token: adminToken });
     check('admin peut supprimer', delAdmin.status === 200);
 

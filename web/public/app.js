@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-20';
+const APP_VERSION = '2026-12-26-21';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -42,10 +42,6 @@ const STR = {
     admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille', tabProfile: 'Profil', profileTitle: 'Mon profil', tabCalendar: 'Calendrier', calendarTitle: 'Calendrier',
     claimBtn: 'Je m’en occupe', claimedBy: '{name} s’en occupe', claimRelease: 'Je ne m’en occupe plus', claimAssign: 'Assigner à…', claimNobody: 'Personne', claimYou: 'Tu t’en occupes',
     calPrev: 'Semaine précédente', calNext: 'Semaine suivante', calThisWeek: 'Cette semaine', calEmptyDay: 'Rien', calDetail: 'Détail de la tâche',
-    voiceFullBtn: 'Dicter toute la tâche', voiceFullNote: 'Ex. « Demain 17h, Yair récupère Liroy, rappel 30 minutes avant » ou « Tous les lundis, Ella sort les poubelles à 19h ». Le formulaire se remplit, tu vérifies, puis tu appuies sur Ajouter.',
-    voiceParseBtn: 'Remplir le formulaire depuis le texte', voiceParsed: 'Formulaire rempli depuis ta dictée. Vérifie tout, corrige si besoin, puis appuie sur Ajouter.',
-    voiceIosNote: 'Sur iPhone, dicte avec le micro 🎙️ du clavier dans le champ ci-dessous, puis appuie sur « Remplir le formulaire depuis le texte ».',
-    voiceTextPlaceholder: 'Écris ou dicte ici : Demain à 17h, Yair récupère Liroy, rappel 30 minutes avant', voiceUnderstood: '✅ Compris : {summary}. Vérifie le formulaire ci-dessous, corrige si besoin, puis appuie sur Ajouter.', voiceNoWho: '⚠️ Je n’ai pas reconnu pour qui. Choisis la personne ci-dessous.', voiceEmpty: '⚠️ Écris ou dicte d’abord la tâche dans le champ ci-dessus, puis appuie sur ce bouton.',
     today: 'Aujourd’hui', tomorrow: 'Demain', overdue: 'En retard', tapToChoose: 'Appuie pour changer',
     secWhat: 'La tâche', secWho: 'Pour qui ?', secWhen: 'Quand, et à quel rythme ?', secReminders: 'Les rappels',
     reminderExact: 'À l’heure même', reminderM10: '10 min avant', reminderM15: '15 min avant',
@@ -59,7 +55,7 @@ const STR = {
     newTask: 'Nouvelle tâche', editTask: 'Modifier la tâche', saveChanges: 'Enregistrer les changements',
     cancel: 'Annuler', edit: 'Modifier', taskUpdated: 'Changements enregistrés. Aucune notification envoyée',
     whatToDo: 'Quoi faire ?', titleFr: 'Titre en français (corrigeable)', titleHe: 'Titre en hébreu (corrigeable)', manualTitlesNote: 'Admin : corrige les titres FR/HE si la traduction automatique se trompe. Ta correction ne sera jamais écrasée.',
-    taskPlaceholder: 'Ex. Devoirs de maths, sortir les poubelles…', dictate: 'Dicter la tâche',
+    taskPlaceholder: 'Ex. Devoirs de maths, sortir les poubelles…',
     forWho: 'Pour qui ?', allFamily: 'Toute la famille', when: 'Quand ?',
     remindersLabel: 'Rappels (choisis-en plusieurs si tu veux)',
     checkExact: 'À l’heure même', checkM10: '10 min avant', checkM15: '15 min avant',
@@ -79,10 +75,6 @@ const STR = {
     taskDoneNext: 'Fait, bravo ! Prochaine fois : {when}',
     addTask: 'Ajouter la tâche',
     addTaskNote: 'Aucune notification à la création : les destinataires ne seront prévenus qu’aux rappels choisis, au jour et à l’heure convenus. La tâche est traduite automatiquement dans la langue de chacun.',
-    voiceAvailable: 'Appuie sur le micro et dicte la tâche.',
-    voiceUnavailable: 'Dictée directe non disponible dans ce navigateur : utilise le micro 🎙️ de ton clavier dans le champ ci-dessus.',
-    listening: 'Je t’écoute… parle, fais des pauses si tu veux, puis appuie sur ⏹ Stop quand tu as fini 🎙️', voiceStop: '⏹ Stop, j’ai fini', voiceNoted: 'Noté ! Tu peux corriger le texte si besoin.',
-    voiceNotHeard: 'Je n’ai pas entendu. Réessaie, ou utilise le micro du clavier.',
     errTaskTitle: 'Écris ou dicte la tâche d’abord.',
     errAssignees: 'Choisis pour qui est la tâche : une personne, plusieurs, ou toute la famille.',
     errDue: 'Choisis une date et une heure.', errDuePast: 'Cette heure est déjà passée aujourd’hui. Choisis une heure à venir.', adding: 'Ajout en cours…',
@@ -187,10 +179,6 @@ const STR = {
     admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה', tabProfile: 'פרופיל', profileTitle: 'הפרופיל שלי', tabCalendar: 'לוח שנה', calendarTitle: 'לוח שנה',
     claimBtn: 'אני מטפל/ת בזה', claimedBy: '{name} מטפל/ת בזה', claimRelease: 'אני כבר לא מטפל/ת בזה', claimAssign: 'להעביר אל…', claimNobody: 'אף אחד', claimYou: 'אתה מטפל/ת בזה',
     calPrev: 'שבוע קודם', calNext: 'שבוע הבא', calThisWeek: 'השבוע', calEmptyDay: 'אין כלום', calDetail: 'פרטי המשימה',
-    voiceFullBtn: 'הכתב את כל המשימה', voiceFullNote: 'לדוגמה « מחר בשעה 17 יאיר אוסף את לירוי, תזכורת 30 דקות לפני » או « כל יום שני אלה מוציאה את הפח בשעה 19 ». הטופס מתמלא, אתה בודק, ואז לוחץ על הוסף.',
-    voiceParseBtn: 'מלא את הטופס מהטקסט', voiceParsed: 'הטופס מולא מההכתבה שלך. בדוק הכול, תקן אם צריך, ואז לחץ על הוסף.',
-    voiceIosNote: 'באייפון, הכתב עם מיקרופון המקלדת 🎙️ בשדה למטה, ואז לחץ על « מלא את הטופס מהטקסט ».',
-    voiceTextPlaceholder: 'כתוב או הכתב כאן: מחר בשעה 17 יאיר אוסף את לירוי, תזכורת 30 דקות לפני', voiceUnderstood: '✅ הבנתי: {summary}. בדוק את הטופס למטה, תקן אם צריך, ואז לחץ על הוסף.', voiceNoWho: '⚠️ לא זיהיתי עבור מי. בחר את האדם למטה.', voiceEmpty: '⚠️ כתוב או הכתב קודם את המשימה בשדה למעלה, ואז לחץ על הכפתור.',
     today: 'היום', tomorrow: 'מחר', overdue: 'באיחור', tapToChoose: 'לחץ כדי לשנות',
     secWhat: 'המשימה', secWho: 'עבור מי?', secWhen: 'מתי, ובאיזה קצב?', secReminders: 'התזכורות',
     reminderExact: 'בדיוק בזמן', reminderM10: '10 דקות לפני', reminderM15: '15 דקות לפני',
@@ -204,7 +192,7 @@ const STR = {
     newTask: 'משימה חדשה', editTask: 'עריכת משימה', saveChanges: 'שמור שינויים',
     cancel: 'ביטול', edit: 'ערוך', taskUpdated: 'השינויים נשמרו. לא נשלחה התראה',
     whatToDo: 'מה צריך לעשות?', titleFr: 'כותרת בצרפתית (ניתן לתקן)', titleHe: 'כותרת בעברית (ניתן לתקן)', manualTitlesNote: 'מנהל: תקן את הכותרות בצרפתית/בעברית אם התרגום האוטומטי טועה. התיקון שלך לא יידרס לעולם.',
-    taskPlaceholder: 'לדוגמה שיעורי בית במתמטיקה, להוציא את הפח…', dictate: 'הכתב את המשימה',
+    taskPlaceholder: 'לדוגמה שיעורי בית במתמטיקה, להוציא את הפח…',
     forWho: 'עבור מי?', allFamily: 'כל המשפחה', when: 'מתי?',
     remindersLabel: 'תזכורות (אפשר לבחור כמה)',
     checkExact: 'בדיוק בזמן', checkM10: '10 דקות לפני', checkM15: '15 דקות לפני',
@@ -224,10 +212,6 @@ const STR = {
     taskDoneNext: 'בוצע, כל הכבוד! הפעם הבאה: {when}',
     addTask: 'הוסף את המשימה',
     addTaskNote: 'אין התראה ביצירת המשימה: הנמענים יקבלו הודעה רק בתזכורות שנבחרו, ביום ובשעה שנקבעו. המשימה מתורגמת אוטומטית לשפה של כל אחד.',
-    voiceAvailable: 'לחץ על המיקרופון והכתב את המשימה.',
-    voiceUnavailable: 'הכתבה ישירה לא זמינה בדפדפן הזה: השתמש במיקרופון 🎙️ של המקלדת בשדה למעלה.',
-    listening: 'אני מקשיב… דבר, אפשר לעצור באמצע, ואז לחץ על ⏹ עצור כשסיימת 🎙️', voiceStop: '⏹ עצור, סיימתי', voiceNoted: 'נרשם! אפשר לתקן את הטקסט אם צריך.',
-    voiceNotHeard: 'לא שמעתי. נסה שוב, או השתמש במיקרופון של המקלדת.',
     errTaskTitle: 'קודם כתוב או הכתב את המשימה.',
     errAssignees: 'בחר עבור מי המשימה: אדם אחד, כמה, או כל המשפחה.',
     errDue: 'בחר תאריך ושעה.', errDuePast: 'השעה הזו כבר עברה היום. בחר שעה עתידית.', adding: 'מוסיף…',
@@ -372,7 +356,6 @@ const ICONS = {
   cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
   repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2.5 3.5 3.5L17 9.5"/><path d="M20.5 6H8a4 4 0 0 0-4 4v1"/><path d="m7 21.5-3.5-3.5L7 14.5"/><path d="M3.5 18H16a4 4 0 0 0 4-4v-1"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>',
-  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
   eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>',
   eyeOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><path d="M9.9 6.2A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3.3 3.7M6 8.2A16.6 16.6 0 0 0 2.5 12S6 18 12 18c1.2 0 2.3-.2 3.3-.6"/></svg>',
   pencil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4Z"/><path d="m14.5 6.5 3 3"/></svg>',
@@ -901,268 +884,6 @@ function nextSensibleDue(now = new Date()) {
   }
   return d;
 }
-/* ---------------- Ajout vocal complet ----------------
-   « Demain 17h, Yair récupère Liroy, rappel 30 minutes avant »
-   « מחר בשעה 17 יאיר אוסף את לירוי, תזכורת 30 דקות לפני »
-   Le parseur remplit le formulaire pour relecture : il n'enregistre
-   JAMAIS tout seul. Fonction pure, testée en FR et en HE. */
-function parseVoiceTask(rawText, usersList, nowDate, currentUserId) {
-  const now = nowDate ? new Date(nowDate) : new Date();
-  let text = ' ' + String(rawText || '').trim() + ' ';
-  const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  let work = text;
-  const cut = (re) => { work = work.replace(re, ' '); };
-  const result = { title: '', assigneeIds: [], allFamily: false, dueAt: null,
-    recurrence: null, reminderSpecs: null, hasTime: false, hasDate: false };
-
-  /* Toute la famille */
-  if (/toute la famille|tout le monde|כל המשפחה|כולם/.test(norm(work))) {
-    result.allFamily = true;
-    cut(/toute la famille|tout le monde|כל המשפחה|כולם/gi);
-  }
-  /* Destinataires : TOUS les prénoms cités, FR/HE + variantes et
-     mauvaises auditions fréquentes de la reconnaissance vocale.
-     « Pour qui ? Pour moi, Ella et Liroy et Yair. Allez chercher
-     Liroy à 18h » -> moi + Ella + Yair (Liroy n'est pas membre,
-     il reste dans le titre). */
-  const variants = {
-    yonathan: ['yonathan', 'yonatan', 'jonathan', 'yonatane', 'יונתן'],
-    deborah: ['deborah', 'debora', 'devorah', 'דבורה', 'ודבורה'],
-    yair: ['yair', 'yaïr', 'yaire', 'יאיר', 'ויאיר'],
-    ella: ['ella', 'ela', 'אלה', 'ואלה'],
-  };
-  /* « pour moi » / « בשבילי » = la personne connectée */
-  if (currentUserId && /\bpour moi\b|\bmoi aussi\b|בשבילי|עבורי/.test(norm(work) + ' ' + work)) {
-    if (!result.assigneeIds.includes(currentUserId)) result.assigneeIds.push(currentUserId);
-    cut(/\bpour moi\b|\bmoi aussi\b|בשבילי|עבורי/gi);
-  }
-  for (const u of (usersList || [])) {
-    const names = new Set([u.name, u.nameFr, u.nameHe,
-      ...(variants[norm(u.name)] || []), ...(variants[norm(u.nameFr)] || [])].filter(Boolean));
-    let found = false;
-    for (const name of names) {
-      const escRe = String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      /* Frontières larges : point, point d'interrogation, etc.
-         (« …et Yair. » doit matcher Yair). Comparaison sans accents
-         pour Yaïr/Débora, en gardant le texte original pour le titre. */
-      const re = new RegExp('(^|[\\s,;:!?\\.])' + escRe + '(?=$|[\\s,;:!?\\.])', 'i');
-      const normRe = new RegExp('(^|[\\s,;:!?\\.])' + norm(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[\\s,;:!?\\.])', 'i');
-      if (re.test(work) || normRe.test(norm(work))) {
-        found = true;
-        work = work.replace(new RegExp('(^|[\\s,;:!?\\.])' + escRe + '(?=$|[\\s,;:!?\\.])', 'gi'), '$1 ');
-        /* Variante accentuée dans le texte : retirer par position normalisée */
-        if (normRe.test(norm(work))) {
-          const words = work.split(/(\s+)/);
-          for (let i = 0; i < words.length; i++) {
-            if (norm(words[i]).replace(/[^a-z\u0590-\u05ff]/g, '') === norm(name)) words[i] = ' ';
-          }
-          work = words.join('');
-        }
-      }
-    }
-    if (found && !result.assigneeIds.includes(u.id)) result.assigneeIds.push(u.id);
-  }
-  /* Mauvaises auditions dans une liste « pour … » : « elle a » pour
-     Ella, « hier » pour Yair — seulement après pour/et, pour ne pas
-     voler ces mots au titre dans les autres phrases. */
-  const ellaUser = (usersList || []).find((u) => norm(u.nameFr || u.name) === 'ella');
-  if (ellaUser && !result.assigneeIds.includes(ellaUser.id)
-      && (/\bpour\b[^.]*\belle a\b|\bet elle a\b|(^|[\s,])elle a(?=\s+(?:et|aller|chercher|recuperer))/.test(norm(work)))) {
-    result.assigneeIds.push(ellaUser.id);
-    cut(/\belle a\b/gi);
-  }
-  const yairUser = (usersList || []).find((u) => norm(u.nameFr || u.name) === 'yair');
-  if (yairUser && !result.assigneeIds.includes(yairUser.id)
-      && /\bpour\b[^.]*\bhier\b|\bet hier\b/.test(norm(work))) {
-    result.assigneeIds.push(yairUser.id);
-    cut(/\bhier\b/gi);
-  }
-  /* Ordre famille stable (ordre de usersList) dans le résumé */
-  result.assigneeIds.sort((a, b) =>
-    (usersList || []).findIndex((u) => u.id === a) - (usersList || []).findIndex((u) => u.id === b));
-
-  /* Rappels anticipés */
-  const reminders = [];
-  const low0 = norm(work);
-  const remMin = /(?:rappel|rappelle|previens|תזכורת|להזכיר)?\s*(\d{1,3})\s*(?:minutes?|min|דקות)\s*(?:avant|לפני)/.exec(low0)
-    || /(\d{1,3})\s*(?:minutes?|min|דקות)\s*(?:avant|לפני)/.exec(low0);
-  if (remMin) {
-    const m = Number(remMin[1]);
-    const kind = m <= 0 ? 'exact' : m <= 10 ? 'm10' : m <= 15 ? 'm15' : m <= 20 ? 'm20' : m <= 30 ? 'm30' : 'heure';
-    reminders.push(kind);
-    cut(new RegExp('(?:rappel|rappelle(?:-moi)?|previens(?:-moi)?|תזכורת|להזכיר)?\\s*' + m + '\\s*(?:minutes?|min|דקות)\\s*(?:avant|לפני)', 'gi'));
-  }
-  if (/une heure avant|1\s*heure avant|שעה לפני/.test(norm(work))) {
-    if (!reminders.includes('heure')) reminders.push('heure');
-    cut(/une heure avant|1\s*heure avant|שעה לפני/gi);
-  }
-  if (/veille|ערב לפני/.test(norm(work))) { reminders.push('veille'); cut(/(?:la\s+)?veille(?:\s+20\s*h)?|ערב לפני/gi); }
-  if (/matin\s*(?:7\s*h)?|בבוקר/.test(norm(work)) && /rappel|תזכורת|matin 7|בבוקר/.test(norm(work))) {
-    /* « matin » seul peut faire partie du titre : seulement si rappel explicite */
-    if (/rappel[^.]*matin|matin 7|תזכורת[^.]*בבוקר/.test(norm(work))) {
-      reminders.push('matin'); cut(/(?:rappel\s+)?(?:le\s+)?matin(?:\s+7\s*h)?|תזכורת\s+בבוקר|בבוקר/gi);
-    }
-  }
-  if (/a l'heure meme|בדיוק בזמן/.test(norm(work))) { reminders.push('exact'); cut(/a l'heure meme|בדיוק בזמן/gi); }
-  if (reminders.length) result.reminderSpecs = [...new Set(reminders)];
-
-  /* Récurrence */
-  const frDays = { dimanche: 0, lundi: 1, mardi: 2, mercredi: 3, jeudi: 4, vendredi: 5, samedi: 6 };
-  const heDays = { 'יום ראשון': 0, 'יום שני': 1, 'יום שלישי': 2, 'יום רביעי': 3, 'יום חמישי': 4, 'יום שישי': 5, 'שבת': 6 };
-  let recurrence = null;
-  const monthlyDay = /(?:le\s+)?(\d{1,2})\s+de chaque mois|ב-?(\d{1,2})\s+בכל חודש|כל חודש ב-?(\d{1,2})/.exec(norm(work));
-  if (monthlyDay) {
-    recurrence = { type: 'monthly', day: Number(monthlyDay[1] || monthlyDay[2] || monthlyDay[3]) };
-    cut(/(?:le\s+)?\d{1,2}\s+de chaque mois|ב-?\d{1,2}\s+בכל חודש|כל חודש ב-?\d{1,2}/gi);
-  } else if (/chaque mois|tous les mois|כל חודש/.test(norm(work))) {
-    recurrence = { type: 'monthly', day: now.getDate() };
-    cut(/chaque mois|tous les mois|כל חודש/gi);
-  } else if (/tous les jours|chaque jour/.test(norm(work)) || (/כל יום/.test(work) && !/כל יום (?:ראשון|שני|שלישי|רביעי|חמישי|שישי)/.test(work))) {
-    recurrence = { type: 'daily' };
-    cut(/tous les jours|chaque jour|כל יום/gi);
-  } else {
-    const days = [];
-    const weeklyFr = /(?:chaque|tous les)\s+((?:dimanches?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?)(?:\s*(?:et|,)\s*(?:dimanches?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?))*)/.exec(norm(work));
-    if (weeklyFr) {
-      for (const d0 of weeklyFr[1].split(/\s*(?:et|,)\s*/)) { const d = d0.replace(/s$/, ''); if (d in frDays) days.push(frDays[d]); }
-      cut(/(?:chaque|tous les)\s+(?:dimanches?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?)(?:\s*(?:et|,)\s*(?:dimanches?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?))*/gi);
-    }
-    const weeklyHe = /כל\s+((?:יום ראשון|יום שני|יום שלישי|יום רביעי|יום חמישי|יום שישי|שבת)(?:\s*(?:ו|,)\s*(?:יום ראשון|יום שני|יום שלישי|יום רביעי|יום חמישי|יום שישי|שבת))*)/.exec(work);
-    if (weeklyHe) {
-      for (const [name, d] of Object.entries(heDays)) if (weeklyHe[1].includes(name)) days.push(d);
-      cut(/כל\s+(?:יום ראשון|יום שני|יום שלישי|יום רביעי|יום חמישי|יום שישי|שבת)(?:\s*(?:ו|,)\s*(?:יום ראשון|יום שני|יום שלישי|יום רביעי|יום חמישי|יום שישי|שבת))*/g);
-    }
-    if (days.length) recurrence = { type: 'weekly', days: [...new Set(days)].sort((a, b) => a - b) };
-    else if (/chaque semaine|toutes les semaines|כל שבוע/.test(norm(work))) {
-      recurrence = { type: 'weekly', days: [now.getDay()] };
-      cut(/chaque semaine|toutes les semaines|כל שבוע/gi);
-    }
-  }
-  result.recurrence = recurrence;
-
-  /* Date */
-  let date = null;
-  const low = norm(work);
-  if (/apres[- ]demain|מחרתיים/.test(low)) { date = new Date(now); date.setDate(date.getDate() + 2); cut(/apres[- ]demain|מחרתיים/gi); }
-  else if (/demain|מחר/.test(low)) { date = new Date(now); date.setDate(date.getDate() + 1); cut(/demain|מחר/gi); }
-  else if (/aujourd\W?hui|היום/.test(low)) { date = new Date(now); cut(/aujourd\W?hui|היום/gi); }
-  if (!date) {
-    const inDays = /dans\s+(\d{1,2})\s+jours?|בעוד\s+(\d{1,2})\s+ימים/.exec(low);
-    if (inDays) {
-      date = new Date(now); date.setDate(date.getDate() + Number(inDays[1] || inDays[2]));
-      cut(/dans\s+\d{1,2}\s+jours?|בעוד\s+\d{1,2}\s+ימים/gi);
-    }
-  }
-  if (!date) {
-    const monthsFr = { janvier: 0, fevrier: 1, mars: 2, avril: 3, mai: 4, juin: 5, juillet: 6, aout: 7, septembre: 8, octobre: 9, novembre: 10, decembre: 11 };
-    const monthsHe = { 'ינואר': 0, 'פברואר': 1, 'מרץ': 2, 'אפריל': 3, 'מאי': 4, 'יוני': 5, 'יולי': 6, 'אוגוסט': 7, 'ספטמבר': 8, 'אוקטובר': 9, 'נובמבר': 10, 'דצמבר': 11 };
-    const dmFr = /(?:le\s+)?(\d{1,2})\s+(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)/.exec(low);
-    const dmHe = /(\d{1,2})\s+ב(ינואר|פברואר|מרץ|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר)/.exec(work);
-    if (dmFr || dmHe) {
-      const day = Number((dmFr || dmHe)[1]);
-      const month = dmFr ? monthsFr[dmFr[2]] : monthsHe[dmHe[2]];
-      date = new Date(now.getFullYear(), month, day);
-      if (date < new Date(now.getFullYear(), now.getMonth(), now.getDate())) date.setFullYear(date.getFullYear() + 1);
-      cut(/(?:le\s+)?\d{1,2}\s+(?:janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)/gi);
-      cut(/\d{1,2}\s+ב(?:ינואר|פברואר|מרץ|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר)/g);
-    }
-  }
-  if (!date) {
-    /* Jour de semaine seul : prochain occurrence (aujourd'hui si même jour) */
-    let wd = null;
-    for (const [name, d] of Object.entries(frDays)) {
-      if (new RegExp('(^|[\\s,])' + name + '(?=$|[\\s,])').test(low)) { wd = d; cut(new RegExp(name, 'gi')); break; }
-    }
-    if (wd === null) {
-      for (const [name, d] of Object.entries(heDays)) {
-        if (work.includes(name)) { wd = d; cut(new RegExp(name, 'g')); break; }
-      }
-    }
-    if (wd !== null) {
-      date = new Date(now);
-      let add = (wd - now.getDay() + 7) % 7;
-      date.setDate(date.getDate() + add);
-    }
-  }
-  if (!date && recurrence?.type === 'weekly' && recurrence.days.length) {
-    date = new Date(now);
-    let add = 7;
-    for (const d of recurrence.days) add = Math.min(add, (d - now.getDay() + 7) % 7);
-    date.setDate(date.getDate() + add);
-  }
-  result.hasDate = !!date || !!recurrence;
-  if (!date) date = new Date(now);
-  if (recurrence?.type === 'monthly') {
-    const last = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-    date.setDate(Math.min(recurrence.day, last));
-  }
-
-  /* Heure */
-  let hour = null, minute = 0;
-  const timeMatch = /(?:a|à|בשעה|ב-?)\s*(\d{1,2})(?:\s*[:hH]\s*(\d{2})?)?\b/.exec(work)
-    || /\b(\d{1,2})\s*[:hH]\s*(\d{2})?\b/.exec(work)
-    || /\b(\d{1,2})\s+heures?(?:\s+(\d{1,2}))?\b/.exec(norm(work));
-  if (timeMatch && Number(timeMatch[1]) <= 23) {
-    hour = Number(timeMatch[1]); minute = Number(timeMatch[2] || 0);
-    if (minute > 59) minute = 0;
-    result.hasTime = true;
-    cut(/(?:à|a|בשעה|ב-?)\s*\d{1,2}(?:\s*[:hH]\s*\d{0,2})?(?:\s*heures?)?\b/g);
-    cut(/\b\d{1,2}\s*[:hH]\s*\d{0,2}\b/g);
-    cut(/\b\d{1,2}\s+heures?(?:\s+\d{1,2})?\b/gi);
-  } else {
-    const wordsFr = { une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, 'dix-sept': 17, 'dix-huit': 18, 'dix-neuf': 19, vingt: 20, 'vingt et une': 21, 'vingt-deux': 22, 'vingt-trois': 23 };
-    const wordsHe = { 'אחת': 1, 'שתיים': 2, 'שלוש': 3, 'ארבע': 4, 'חמש': 5, 'שש': 6, 'שבע': 7, 'שמונה': 8, 'תשע': 9, 'עשר': 10 };
-    const wmFr = /(?:a|à)\s+(vingt et une|dix-sept|dix-huit|dix-neuf|vingt-deux|vingt-trois|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingt)\s+heures?(?:\s+et\s+(demie|quart))?/.exec(norm(work));
-    const wmHe = /בשעה\s+(אחת|שתיים|שלוש|ארבע|חמש|שש|שבע|שמונה|תשע|עשר)/.exec(work);
-    if (wmFr || wmHe) {
-      hour = wmFr ? wordsFr[wmFr[1]] : wordsHe[wmHe[1]];
-      if (wmFr && wmFr[2]) minute = wmFr[2] === 'demie' ? 30 : 15;
-      /* « à 5 heures » l'après-midi pour une tâche famille : 17h si déjà passé le matin */
-      if (wmFr && hour <= 7) hour += 12;
-      result.hasTime = true;
-      cut(/(?:à|a)\s+(?:vingt et une|dix-sept|dix-huit|dix-neuf|vingt-deux|vingt-trois|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingt)\s+heures?(?:\s+et\s+(?:demie|quart))?/gi);
-      cut(/בשעה\s+(?:אחת|שתיים|שלוש|ארבע|חמש|שש|שבע|שמונה|תשע|עשר)/g);
-    }
-  }
-  if (hour === null) { hour = 17; minute = 0; }
-  date.setHours(hour, minute, 0, 0);
-  /* Aujourd'hui à une heure déjà passée, sans récurrence : demain même heure */
-  if (recurrence?.type === 'monthly' && date.getTime() <= now.getTime()) {
-    date.setMonth(date.getMonth() + 1);
-    const last = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-    date.setDate(Math.min(recurrence.day, last));
-  }
-  if (!recurrence && date.getTime() <= now.getTime()
-      && date.toDateString() === now.toDateString()) {
-    date.setDate(date.getDate() + 1);
-  }
-  result.dueAt = date.getTime();
-
-  /* Titre : ce qui reste, nettoyé */
-  let title = work
-    .replace(/\bpour qui\b/gi, ' ')
-    .replace(/[,;:!?\.]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .replace(/\b(?:leroy|liroi|liroy)\b/gi, 'Liroy')
-    .replace(/^\s*(?:pour|à|a|de|le|la|les|et|בבקשה|צריך)\s+/i, '')
-    .replace(/^\s*(?:pour|et)\s+/i, '')
-    .replace(/\s+(?:pour|et|à|a)\s*$/i, '')
-    .replace(/^(?:allez|va)\s+(?=chercher|récupérer|recuperer)/i, 'Aller ')
-    .trim();
-  /* Connecteurs orphelins de la liste des destinataires en tête :
-     « et et Aller chercher Liroy » -> « Aller chercher Liroy » */
-  title = title.replace(/^(?:et\s+)+/i, '').replace(/\s+et\s+(?=(?:Aller|Récupérer|Recuperer|Chercher)\b)/i, ' ');
-  /* Préfixe = reste de la liste « pour qui » (pour/et/Liroy) avant le
-     vrai verbe de la tâche : on garde à partir du verbe. */
-  const verbAt = title.search(/\b(?:Aller chercher|Allez chercher|Récupérer|Recuperer|Chercher)\b/i);
-  if (verbAt > 0 && /^(?:pour|et|liroy|\s)+$/i.test(title.slice(0, verbAt))) {
-    title = title.slice(verbAt).replace(/^Allez\b/i, 'Aller');
-  }
-  if (title) title = title.charAt(0).toUpperCase() + title.slice(1);
-  result.title = title || String(rawText || '').trim();
-  return result;
-}
-
 function renderAdd() {
   const el = document.getElementById('tab-content');
   const editing = editingTask;
@@ -1172,23 +893,13 @@ function renderAdd() {
   const local = new Date(initialDue.getTime() - initialDue.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   el.innerHTML = `
     <h2>${editing ? t('editTask') : t('newTask')}</h2>
-    ${editing ? '' : `<div class="card voice-card">
-      <button type="button" class="btn voice-big" id="voice-full-btn">${icon('mic')}${esc(t('voiceFullBtn'))}</button>
-      <p class="small-note" style="margin-top:10px">${esc(t('voiceFullNote'))}</p>
-      <textarea id="voice-text" rows="2" placeholder="${esc(t('voiceTextPlaceholder'))}"></textarea>
-      <button type="button" class="btn voice-stop" id="voice-stop-btn" hidden>${esc(t('voiceStop'))}</button>
-      <button type="button" class="btn ghost" id="voice-parse-btn">${esc(t('voiceParseBtn'))}</button>
-      <p class="voice-feedback" id="voice-full-note" role="status"></p>
-    </div>`}
     <div class="card form-section">
       <div class="section-head"><span class="section-num">1</span><h3>${t('secWhat')}</h3></div>
       <label for="t-title">${t('whatToDo')}</label>
       <div class="title-row">
         <input type="text" id="t-title" placeholder="${esc(t('taskPlaceholder'))}" value="${esc(editing ? (editing.titleOriginal || editing.title) : '')}">
-        <button class="mic" id="mic-btn" title="${esc(t('dictate'))}" aria-label="${esc(t('dictate'))}">${icon('mic')}</button>
       </div>
       <p class="field-error" id="t-title-err"></p>
-      <p class="small-note" id="voice-note"></p>
       ${(editing && isAdmin()) ? `
       <label for="t-title-fr">${t('titleFr')}</label>
       <input type="text" id="t-title-fr" value="${esc(editing.titles?.fr || '')}">
@@ -1343,148 +1054,6 @@ function renderAdd() {
      du mois choisi (ex. le 31 clampé au 28 en février). */
   document.getElementById('recurrence-weekly').hidden = recurrenceSelect.value !== 'weekly';
   document.getElementById('recurrence-monthly').hidden = recurrenceSelect.value !== 'monthly';
-
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const voiceNote = document.getElementById('voice-note');
-  voiceNote.textContent = SR ? t('voiceAvailable') : t('voiceIosNote');
-  /* Applique le résultat du parseur vocal au formulaire, pour relecture.
-     Jamais d'enregistrement automatique : l'utilisateur vérifie puis
-     appuie lui-même sur « Ajouter la tâche ». */
-  const applyVoice = (spoken) => {
-    const parsed = parseVoiceTask(spoken, users, new Date(), me?.id);
-    if (parsed.title) document.getElementById('t-title').value = parsed.title;
-    if (parsed.allFamily) { allFamily = true; }
-    else if (parsed.assigneeIds.length) {
-      allFamily = false; selected.clear();
-      parsed.assigneeIds.forEach((id) => selected.add(id));
-    }
-    syncChips();
-    if (parsed.dueAt && (parsed.hasDate || parsed.hasTime || parsed.recurrence)) {
-      const d = new Date(parsed.dueAt);
-      dueInput.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-    }
-    recurrenceSelect.value = parsed.recurrence ? parsed.recurrence.type : 'none';
-    if (!parsed.recurrence) selectedDays.clear();
-    if (parsed.recurrence) {
-      selectedDays.clear();
-      (parsed.recurrence.days || []).forEach((d) => selectedDays.add(d));
-      el.querySelectorAll('[data-weekday]').forEach((c) =>
-        c.classList.toggle('on', selectedDays.has(Number(c.dataset.weekday))));
-      if (parsed.recurrence.type === 'monthly') {
-        document.getElementById('t-month-day').value = parsed.recurrence.day;
-      }
-    }
-    {
-      selectedReminders.clear();
-      (parsed.reminderSpecs || ['m15']).forEach((k) => selectedReminders.add(k));
-      el.querySelectorAll('[data-reminder]').forEach((c) =>
-        c.classList.toggle('on', selectedReminders.has(c.dataset.reminder)));
-    }
-    syncDue();
-    document.getElementById('recurrence-weekly').hidden = recurrenceSelect.value !== 'weekly';
-    document.getElementById('recurrence-monthly').hidden = recurrenceSelect.value !== 'monthly';
-    const who = parsed.allFamily ? t('allFamily')
-      : users.filter((u) => parsed.assigneeIds.includes(u.id)).map((u) => displayName(u)).join(', ');
-    const summary = [parsed.title, who, dayLabel(parsed.dueAt),
-      parsed.recurrence ? t(parsed.recurrence.type === 'daily' ? 'recurrenceDaily'
-        : parsed.recurrence.type === 'weekly' ? 'recurrenceWeekly' : 'recurrenceMonthly') : '',
-      (parsed.reminderSpecs || ['m15']).map((k) => t('reminder' + k.charAt(0).toUpperCase() + k.slice(1))).join(' + '),
-    ].filter(Boolean).join(' · ');
-    const feedback = t('voiceUnderstood', { summary }) + (who ? '' : ' ' + t('voiceNoWho'));
-    voiceNote.textContent = feedback;
-    const fullNote = document.getElementById('voice-full-note');
-    if (fullNote) { fullNote.textContent = feedback; fullNote.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-  };
-  /* Dictée continue : Chrome coupe la reconnaissance à la moindre
-     pause. On relance automatiquement tant que l'utilisateur n'a pas
-     appuyé sur Stop, on accumule final + interim en direct dans le
-     champ, et on ne parse qu'au Stop. */
-  let voiceRec = null, voiceWant = false, voiceFinal = '', voiceBtn = null;
-  const stopDictation = (parse) => {
-    voiceWant = false;
-    const spoken = (document.getElementById('voice-text')?.value || voiceFinal).trim();
-    try { voiceRec?.stop(); } catch {}
-    voiceRec = null;
-    voiceBtn?.classList.remove('listening'); voiceBtn = null;
-    const stopBtn = document.getElementById('voice-stop-btn'); if (stopBtn) stopBtn.hidden = true;
-    if (parse && spoken) applyVoice(spoken);
-    else if (parse) voiceNote.textContent = t('voiceNotHeard');
-  };
-  const dictateFull = (btn) => {
-    if (voiceWant) { stopDictation(true); return; }
-    if (!SR) {
-      voiceNote.textContent = t('voiceIosNote');
-      document.getElementById('voice-text')?.focus();
-      return;
-    }
-    voiceWant = true; voiceFinal = ''; voiceBtn = btn;
-    btn?.classList.add('listening'); voiceNote.textContent = t('listening');
-    const stopBtn = document.getElementById('voice-stop-btn'); if (stopBtn) stopBtn.hidden = false;
-    const vt = document.getElementById('voice-text'); if (vt) { vt.value = ''; vt.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-    const startRec = () => {
-      if (!voiceWant) return;
-      const rec = new SR(); voiceRec = rec;
-      rec.lang = lang === 'he' ? 'he-IL' : 'fr-FR';
-      rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 5;
-      /* Indices de contexte si le navigateur les accepte : prénoms de
-         la famille + mots-clés tâches. Chrome peut les ignorer. */
-      try {
-        const GrammarList = window.SpeechGrammarList || window.webkitSpeechGrammarList;
-        if (GrammarList) {
-          const grammar = '#JSGF V1.0; grammar famille; public <mot> = Yonathan | Deborah | Yair | Ella | Liroy | demain | rappel | récupérer | chercher ;';
-          const list = new GrammarList(); list.addFromString(grammar, 1); rec.grammars = list;
-        }
-      } catch (_) { /* non supporté : on continue sans */ }
-      rec.onresult = (e) => {
-        let interim = '';
-        for (let i = e.resultIndex; i < e.results.length; i++) {
-          /* Chrome propose plusieurs transcriptions : on garde celle
-             qui ressemble le plus à une tâche de la famille (prénoms,
-             Liroy, demain, heure, rappel), pas forcément la 1re. */
-          const alts = Array.from(e.results[i], (a) => a.transcript);
-          const scoreAlt = (txt) => {
-            const low = txt.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-            let score = 0;
-            for (const w of ['yonathan','yonatan','deborah','yair','ella','liroy','leroy','demain','aujourd','rappel','heure','chercher','recuperer','pour moi','toute la famille','יאיר','אלה','דבורה','יונתן','לירוי','מחר','תזכורת']) {
-              if (low.includes(w) || txt.includes(w)) score += 2;
-            }
-            return score;
-          };
-          const txt = alts.sort((a, b) => scoreAlt(b) - scoreAlt(a))[0] || '';
-          if (e.results[i].isFinal) voiceFinal = (voiceFinal + ' ' + txt).replace(/\s+/g, ' ').trim();
-          else interim += txt;
-        }
-        const vt2 = document.getElementById('voice-text');
-        if (vt2) vt2.value = (voiceFinal + ' ' + interim).replace(/\s+/g, ' ').trim();
-      };
-      rec.onerror = (e) => {
-        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-          voiceWant = false; voiceNote.textContent = t('voiceNotHeard');
-          btn?.classList.remove('listening');
-          const sb = document.getElementById('voice-stop-btn'); if (sb) sb.hidden = true;
-        }
-        /* no-speech / aborted / network : onend relancera tout seul */
-      };
-      rec.onend = () => {
-        if (voiceWant) setTimeout(startRec, 250); /* pause = on repart */
-      };
-      try { rec.start(); } catch { if (voiceWant) setTimeout(startRec, 400); }
-    };
-    startRec();
-  };
-  document.getElementById('voice-stop-btn')?.addEventListener('click', () => stopDictation(true));
-  document.getElementById('mic-btn').addEventListener('click', (e) => dictateFull(e.currentTarget));
-  document.getElementById('voice-full-btn')?.addEventListener('click', (e) => dictateFull(e.currentTarget));
-  document.getElementById('voice-parse-btn')?.addEventListener('click', () => {
-    const vt = document.getElementById('voice-text');
-    const text = (vt?.value || '').trim() || document.getElementById('t-title').value.trim();
-    if (text) { if (vt && !vt.value.trim()) vt.value = text; applyVoice(text); }
-    else {
-      const fullNote = document.getElementById('voice-full-note');
-      if (fullNote) fullNote.textContent = t('voiceEmpty');
-      voiceNote.textContent = t('voiceEmpty'); vt?.focus();
-    }
-  });
 
   document.getElementById('cancel-edit')?.addEventListener('click', () => {
     editingTask = null; tab = 'taches'; setMsg(null); render(); window.scrollTo(0, 0);

@@ -183,14 +183,6 @@ nav.tabs button:active{background:var(--bg)}
    Le padding bas de #app dégage la barre d'onglets fixe. */
 .sticky-submit{margin-top:16px;padding-bottom:8px}
 .sticky-submit .btn{box-shadow:0 8px 20px rgba(1,84,180,.32)}
-.mic{flex:0 0 auto;width:52px;min-height:52px;border-radius:12px;border:1.5px solid var(--line-strong);
-  background:#fff;color:var(--soft);cursor:pointer;
-  display:inline-flex;align-items:center;justify-content:center}
-.mic svg{width:24px;height:24px}
-.mic:active{transform:scale(.97);background:var(--accent-soft)}
-.mic.listening{background:var(--danger-soft);border-color:var(--danger);color:var(--danger-ink);
-  animation:pulse 1s ease-in-out infinite}
-@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(217,48,37,.15)}}
 .title-row{display:flex;gap:9px}.title-row input{flex:1;min-width:0}
 .small-note{color:var(--muted);font-size:14px;line-height:1.6}
 code{background:var(--bg);color:var(--ink);padding:3px 9px;border-radius:8px;
@@ -265,14 +257,3 @@ input[dir="ltr"]{text-align:left}
 .cal-item-title{font-weight:700;font-size:15.5px;line-height:1.35}
 .cal-item-who{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:13.5px;font-weight:600}
 .cal-detail-title{margin:16px 2px 4px;color:var(--navy)}
-
-/* ---------- Ajout vocal complet ---------- */
-.voice-card{padding:16px}
-.voice-big{min-height:58px;font-size:17.5px}
-.voice-big svg{width:25px;height:25px}
-.voice-big.listening{background:var(--danger-soft);color:var(--danger-ink);animation:pulse 1s ease-in-out infinite}
-.voice-card textarea{width:100%;box-sizing:border-box;margin:12px 0 10px;padding:13px 14px;font:inherit;font-size:16px;line-height:1.45;border:1.5px solid var(--line-strong);border-radius:12px;background:#fff;color:var(--ink);resize:vertical}
-.voice-feedback{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:var(--accent-soft);color:var(--accent-dark);font-size:15px;font-weight:600;line-height:1.55}
-.voice-feedback:empty{display:none}
-.voice-stop{background:var(--danger);color:#fff;margin-bottom:10px}
-.voice-stop[hidden]{display:none}
