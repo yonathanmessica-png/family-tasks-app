@@ -46,6 +46,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('app.js : même version que le serveur', appJs.text.includes("APP_VERSION = '" + health.json.version + "'"));
     check('app.js : aucun grand rond (donebox) sur les tâches', !appJs.text.includes('donebox'));
     check('app.js : marque HomeFlow FR/HE', (appJs.text.match(/appName: 'HomeFlow'/g) || []).length === 2);
+    check('app.js : aucun filtre membre sur la page Tâches', !appJs.text.includes('data-filter'));
+    check('app.js : aucun bandeau traduction en attente', !appJs.text.includes('translationPending'));
 
     const boot0 = await req('/api/bootstrap');
     check('bootstrap : aucun compte au départ', boot0.status === 200 && boot0.json.hasUsers === false);
@@ -83,6 +85,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       body: { name: 'Ella', username: 'ella', password: 'secret3', role: 'normal' },
     });
     const ellaId = member2.json.user.id;
+    await req('/api/users/' + viaCode.json.user.id, { method: 'PATCH', token: adminToken, body: { role: 'admin' } });
+    const ordered = (await req('/api/users', { token: adminToken })).json.users;
+    check('ordre famille : parents (admins) puis enfants, par ancienneté',
+      ordered.map((u) => u.name).join(',') === 'Papa,Maman,Yair,Ella', ordered.map((u) => u.name).join(','));
+    check('avatars : couleurs harmonieuses du logo adoucies, distinctes',
+      ordered.map((u) => u.color).join(',') === '#008069,#c62828,#b7791f,#1565c0',
+      ordered.map((u) => u.color).join(','));
 
     const login = await req('/api/login', { method: 'POST', body: { username: 'yair', password: 'secret2' } });
     check('connexion membre normal', login.status === 200 && !!login.json.token);
