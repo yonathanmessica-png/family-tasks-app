@@ -1,0 +1,118 @@
+'use strict';
+/* Test local bout en bout : admin, membre normal, tâche multi-destinataires,
+   droits, manifest, service worker, endpoint push. */
+const { spawn } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const PORT = 18099;
+const BASE = `http://localhost:${PORT}`;
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'famille-test-'));
+const server = spawn('node', ['server.js'], {
+  cwd: __dirname,
+  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir },
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+let failures = 0;
+const check = (name, cond, extra = '') => {
+  console.log(`${cond ? '✅' : '❌'} ${name}${extra ? ' — ' + extra : ''}`);
+  if (!cond) failures++;
+};
+async function req(p, { method = 'GET', token, body } = {}) {
+  const res = await fetch(BASE + p, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  let json = null; try { json = JSON.parse(text); } catch (_) {}
+  return { status: res.status, json, text, type: res.headers.get('content-type') };
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+(async () => {
+  try {
+    for (let i = 0; i < 50; i++) {
+      try { const h = await req('/api/health'); if (h.json?.ok) break; } catch (_) {}
+      await sleep(200);
+    }
+    check('health', (await req('/api/health')).json.ok === true);
+
+    const admin = await req('/api/register', { method: 'POST', body: { name: 'Papa', username: 'papa', password: 'secret1' } });
+    check('inscription premier compte = admin', admin.status === 201 && admin.json.user.role === 'admin');
+    const adminToken = admin.json.token;
+
+    const member = await req('/api/users', {
+      method: 'POST', token: adminToken,
+      body: { name: 'Yair', username: 'yair', password: 'secret2', role: 'normal' },
+    });
+    check('admin crée un membre normal', member.status === 201 && member.json.user.role === 'normal');
+    const yairId = member.json.user.id;
+
+    const member2 = await req('/api/users', {
+      method: 'POST', token: adminToken,
+      body: { name: 'Ella', username: 'ella', password: 'secret3', role: 'normal' },
+    });
+    const ellaId = member2.json.user.id;
+
+    const login = await req('/api/login', { method: 'POST', body: { username: 'yair', password: 'secret2' } });
+    check('connexion membre normal', login.status === 200 && !!login.json.token);
+    const yairToken = login.json.token;
+    check('mauvais mot de passe refusé',
+      (await req('/api/login', { method: 'POST', body: { username: 'yair', password: 'faux' } })).status === 401);
+
+    const due = Date.now() + 86400000;
+    const task = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: {
+        title: 'Devoirs de maths', dueAt: due, assigneeIds: [yairId, ellaId],
+        reminders: [{ kind: 'veille', at: due - 12 * 3600000 }, { kind: 'matin', at: due - 3600000 }],
+      },
+    });
+    check('tâche multi-destinataires + rappels multiples',
+      task.status === 201 && task.json.task.assigneeIds.length === 2 && task.json.task.reminders.length === 2);
+    const taskId = task.json.task.id;
+
+    const delNormal = await req('/api/tasks/' + taskId, { method: 'DELETE', token: yairToken });
+    check('normal NE peut PAS supprimer', delNormal.status === 403, delNormal.json.error);
+
+    const done = await req('/api/tasks/' + taskId, { method: 'PATCH', token: yairToken, body: { done: true } });
+    check('normal peut cocher fait', done.status === 200 && done.json.task.done === true);
+
+    const addByNormal = await req('/api/users', {
+      method: 'POST', token: yairToken, body: { name: 'X', username: 'x1', password: 'secret9' },
+    });
+    check('normal ne peut pas ajouter de membre', addByNormal.status === 403);
+
+    const manifest = await req('/manifest.webmanifest');
+    check('manifest servi', manifest.status === 200 && manifest.json.display === 'standalone' && manifest.json.icons.length >= 2);
+    const sw = await req('/sw.js');
+    check('service worker servi', sw.status === 200 && sw.text.includes("addEventListener('push'"));
+    const icon = await fetch(BASE + '/icons/icon-192.png');
+    check('icône 192 servie', icon.status === 200 && (icon.headers.get('content-type') || '').includes('png'));
+
+    const key = await req('/api/push/public-key');
+    check('clé publique VAPID', key.status === 200 && key.json.publicKey.length > 20);
+    const sub = await req('/api/push/subscribe', {
+      method: 'POST', token: yairToken,
+      body: { subscription: { endpoint: 'https://example.invalid/push/abc', keys: { p256dh: 'x', auth: 'y' } } },
+    });
+    check('endpoint abonnement push répond', sub.status === 200 && sub.json.ok === true);
+    const pushTest = await req('/api/push/test', { method: 'POST', token: adminToken, body: {} });
+    check('push test sans abonnement géré proprement', pushTest.status === 200 && pushTest.json.sent === 0);
+
+    const delAdmin = await req('/api/tasks/' + taskId, { method: 'DELETE', token: adminToken });
+    check('admin peut supprimer', delAdmin.status === 200);
+
+    const noInvite = await req('/api/register', { method: 'POST', body: { name: 'Intrus', username: 'intrus', password: 'secret1' } });
+    check('inscription sans code famille refusée', noInvite.status === 403);
+  } catch (err) {
+    console.error(err); failures++;
+  } finally {
+    server.kill();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+    console.log(failures === 0 ? '\n🎉 Tous les tests passent.' : `\n⚠️ ${failures} échec(s).`);
+    process.exit(failures === 0 ? 0 : 1);
+  }
+})();
