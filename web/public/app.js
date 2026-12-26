@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-61';
+const APP_VERSION = '2026-12-26-62';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -1060,6 +1060,40 @@ function calDayCardHtml(day, items, fmtDay, todayStr) {
     }).join('')}
   </div>`;
 }
+let calPastOpen = false;
+/* Vue Liste du calendrier, même rangement que les tâches et les
+   contrôles : à venir d'abord (aujourd'hui / demain / plus tard),
+   tout ce qui est passé ou fait replié en bas, fermé par défaut. */
+function calListSections(items, now = Date.now()) {
+  const startToday = new Date(now); startToday.setHours(0, 0, 0, 0);
+  const startTomorrow = startToday.getTime() + 86400000;
+  const startLater = startTomorrow + 86400000;
+  const sections = { today: [], tomorrow: [], later: [], pastDone: [] };
+  for (const item of items) {
+    const doneOcc = item.task.done && item.occ === item.task.dueAt;
+    if (doneOcc || item.occ < now) sections.pastDone.push(item);
+    else if (item.occ < startTomorrow) sections.today.push(item);
+    else if (item.occ < startLater) sections.tomorrow.push(item);
+    else sections.later.push(item);
+  }
+  for (const key of ['today', 'tomorrow', 'later']) sections[key].sort((a, b) => a.occ - b.occ);
+  sections.pastDone.sort((a, b) => b.occ - a.occ);
+  return sections;
+}
+function calListSectionHtml(label, items, fmtDay, todayStr, desc = false, hideHead = false) {
+  if (!items.length) return '';
+  const byDay = new Map();
+  for (const item of items) {
+    const d = new Date(item.occ);
+    const key = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    if (!byDay.has(key)) byDay.set(key, []);
+    byDay.get(key).push(item);
+  }
+  const days = [...byDay.keys()].sort((a, b) => desc ? b - a : a - b);
+  return (hideHead ? '' : `<h3 class="task-section-head">${esc(label)}<span class="badge">${items.length}</span></h3>`)
+    + days.map((key) => calDayCardHtml(new Date(key),
+      byDay.get(key).sort((a, b) => desc ? b.occ - a.occ : a.occ - b.occ), fmtDay, todayStr)).join('');
+}
 function renderCalendar() {
   const el = document.getElementById('tab-content');
   const fmtDay = (d) => d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
@@ -1100,13 +1134,24 @@ function renderCalendar() {
     ${calDayCardHtml(selDay, calItemsForDay(selDay), fmtDay, todayStr)}`;
   } else if (calView === 'list') {
     const startDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    const daysHtml = [];
-    for (let i = 0; i < 60; i++) {
+    const items = [];
+    for (let i = -60; i < 60; i++) {
       const day = new Date(startDay.getFullYear(), startDay.getMonth(), startDay.getDate() + i);
-      const items = calItemsForDay(day);
-      if (items.length) daysHtml.push(calDayCardHtml(day, items, fmtDay, todayStr));
+      items.push(...calItemsForDay(day));
     }
-    body = daysHtml.length ? daysHtml.join('') : `<div class="empty"><span class="empty-title">${esc(t('calListEmpty'))}</span></div>`;
+    const sec = calListSections(items);
+    const upcoming = sec.today.length + sec.tomorrow.length + sec.later.length;
+    body = `
+    ${upcoming === 0 ? `<div class="empty"><span class="empty-title">${esc(t('calListEmpty'))}</span></div>` : ''}
+    ${calListSectionHtml(t('today'), sec.today, fmtDay, todayStr)}
+    ${calListSectionHtml(t('tomorrow'), sec.tomorrow, fmtDay, todayStr)}
+    ${calListSectionHtml(t('secLater'), sec.later, fmtDay, todayStr)}
+    ${sec.pastDone.length ? `
+      <button type="button" class="task-past-toggle" data-cal-past-toggle aria-expanded="${calPastOpen}">
+        <span>${esc(t('secPastDone'))} (${sec.pastDone.length})</span>
+        <span class="task-past-chevron ${calPastOpen ? 'open' : ''}" aria-hidden="true">⌄</span>
+      </button>
+      ${calPastOpen ? calListSectionHtml(t('secPastDone'), sec.pastDone, fmtDay, todayStr, true, true) : ''}` : ''}`;
   } else {
     const start = weekStartSunday(calWeekOffset);
     const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
@@ -1128,6 +1173,8 @@ function renderCalendar() {
     ${selectedTask ? `<h3 class="cal-detail-title">${esc(t('calDetail'))}</h3>${taskCardHtml(selectedTask, calSelected.occurrenceDueAt)}` : ''}
     ${body}`;
   el.querySelectorAll('[data-cal-view]').forEach((b) => b.addEventListener('click', () => { calView = b.dataset.calView; render(); }));
+  const calToggle = el.querySelector('[data-cal-past-toggle]');
+  if (calToggle) calToggle.addEventListener('click', () => { calPastOpen = !calPastOpen; renderCalendar(); });
   el.querySelectorAll('[data-cal]').forEach((b) => b.addEventListener('click', () => {
     const v = Number(b.dataset.cal);
     calWeekOffset = v === 0 ? 0 : calWeekOffset + v;

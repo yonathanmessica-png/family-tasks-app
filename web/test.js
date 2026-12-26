@@ -1009,6 +1009,36 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         && appJs.text.includes('let examPastOpen = false;')
         && appJs.text.includes('data-exam-past-toggle'));
     }
+    /* Sections Calendrier Liste : à venir d'abord, passées et faites
+       repliées en bas, fermées par défaut, comme tâches/contrôles. */
+    {
+      const fnSrc = appJs.text.slice(appJs.text.indexOf('function calListSections'),
+        appJs.text.indexOf('function calListSectionHtml'));
+      const calListSections = eval('(' + fnSrc.replace('function calListSections', 'function') + ')');
+      const now = new Date(2026, 11, 26, 18, 0).getTime();
+      const at = (d, h) => new Date(2026, 11, d, h, 0).getTime();
+      const item = (id, occ, done = false) => ({ task: { id, dueAt: occ, done }, occ });
+      const sec = calListSections([
+        item('past', at(20, 8)),
+        item('pastToday', at(26, 8)),
+        item('today', at(26, 20)),
+        item('tomorrow', at(27, 8)),
+        item('later', at(31, 12)),
+        item('doneFuture', at(28, 9), true),
+        { task: { id: 'recurFuture', dueAt: at(27, 16), done: true }, occ: at(29, 16) },
+      ], now);
+      check('sections calendrier liste : classement aujourd’hui/demain/plus tard/passées',
+        sec.today.map((x) => x.task.id).join() === 'today'
+        && sec.tomorrow.map((x) => x.task.id).join() === 'tomorrow'
+        && sec.later.map((x) => x.task.id).join() === 'recurFuture,later'
+        && sec.pastDone.map((x) => x.task.id).join() === 'doneFuture,pastToday,past',
+        JSON.stringify(sec));
+      check('sections calendrier liste : replié fermé par défaut + libellés FR/HE',
+        appJs.text.includes('let calPastOpen = false;')
+        && appJs.text.includes('data-cal-past-toggle')
+        && appJs.text.includes("secPastDone: 'Passées et faites'")
+        && appJs.text.includes("secPastDone: 'עברו ובוצעו'"));
+    }
     /* Parité i18n FR/HE : mêmes clés des deux côtés. */
     {
       const frBlock = appJs.text.slice(appJs.text.indexOf('  fr: {'), appJs.text.indexOf('  he: {'));
