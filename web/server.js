@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-58';
+const APP_VERSION = '2026-12-26-60';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -51,6 +51,7 @@ async function loadDb() {
   ensureAdminExists(db);
   seedWeekEllaYair(db);
   fixSeededBidiTitles(db);
+  fixMilkyShopping(db);
   for (const [k, v] of Object.entries(db.translations || {})) {
     const parts = k.split('|');
     if (parts.length >= 3) db.translations[k] = correctTranslation(v, parts.slice(2).join('|'), parts[0], parts[1]);
@@ -373,6 +374,15 @@ function glossarySource(text, from, to) {
     .replace(/\br[ée]cup[èe]re\b/gi, 'va chercher')
     .replace(/\bramener\b/gi, 'aller chercher');
 }
+function fixMilkyShopping(db) {
+  for (const item of db.shopping || []) {
+    const all = [item.name, item.names?.fr, item.names?.he].join(' ');
+    if (/milky|מילקי|lait\s+(?:en\s+)?différentes saveurs/i.test(all)) {
+      item.names = { ...(item.names || {}), fr: 'Milky différentes saveurs', he: 'מילקי בטעמים שונים' };
+      item.category = 'dairy'; item.translationPending = [];
+    }
+  }
+}
 function correctTranslation(translated, source, from, to) {
   let out = String(translated || '').trim();
   if (!out) return out;
@@ -389,6 +399,13 @@ function correctTranslation(translated, source, from, to) {
   if (from === 'he' && to === 'fr' && /לאסוף/.test(source || '')) {
     out = out.replace(/^(?:Ramasser|Guérir|Soigner)\b/i, 'Récupérer');
   }
+  /* Milky est une marque : jamais traduit par lait / חלב. */
+  if (/milky|מילקי/i.test(source || '') || /מילקי/.test(out)) {
+    if (to === 'fr') out = out.replace(/מילקי/g, 'Milky').replace(/\blait\b(?=\s+(?:en\s+)?différentes saveurs)/gi, 'Milky')
+      .replace(/Milky\s+en différentes saveurs/gi, 'Milky différentes saveurs');
+    if (to === 'he') out = out.replace(/\bMilky\b/gi, 'מילקי').replace(/בטעמים שונים/g, 'בטעמים שונים');
+    if (/différentes saveurs|טעמים שונים/i.test(source || '')) out = to === 'fr' ? 'Milky différentes saveurs' : 'מילקי בטעמים שונים';
+  }
   /* Glossaire école (demande יונתן : pas de mélange FR/HE à l'écran).
      En français tout en français, en hébreu tout en hébreu. */
   if (from === 'he' && to === 'fr') {
@@ -397,6 +414,9 @@ function correctTranslation(translated, source, from, to) {
       .replace(/מקרא/g, 'Mikra')
       .replace(/מזכירות/g, 'secrétariat')
       .replace(/אישור/g, 'autorisation')
+      .replace(/שבירת שורש כף היד/g, 'fracture du poignet')
+      .replace(/שורש כף היד/g, 'poignet')
+      .replace(/מכבי/g, 'Maccabi')
       .replace(/מדעי המחשב|מדעי מחשב/g, 'Informatique')
       .replace(/פיזיקה/g, 'Physique')
       .replace(/כישורי שפה/g, 'Compétences de langue')
@@ -419,6 +439,9 @@ function correctTranslation(translated, source, from, to) {
       .replace(/\bMikra\b/g, 'מקרא')
       .replace(/\bsecrétariat\b/gi, 'מזכירות')
       .replace(/\bautorisation\b/gi, 'אישור')
+      .replace(/fracture du poignet/gi, 'שבירת שורש כף היד')
+      .replace(/\bpoignet\b/gi, 'שורש כף היד')
+      .replace(/\bMaccabi\b/g, 'מכבי')
       .replace(/\bInformatique\b/gi, 'מדעי המחשב')
       .replace(/\bPhysique\b/gi, 'פיזיקה')
       .replace(/Compétences de langue/gi, 'כישורי שפה')
@@ -539,7 +562,7 @@ function taskForUser(task, lang) {
 const SHOP_STORES = ['carrefour', 'rami', 'other'];
 const SHOP_CATEGORIES = ['drinks', 'produce', 'snacks', 'dry', 'meat', 'household', 'other', 'dairy'];
 const SHOP_KEYWORDS = [
-  ['dairy', /lait|fromage|cottage|yaourt|yogourt|beurre|crème|creme|גבינה|חלב|קוטג|יוגורט|חמאה|שמנת/],
+  ['dairy', /milky|מילקי|lait|fromage|cottage|yaourt|yogourt|beurre|crème|creme|גבינה|חלב|קוטג|יוגורט|חמאה|שמנת/],
   ['drinks', /coca|cola|eau|jus|soda|savane|boisson|café|cafe|thé|the\b|vin|bière|biere|מים|מיץ|קולה|קפה|תה|יין|בירה|שתייה|משקה/],
   ['produce', /pomme|banane|orange|clémentine|clementine|fraise|tomate|concombre|poivron|oignon|pomme de terre|patate|carotte|salade|menthe|citron|avocat|raisin|poire|pêche|peche|melon|pastèque|pasteque|תפוח|בננה|תפוז|קלמנטינה|תות|עגבני|מלפפון|פלפל|בצל|תפוח אדמה|גזר|חסה|נענע|לימון|אבוקדו|ענב|אגס|אפרסק|מלון|אבטיח|ירק|פרי|פירות/],
   ['snacks', /chips|cacahu|peanut|noix|amande|biscuit|gâteau|gateau|chocolat|bonbon|popcorn|apéro|apero|חטיף|בוטנ|אגוז|שקד|עוגי|עוגה|שוקולד|ממתק|פופקורן|במבה|ביסלי/],
@@ -984,8 +1007,8 @@ function seedWeekEllaYair(state, now = Date.now()) {
       fr: 'Devoirs de Mikra : 5 questions dans le cahier',
       he: 'שיעורי בית במקרא: 5 שאלות במחברת' },
     { who: yair, dueAt: at(27, 8, 20), specs: ['m15', 'exact'],
-      fr: "Aller au secrétariat chercher l'autorisation",
-      he: 'ללכת למזכירות לקחת את האישור' },
+      fr: "Aller au secrétariat chercher l'autorisation pour Maccabi : fracture du poignet à l'école",
+      he: 'ללכת למזכירות לקחת אישור למכבי על שבירת שורש כף היד בבית הספר' },
     { who: ella, dueAt: at(28, 8), specs: ['veille', 'matin'],
       fr: 'Devoirs de géographie pages 78-84',
       he: 'שיעורי בית בגאוגרפיה, עמודים 78-84' },
@@ -1051,15 +1074,20 @@ const SEEDED_FR_FIXES = [
   ['Devoirs de מקרא : 5 questions dans le cahier',
    'Devoirs de Mikra : 5 questions dans le cahier'],
   ["Aller à la מזכירות chercher l'אישור",
-   "Aller au secrétariat chercher l'autorisation"],
+   "Aller au secrétariat chercher l'autorisation pour Maccabi : fracture du poignet à l'école"],
+  ["Aller au secrétariat chercher l'autorisation",
+   "Aller au secrétariat chercher l'autorisation pour Maccabi : fracture du poignet à l'école"],
+];
+const SEEDED_HE_FIXES = [
+  ['ללכת למזכירות לקחת את האישור',
+   'ללכת למזכירות לקחת אישור למכבי על שבירת שורש כף היד בבית הספר'],
 ];
 function fixSeededBidiTitles(state) {
   let changed = false;
   const fix = (v) => {
     if (typeof v !== 'string') return v;
-    let out = v;
-    for (const [from, to] of SEEDED_FR_FIXES) out = out.split(from).join(to);
-    return out;
+    const hit = SEEDED_FR_FIXES.find(([from]) => from === v);
+    return hit ? hit[1] : v;
   };
   for (const task of state?.tasks || []) {
     const f = fix(task.title);
@@ -1068,12 +1096,17 @@ function fixSeededBidiTitles(state) {
       const f2 = fix(task.titles.fr);
       if (f2 !== task.titles.fr) { task.titles.fr = f2; changed = true; }
     }
+    if (task.titles?.he) {
+      let he = task.titles.he;
+      const heHit = SEEDED_HE_FIXES.find(([from]) => from === he); if (heHit) he = heHit[1];
+      if (he !== task.titles.he) { task.titles.he = he; changed = true; }
+    }
   }
   for (const exam of state?.exams || []) {
     if (exam.subject === 'מקרא') { exam.subject = 'Mikra'; changed = true; }
     if (exam.subjects?.fr === 'מקרא') { exam.subjects.fr = 'Mikra'; changed = true; }
   }
-  if (changed) console.log('[migration] titres seedés remis tout en français (Mikra, secrétariat, autorisation).');
+  if (changed) console.log('[migration] titres seedés clarifiés (Mikra, secrétariat, autorisation Maccabi / poignet).');
   return changed;
 }
 
@@ -1660,9 +1693,9 @@ async function api(req, res, url) {
     const scriptOk = to === 'he' ? /[\u0590-\u05FF]/.test(text) : /[A-Za-zÀ-ÿ]/.test(text);
     if (!text || text === item.name || !scriptOk || to === normLang(item.nameLang)) return errJson(res, 400, lang, 'invalidRequest');
     item.names = item.names || { fr: item.name, he: item.name };
-    item.names[to] = text;
+    item.names[to] = correctTranslation(text, item.name, normLang(item.nameLang), to);
     item.translationPending = (item.translationPending || []).filter((l) => l !== to);
-    db.translations[`${normLang(item.nameLang)}|${to}|${item.name}`] = text;
+    db.translations[`${normLang(item.nameLang)}|${to}|${item.name}`] = item.names[to];
     await saveDb();
     return sendJson(res, 200, { ok: true, item: shoppingForUser(item, lang) });
   }

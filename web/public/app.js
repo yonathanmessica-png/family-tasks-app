@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-58';
+const APP_VERSION = '2026-12-26-60';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -722,6 +722,8 @@ async function translatePendingTitlesFromPhone() {
         if (lang === 'fr') {
           out = out.replace(/שיעורי בית/g, 'devoirs').replace(/מקרא/g, 'Mikra')
             .replace(/מזכירות/g, 'secrétariat').replace(/אישור/g, 'autorisation')
+            .replace(/שבירת שורש כף היד/g, 'fracture du poignet')
+            .replace(/שורש כף היד/g, 'poignet').replace(/מכבי/g, 'Maccabi')
             .replace(/מדעי המחשב|מדעי מחשב/g, 'Informatique')
             .replace(/פיזיקה/g, 'Physique')
             .replace(/כישורי שפה/g, 'Compétences de langue')
@@ -760,7 +762,8 @@ async function translatePendingShoppingFromPhone() {
         const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${item.nameLang}&tl=${lang}&dt=t&q=${q}`);
         if (!r.ok) continue;
         const g = await r.json().catch(() => null);
-        const out = Array.isArray(g?.[0]) ? g[0].map((x) => x?.[0] || '').join('').trim() : '';
+        let out = Array.isArray(g?.[0]) ? g[0].map((x) => x?.[0] || '').join('').trim() : '';
+        if (/milky|מילקי/i.test(item.nameOriginal || item.name)) out = lang === 'fr' ? 'Milky différentes saveurs' : 'מילקי בטעמים שונים';
         if (out && out !== (item.nameOriginal || item.name)) {
           await api('/api/shopping/' + item.id + '/translation', { method: 'POST', body: { lang, text: out } });
           changed = true;
@@ -784,7 +787,7 @@ async function translatePendingExamsFromPhone() {
         const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${exam.subjectLang}&tl=${lang}&dt=t&q=${q}`);
         if (!r.ok) continue;
         const g = await r.json().catch(() => null);
-        const out = Array.isArray(g?.[0]) ? g[0].map((x) => x?.[0] || '').join('').trim() : '';
+        let out = Array.isArray(g?.[0]) ? g[0].map((x) => x?.[0] || '').join('').trim() : '';
         if (out && out !== (exam.subjectOriginal || exam.subject)) {
           await api('/api/exams/' + exam.id + '/translation', { method: 'POST', body: { lang, text: out } });
           changed = true;

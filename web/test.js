@@ -1108,7 +1108,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       check('seed semaine : créateur Yonathan, titres FR/HE, rappels explicites',
         state.tasks.every((t) => t.createdBy === 'u-yon' && t.titles.fr && t.titles.he && t.reminders.length >= 2)
         && state.tasks.some((t) => t.titles.he.includes('שיעורי בית במקרא'))
-        && state.tasks.some((t) => t.titles.he.includes('למזכירות'))
+        && state.tasks.some((t) => t.titles.fr === "Aller au secrétariat chercher l'autorisation pour Maccabi : fracture du poignet à l'école"
+          && t.titles.he === 'ללכת למזכירות לקחת אישור למכבי על שבירת שורש כף היד בבית הספר')
         && state.exams.some((e) => e.type === 'exam' && e.subjects.he === 'מתמטיקה' && e.reminderSpecs.join(',') === 'd2,veille')
         && state.exams.filter((e) => e.type === 'homework').length === 2);
       check('seed semaine : dates Jérusalem (dim. 27 08:00 = 06:00Z, jeu. 31 12:15 = 10:15Z)',
@@ -1127,10 +1128,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           { title: 'Devoirs de מקרא : 5 questions dans le cahier',
             titles: { fr: 'Devoirs de מקרא : 5 questions dans le cahier', he: 'שיעורי בית במקרא: 5 שאלות במחברת' } }],
         exams: [{ subject: 'מקרא', subjects: { fr: 'מקרא', he: 'מקרא' } }] };
-      check('seed : migration secrétariat/autorisation + matière Mikra, HE inchangé',
+      check('seed : migration autorisation Maccabi/poignet FR+HE + matière Mikra',
         fixSeededBidiTitles(mixed) === true
-        && mixed.tasks[0].titles.fr === "Aller au secrétariat chercher l'autorisation"
-        && mixed.tasks[0].titles.he === 'ללכת למזכירות לקחת את האישור'
+        && mixed.tasks[0].title === "Aller au secrétariat chercher l'autorisation pour Maccabi : fracture du poignet à l'école"
+        && mixed.tasks[0].titles.fr === "Aller au secrétariat chercher l'autorisation pour Maccabi : fracture du poignet à l'école"
+        && mixed.tasks[0].titles.he === 'ללכת למזכירות לקחת אישור למכבי על שבירת שורש כף היד בבית הספר'
         && mixed.tasks[1].titles.fr === 'Devoirs de Mikra : 5 questions dans le cahier'
         && mixed.exams[0].subjects.fr === 'Mikra' && mixed.exams[0].subjects.he === 'מקרא'
         && fixSeededBidiTitles(mixed) === false);
