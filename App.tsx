@@ -2,6 +2,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   AppState,
   FlatList,
   Linking,
@@ -86,6 +87,12 @@ export default function App() {
   const [adding, setAdding] = useState(false);
   const [notificationPermission, setNotificationPermission] =
     useState<NotificationPermissionState | null>(null);
+  // Visible result shown INSIDE the orange banner, right under the button:
+  // a press must never look like it did nothing.
+  const [permissionFeedback, setPermissionFeedback] = useState<string | null>(null);
+  const [permissionBusy, setPermissionBusy] = useState(false);
+  const [testingNotification, setTestingNotification] = useState(false);
+  const wasDeniedRef = useRef(false);
   const listRef = useRef<FlatList<Task>>(null);
 
   useEffect(() => {
@@ -97,11 +104,27 @@ export default function App() {
       setLoaded(true);
       // Check only: do not pop the system prompt on first launch without
       // context. The banner below explains and lets the user ask.
-      setNotificationPermission(await getNotificationPermission());
+      const permission = await getNotificationPermission();
+      wasDeniedRef.current = !permission.granted;
+      setNotificationPermission(permission);
     })();
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        getNotificationPermission().then(setNotificationPermission).catch(() => undefined);
+        // Coming back (e.g. from Android settings): re-check immediately.
+        getNotificationPermission()
+          .then((permission) => {
+            setNotificationPermission(permission);
+            if (permission.granted && wasDeniedRef.current) {
+              setPermissionFeedback(null);
+              setFeedback('✅ Notifications autorisées. Teste avec le lien ci-dessous.');
+            } else if (!permission.granted) {
+              setPermissionFeedback(
+                '🔕 Toujours refusées. Dans les réglages d’Expo Go : Notifications → active « Autoriser les notifications ».',
+              );
+            }
+            wasDeniedRef.current = !permission.granted;
+          })
+          .catch(() => undefined);
       }
     });
     return () => subscription.remove();
@@ -233,30 +256,89 @@ export default function App() {
   }
 
   async function testNotification() {
-    const result = await scheduleTestNotification();
-    setNotificationPermission(result.permission);
-    setFeedback(result.message);
-  }
-
-  async function allowNotifications() {
-    const permission = await requestNotificationPermission();
-    setNotificationPermission(permission);
-    setFeedback(
-      permission.granted
-        ? '✅ Notifications autorisées. Teste avec le lien ci-dessous.'
-        : permission.canAskAgain
-          ? '🔕 Notifications toujours refusées. Réessaie et choisis « Autoriser ».'
-          : '🔕 Android ne redemandera plus : ouvre les réglages et autorise les notifications pour Expo Go.',
-    );
+    if (testingNotification) return;
+    setTestingNotification(true);
+    setFeedback('⏳ Programmation de la notification de test…');
+    try {
+      const result = await scheduleTestNotification();
+      setNotificationPermission(result.permission);
+      wasDeniedRef.current = !result.permission.granted;
+      setFeedback(result.message);
+      if (!result.permission.granted) setPermissionFeedback(result.message);
+    } finally {
+      setTestingNotification(false);
+    }
   }
 
   async function openNotificationSettings() {
+    // Immediate visible feedback BEFORE leaving the app.
+    setPermissionFeedback(
+      '⚙️ Ouverture des réglages… Active Notifications → « Autoriser les notifications », puis reviens ici.',
+    );
     try {
       await Linking.openSettings();
     } catch {
-      setFeedback(
-        'Ouvre les réglages du téléphone : Paramètres → Applications → Expo Go → Notifications → Autoriser.',
+      setPermissionFeedback(
+        '⚠️ Impossible d’ouvrir les réglages automatiquement. À la main : Paramètres → Applications → Expo Go → Notifications → Autoriser.',
       );
+    }
+  }
+
+  /**
+   * Main banner button. Every press produces something visible:
+   * - canAskAgain false (refused definitively): Android shows NO dialog
+   *   anymore, so go straight to the system settings.
+   * - canAskAgain true: show the system prompt and report the result
+   *   inside the banner. If Android still refuses without a dialog
+   *   (canAskAgain flips to false), say so and point to settings.
+   */
+  async function allowNotifications() {
+    if (permissionBusy) return;
+    setPermissionBusy(true);
+    setPermissionFeedback('⏳ Vérification de l’autorisation…');
+    try {
+      // Re-read the live status: never trust a stale banner state.
+      const current = await getNotificationPermission();
+      setNotificationPermission(current);
+      wasDeniedRef.current = !current.granted;
+      if (current.granted) {
+        setPermissionFeedback(null);
+        setFeedback('✅ Notifications déjà autorisées. Teste avec le lien ci-dessous.');
+        return;
+      }
+      if (!current.canAskAgain || current.status === 'unknown') {
+        setPermissionFeedback(
+          '🔕 Android ne montrera plus la fenêtre de demande. Ouverture des réglages : active Notifications → « Autoriser les notifications », puis reviens ici.',
+        );
+        await Linking.openSettings().catch(() => {
+          setPermissionFeedback(
+            '⚠️ Impossible d’ouvrir les réglages automatiquement. À la main : Paramètres → Applications → Expo Go → Notifications → Autoriser.',
+          );
+        });
+        return;
+      }
+      setPermissionFeedback('⏳ Fenêtre Android : choisis « Autoriser »…');
+      const permission = await requestNotificationPermission();
+      setNotificationPermission(permission);
+      wasDeniedRef.current = !permission.granted;
+      if (permission.granted) {
+        setPermissionFeedback(null);
+        setFeedback('✅ Notifications autorisées. Teste avec le lien ci-dessous.');
+      } else if (!permission.canAskAgain) {
+        setPermissionFeedback(
+          '🔕 Refusé définitivement : Android ne redemandera plus. Appuie sur « Ouvrir les réglages pour autoriser » ci-dessous.',
+        );
+      } else {
+        setPermissionFeedback(
+          '🔕 Toujours refusées. Réessaie et choisis « Autoriser », ou passe par les réglages ci-dessous.',
+        );
+      }
+    } catch {
+      setPermissionFeedback(
+        '⚠️ Erreur pendant la demande. Passe par les réglages : Paramètres → Applications → Expo Go → Notifications → Autoriser.',
+      );
+    } finally {
+      setPermissionBusy(false);
     }
   }
 
@@ -284,21 +366,40 @@ export default function App() {
           <Text style={styles.permissionSteps}>
             Paramètres → Applications → Expo Go → Notifications → Autoriser
           </Text>
+          {permissionFeedback ? (
+            <Text style={styles.permissionFeedback}>{permissionFeedback}</Text>
+          ) : null}
           <View style={styles.permissionButtons}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.permissionPrimary,
+                (pressed || permissionBusy) && styles.pressed,
+              ]}
+              onPress={allowNotifications}
+              disabled={permissionBusy}
+            >
+              {permissionBusy ? (
+                <View style={styles.permissionBusyRow}>
+                  <ActivityIndicator color="#fff" size="small" />
+                  <Text style={styles.permissionPrimaryText}>Un instant…</Text>
+                </View>
+              ) : (
+                <Text style={styles.permissionPrimaryText}>
+                  {notificationPermission.canAskAgain
+                    ? 'Autoriser les notifications'
+                    : 'Ouvrir les réglages pour autoriser'}
+                </Text>
+              )}
+            </Pressable>
             {notificationPermission.canAskAgain ? (
               <Pressable
-                style={({ pressed }) => [styles.permissionPrimary, pressed && styles.pressed]}
-                onPress={allowNotifications}
+                style={({ pressed }) => [styles.permissionSecondary, pressed && styles.pressed]}
+                onPress={openNotificationSettings}
+                disabled={permissionBusy}
               >
-                <Text style={styles.permissionPrimaryText}>Autoriser les notifications</Text>
+                <Text style={styles.permissionSecondaryText}>Ouvrir les réglages</Text>
               </Pressable>
             ) : null}
-            <Pressable
-              style={({ pressed }) => [styles.permissionSecondary, pressed && styles.pressed]}
-              onPress={openNotificationSettings}
-            >
-              <Text style={styles.permissionSecondaryText}>Ouvrir les réglages</Text>
-            </Pressable>
           </View>
         </View>
       ) : null}
@@ -437,8 +538,17 @@ export default function App() {
           <Text style={styles.primaryButtonText}>{adding ? 'Ajout…' : '➕ Ajouter la tâche'}</Text>
         </Pressable>
 
-        <Pressable onPress={testNotification} hitSlop={8} style={styles.testLink}>
-          <Text style={styles.testLinkText}>Tester une notification (dans 10 secondes)</Text>
+        <Pressable
+          onPress={testNotification}
+          hitSlop={8}
+          style={styles.testLink}
+          disabled={testingNotification}
+        >
+          <Text style={styles.testLinkText}>
+            {testingNotification
+              ? '⏳ Programmation du test…'
+              : 'Tester une notification (dans 10 secondes)'}
+          </Text>
         </Pressable>
       </View>
 
@@ -557,6 +667,17 @@ const styles = StyleSheet.create({
   permissionTitle: { fontSize: 17, fontWeight: '900', color: '#9a3412' },
   permissionText: { color: '#7c2d12', marginTop: 6, lineHeight: 21 },
   permissionSteps: { color: '#9a3412', fontWeight: '800', marginTop: 8 },
+  permissionFeedback: {
+    color: '#7c2d12',
+    fontWeight: '700',
+    lineHeight: 21,
+    marginTop: 10,
+    backgroundColor: '#ffedd5',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  permissionBusyRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   permissionButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
   permissionPrimary: {
     backgroundColor: '#ea580c',

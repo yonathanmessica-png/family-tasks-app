@@ -140,7 +140,7 @@ export async function scheduleTestNotification(): Promise<TestNotificationResult
       permission,
       message: permission.canAskAgain
         ? '🔕 Notification refusée : appuie sur « Autoriser les notifications » et choisis « Autoriser ».'
-        : '🔕 Notification refusée définitivement : Android ne redemandera plus. Ouvre les réglages avec le bouton ci-dessus, puis Notifications → Autoriser.',
+        : '🔕 Notification refusée définitivement : Android ne redemandera plus. Appuie sur « Ouvrir les réglages pour autoriser » dans l’encadré orange, puis Notifications → Autoriser.',
     };
   }
   try {
