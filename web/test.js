@@ -183,7 +183,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const taskId = task.json.task.id;
 
     const delNormal = await req('/api/tasks/' + taskId, { method: 'DELETE', token: yairToken });
-    check('normal NE peut PAS supprimer', delNormal.status === 403, delNormal.json.error);
+    check('normal NE peut PAS supprimer la tâche d’un autre', delNormal.status === 403, delNormal.json.error);
+    const delOtherAdmin = await req('/api/tasks/' + taskId, { method: 'DELETE', token: viaCode.json.token });
+    check('autre admin NE peut PAS supprimer la tâche du créateur', delOtherAdmin.status === 403, delOtherAdmin.json.error);
 
     const editAdminTaskByNormal = await req('/api/tasks/' + taskId, { method: 'PATCH', token: yairToken, body: { title: 'Hack', dueAt: due, assigneeIds: [yairId] } });
     check('normal NE peut PAS modifier la tâche de l’admin', editAdminTaskByNormal.status === 403);
