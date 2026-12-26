@@ -203,10 +203,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('notification : badge monochrome, aucune grande icône couleur en double',
       /showNotification\([\s\S]*?badge:\s*'\/icons\/badge-192\.png/.test(sw.text) &&
       !/showNotification\([\s\S]*?\bicon\s*:/.test(sw.text));
+    const appJsFamily = await req('/app.js');
+    const stylesNav = await req('/styles.css');
+    check('barre du bas : badges en surimpression, icônes alignées',
+      stylesNav.text.includes('.tab-badge{position:absolute') &&
+      stylesNav.text.includes('nav.tabs button .ico{display:flex;position:relative}') &&
+      appJsFamily.text.includes("${icon('cart')}${shopping.some") &&
+      appJsFamily.text.includes("${icon('book')}${examsUpcoming7()"));
     const badgeIcon = await fetch(BASE + '/icons/badge-192.png');
     check('badge notification servi en PNG', badgeIcon.status === 200 &&
       (badgeIcon.headers.get('content-type') || '').includes('png'));
-    const appJsFamily = await req('/app.js');
     check('chip Toute la famille : icône famille taille avatar',
       appJsFamily.text.includes('id="all-family">${familyAvatar()}') &&
       appJsFamily.text.includes('class="avatar sm family-avatar"') &&
