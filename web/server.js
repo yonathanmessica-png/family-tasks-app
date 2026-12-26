@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-45';
+const APP_VERSION = '2026-12-26-46';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -242,6 +242,14 @@ function readBody(req) {
   });
 }
 const isAdmin = (u) => u && u.role === 'admin';
+/* Parents : Yonathan et Deborah (Deborah peut être non-admin). */
+function isParent(u) {
+  if (!u) return false;
+  if (isAdmin(u)) return true;
+  const names = [u.username, u.name, u.nameFr].map(normName);
+  return names.some((n) => ['yonathan','yonatan','jonathan','deborah'].includes(n))
+    || ['יונתן','דבורה'].includes(u.nameHe) || ['יונתן','דבורה'].includes(u.name);
+}
 /* Contrôles : pour Yair et Ella seulement, jamais les parents.
    Deborah peut être non-admin : le rôle ne suffit pas, on exclut
    explicitement Yonathan et Deborah par nom/identifiant. */
@@ -1155,6 +1163,7 @@ async function checkReminders() {
       }
     }
     for (const exam of db.exams || []) {
+      if (exam.done) continue; // fait : plus de rappels
       if (exam.translationPending?.length && await ensureExamTranslations(exam)) changed = true;
       for (const r of exam.reminders || []) {
         if (r.sent || r.at > now) continue;
@@ -1712,6 +1721,7 @@ async function api(req, res, url) {
       date: parsed.date, time: parsed.time, dueAt: parsed.dueAt,
       reminderSpecs: normalizeExamReminderSpecs(body.reminderSpecs),
       reminders: examReminderInstants(parsed.dueAt, body.reminderSpecs),
+      done: false, doneBy: null, doneAt: null,
       createdBy: me.id, createdAt: Date.now(),
     };
     db.exams.push(exam); await saveDb();
@@ -1739,6 +1749,26 @@ async function api(req, res, url) {
   if (examMatch && method === 'PATCH') {
     const exam = db.exams.find((x) => x.id === examMatch[1]);
     if (!exam) return errJson(res, 404, lang, 'examNotFound');
+    /* Fait / Pas fait, comme les tâches : l'enfant pour le sien,
+       les parents pour tous. Fait -> section repliée, plus de rappels. */
+    if (typeof body.done === 'boolean' && Object.keys(body).length === 1) {
+      if (!isParent(me) && exam.childId !== me.id) return errJson(res, 403, lang, 'cantEditExam');
+      exam.done = body.done;
+      exam.doneBy = body.done ? me.id : null;
+      exam.doneAt = body.done ? Date.now() : null;
+      exam.updatedAt = Date.now(); exam.updatedBy = me.id;
+      await saveDb();
+      if (body.done) {
+        const targets = [...new Set([exam.childId,
+          ...db.users.filter((u) => isParent(u)).map((u) => u.id)])].filter((id) => id !== me.id);
+        pushToUsers(targets, (recipient) => { const l = normLang(recipient?.language);
+          const subject = (exam.subjects && exam.subjects[l]) || exam.subject;
+          return { title: t(l, 'doneTitle'),
+            body: `${STR[l].examTypeNames[exam.type] || exam.type} · ${subject} — ${STR[l].doneBy(displayName(me, l))}`,
+            url: '/', tag: 'exam-done-' + exam.id }; }, 'controle-fait').catch((e) => console.error(e));
+      }
+      return sendJson(res, 200, { exam: examForUser(exam, lang) });
+    }
     if (!isAdmin(me) && exam.createdBy !== me.id) return errJson(res, 403, lang, 'cantEditExam');
     const type = 'type' in body ? (EXAM_TYPES.includes(body.type) ? body.type : null) : exam.type;
     const childId = 'childId' in body ? String(body.childId || '') : exam.childId;

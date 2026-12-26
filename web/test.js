@@ -887,6 +887,24 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && !appJs.text.includes('shopNote') && !appJs.text.includes('manualTitlesNote')
       && !appJs.text.includes('addMemberNote') && !appJs.text.includes('myLanguageNote')
       && appJs.text.includes('Rien ne manque, bravo !'));
+    /* Fait / Pas fait contrôles, comme les tâches. */
+    const examDoneOther = await req('/api/exams/' + exam1.json.exam.id,
+      { method: 'PATCH', token: yairToken, body: { done: true } });
+    check('contrôles fait : Yair ne peut pas cocher celui d’Ella', examDoneOther.status === 403);
+    const examDoneElla = await req('/api/exams/' + exam1.json.exam.id,
+      { method: 'PATCH', token: ellaShopToken, body: { done: true } });
+    check('contrôles fait : Ella coche le sien, doneBy/doneAt enregistrés',
+      examDoneElla.status === 200 && examDoneElla.json.exam.done === true
+      && examDoneElla.json.exam.doneBy === ellaId && !!examDoneElla.json.exam.doneAt,
+      JSON.stringify(examDoneElla.json.exam));
+    const examUndoneAdmin = await req('/api/exams/' + exam1.json.exam.id,
+      { method: 'PATCH', token: adminToken, body: { done: false } });
+    check('contrôles fait : parent/admin annule, doneBy effacé',
+      examUndoneAdmin.status === 200 && examUndoneAdmin.json.exam.done === false
+      && examUndoneAdmin.json.exam.doneBy === null);
+    check('app.js : bouton Fait/Annuler contrôles + chip Fait par + fait en section repliée',
+      appJs.text.includes('data-exam-done') && appJs.text.includes('exam.done || d < 0')
+      && appJs.text.includes("t('doneBy'"));
     const examDelOther = await req('/api/exams/' + exam1.json.exam.id, { method: 'DELETE', token: ellaShopToken });
     check('contrôles : Ella ne peut pas supprimer celui créé par admin', examDelOther.status === 403);
     const examDelOwn = await req('/api/exams/' + examOwn.json.exam.id, { method: 'DELETE', token: yairToken });
@@ -951,13 +969,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           { id: 'tomorrow', dueAt: 3000, _d: 1 },
           { id: 'later', dueAt: 5000, _d: 5 },
           { id: 'later2', dueAt: 4000, _d: 3 },
+          { id: 'doneFuture', dueAt: 6000, _d: 6, done: true },
         ]);
       })();
       check('sections contrôles : classement aujourd’hui/demain/plus tard/passés',
         sec.today.map((x) => x.id).join() === 'today'
         && sec.tomorrow.map((x) => x.id).join() === 'tomorrow'
         && sec.later.map((x) => x.id).join() === 'later2,later'
-        && sec.pastDone.map((x) => x.id).join() === 'past',
+        && sec.pastDone.map((x) => x.id).join() === 'doneFuture,past',
         JSON.stringify(sec));
       check('sections contrôles : libellés FR/HE + replié fermé par défaut',
         appJs.text.includes("secExamPastDone: 'Passés et faits'")

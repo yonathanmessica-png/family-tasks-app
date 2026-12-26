@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-45';
+const APP_VERSION = '2026-12-26-46';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -403,6 +403,9 @@ const userById = (id) => users.find((u) => u.id === id);
 const sortFamily = (list) => [...list].sort((a, b) =>
   ((a.sortOrder ?? 999) - (b.sortOrder ?? 999)) || String(a.name).localeCompare(String(b.name)));
 const isAdmin = () => me && me.role === 'admin';
+const isParent = () => { if (!me) return false; if (isAdmin()) return true;
+  const names = [me.username, me.name, me.nameFr].map((n) => String(n || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+  return names.some((n) => ['yonathan','yonatan','jonathan','deborah'].includes(n)) || ['יונתן','דבורה'].includes(me.nameHe); };
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
@@ -1267,20 +1270,22 @@ function examCardHtml(exam) {
   const when = new Date(exam.dueAt).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
   const whenCap = when.charAt(0).toUpperCase() + when.slice(1);
   const canEdit = isAdmin() || exam.createdBy === me.id;
-  return `<div class="card task exam-card ${d < 0 ? 'done' : ''} ${d === 0 || d === 1 ? 'exam-soon' : ''}">
+  return `<div class="card task exam-card ${(exam.done || d < 0) ? 'done' : ''} ${!exam.done && (d === 0 || d === 1) ? 'exam-soon' : ''}">
     <div class="task-main">
       <div class="title" dir="auto">${esc(exam.type === 'homework' ? t('examTypeHomework') : t('examTypeExam'))} · ${bidiText(exam.subject)}</div>
       <div class="task-meta">
         <span class="pill">${child ? avatar(child, true) : ''}${esc(child ? displayName(child) : '')}</span>
         <span class="pill when">${icon('cal')}${esc(whenCap)}${exam.time ? ' · ' + esc(exam.time) : ''}</span>
         <span class="pill ${d <= 2 && d >= 0 ? 'overdue' : ''}">${esc(examCountdown(exam))}</span>
+        ${exam.done && exam.doneBy ? `<span class="pill">${icon('check')}${esc(t('doneBy', { name: displayName(userById(exam.doneBy)) }))}</span>` : ''}
         ${(exam.reminderSpecs || []).length ? `<span class="pill">${icon('bell')}${esc((exam.reminderSpecs || []).map((s) => t({ d7: 'examRemD7', d6: 'examRemD6', d5: 'examRemD5', d4: 'examRemD4', d3: 'examRemD3', d2: 'examRemD2', veille: 'examRemVeille' }[s] || 'examReminders')).join(' · '))}</span>` : ''}
       </div>
     </div>
-    ${canEdit ? `<div class="task-actions">
-      <button class="action-btn" data-exam-edit="${exam.id}">${icon('pencil')}${esc(t('edit'))}</button>
-      <button class="action-btn danger" data-exam-delete="${exam.id}">${icon('trash')}${esc(t('delete'))}</button>
-    </div>` : ''}
+    <div class="task-actions">
+      ${(isParent() || exam.childId === me.id) ? `<button class="action-btn done-btn" data-exam-done="${exam.id}">${exam.done ? '' : icon('check')}${esc(exam.done ? t('notDoneBtn') : t('doneBtn'))}</button>` : ''}
+      ${canEdit ? `<button class="action-btn" data-exam-edit="${exam.id}">${icon('pencil')}${esc(t('edit'))}</button>
+      <button class="action-btn danger" data-exam-delete="${exam.id}">${icon('trash')}${esc(t('delete'))}</button>` : ''}
+    </div>
   </div>`;
 }
 let examPastOpen = false;
@@ -1288,7 +1293,7 @@ function examSections(list) {
   const sections = { today: [], tomorrow: [], later: [], pastDone: [] };
   for (const exam of list) {
     const d = examDayDiff(exam);
-    if (d < 0) sections.pastDone.push(exam);
+    if (exam.done || d < 0) sections.pastDone.push(exam);
     else if (d === 0) sections.today.push(exam);
     else if (d === 1) sections.tomorrow.push(exam);
     else sections.later.push(exam);
@@ -1408,6 +1413,13 @@ function renderExams() {
   });
   const cancelBtn = document.getElementById('exam-cancel');
   if (cancelBtn) cancelBtn.addEventListener('click', () => { editingExam = null; setMsg(null); render(); });
+  el.querySelectorAll('[data-exam-done]').forEach((b) => b.addEventListener('click', async () => {
+    const exam = exams.find((x) => x.id === b.dataset.examDone);
+    b.disabled = true;
+    try { await api('/api/exams/' + b.dataset.examDone, { method: 'PATCH', body: { done: !(exam && exam.done) } });
+      exams = (await api('/api/exams')).exams || []; render(); }
+    catch (err) { setMsg('err', err.message); render(); }
+  }));
   el.querySelectorAll('[data-exam-edit]').forEach((b) => b.addEventListener('click', () => {
     editingExam = exams.find((x) => x.id === b.dataset.examEdit) || null;
     setMsg(null); render(); document.getElementById('exam-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
