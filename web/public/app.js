@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-25';
+const APP_VERSION = '2026-12-26-26';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -41,6 +41,18 @@ const STR = {
     installAndroidNote: 'Sur Android : menu <b>⋮</b> de Chrome → <b>« Installer l’application »</b> ou « Ajouter à l’écran d’accueil ». Ensuite ouvre l’appli depuis son icône et active les notifications dans l’onglet Famille.',
     admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille', tabProfile: 'Profil', profileTitle: 'Mon profil', photoAdd: '📷 Ajouter une photo', photoChange: '📷 Changer la photo', photoRemove: 'Retirer la photo', photoSaved: 'Photo de profil enregistrée.', photoRemoved: 'Photo retirée.', photoError: 'Impossible de lire cette image.', tabCalendar: 'Calendrier', calendarTitle: 'Calendrier',
     tabShopping: 'Courses', shoppingTitle: 'Liste de courses', shopAdd: 'Ajouter à la liste',
+    tabExams: 'Contrôles', examsTitle: 'Contrôles et devoirs importants',
+    examTypeExam: 'Contrôle', examTypeHomework: 'Devoir important',
+    examChild: 'Pour qui ?', examSubject: 'Matière', examSubjectEx: 'Ex. Maths, Anglais, מקרא…',
+    examDay: 'Quel jour ?', examTime: 'Heure (optionnel)',
+    examAdd: 'Ajouter', examSave: 'Enregistrer', examAdded: 'Contrôle ajouté. Rappels : 7 jours, 3 jours, 2 jours et la veille à 20h.',
+    examUpdated: 'Changements enregistrés.', examDeleted: 'Contrôle supprimé.',
+    examConfirmDelete: 'Supprimer ce contrôle ?', examErrSubject: 'Écris la matière.',
+    examErrDay: 'Choisis le jour.', examEmptyTitle: 'Aucun contrôle à venir, bravo !',
+    examEmpty: 'Rien de prévu pour le moment.<br>Un מבחן ou un devoir important ? Ajoute-le ici, juste le jour et la matière.',
+    examPastTitle: 'Déjà passés', examInDays: 'dans {n} jours', examInOneDay: 'dans 1 jour',
+    examRemindersNote: 'Rappels automatiques à l’enfant et aux parents : 7 jours, 3 jours, 2 jours et la veille à 20h.',
+    examUpcomingBadge: '{n} dans les 7 jours',
     shopPlaceholder: 'Qu’est-ce qui manque à la maison ? Ex. lait, œufs, pain…',
     shopQty: 'Quantité (optionnel)', shopQtyEx: 'Ex. 2, 1 kg, 4 boîtes',
     shopStore: 'Magasin', storeCarrefour: 'Carrefour', storeRami: 'Rami Levy', storeOther: 'Autre',
@@ -192,6 +204,18 @@ const STR = {
     installAndroidNote: 'באנדרואיד: תפריט <b>⋮</b> של Chrome ← <b>« התקן את האפליקציה »</b> או « הוסף למסך הבית ». אחר כך פתח את האפליקציה מהסמל שלה והפעל התראות בלשונית המשפחה.',
     admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה', tabProfile: 'פרופיל', profileTitle: 'הפרופיל שלי', photoAdd: '📷 הוסף תמונה', photoChange: '📷 החלף תמונה', photoRemove: 'הסר תמונה', photoSaved: 'תמונת הפרופיל נשמרה.', photoRemoved: 'התמונה הוסרה.', photoError: 'אי אפשר לקרוא את התמונה הזו.', tabCalendar: 'לוח שנה', calendarTitle: 'לוח שנה',
     tabShopping: 'קניות', shoppingTitle: 'רשימת קניות', shopAdd: 'הוסף לרשימה',
+    tabExams: 'מבחנים', examsTitle: 'מבחנים ושיעורי בית חשובים',
+    examTypeExam: 'מבחן', examTypeHomework: 'שיעורי בית חשובים',
+    examChild: 'עבור מי?', examSubject: 'מקצוע', examSubjectEx: 'לדוגמה מתמטיקה, אנגלית, מקרא…',
+    examDay: 'באיזה יום?', examTime: 'שעה (לא חובה)',
+    examAdd: 'הוסף', examSave: 'שמור', examAdded: 'המבחן נוסף. תזכורות: 7 ימים, 3 ימים, יומיים וערב לפני ב-20:00.',
+    examUpdated: 'השינויים נשמרו.', examDeleted: 'המבחן נמחק.',
+    examConfirmDelete: 'למחוק את המבחן הזה?', examErrSubject: 'כתוב את המקצוע.',
+    examErrDay: 'בחר את היום.', examEmptyTitle: 'אין מבחנים קרובים, כל הכבוד!',
+    examEmpty: 'אין כלום מתוכנן בינתיים.<br>מבחן או שיעורי בית חשובים? הוסף כאן, רק היום והמקצוע.',
+    examPastTitle: 'כבר עברו', examInDays: 'בעוד {n} ימים', examInOneDay: 'בעוד יום אחד',
+    examRemindersNote: 'תזכורות אוטומטיות לילד ולהורים: 7 ימים, 3 ימים, יומיים וערב לפני ב-20:00.',
+    examUpcomingBadge: '{n} ב-7 הימים הקרובים',
     shopPlaceholder: 'מה חסר בבית? לדוגמה חלב, ביצים, לחם…',
     shopQty: 'כמות (לא חובה)', shopQtyEx: 'לדוגמה 2, קילו אחד, 4 קופסאות',
     shopStore: 'חנות', storeCarrefour: 'קרפור', storeRami: 'רמי לוי', storeOther: 'אחר',
@@ -344,7 +368,8 @@ function bindLangToggle(rerender) {
 }
 
 let token = localStorage.getItem('famille-token') || '';
-let me = null, users = [], tasks = [], shopping = [], inviteCode = null;
+let me = null, users = [], tasks = [], shopping = [], exams = [], inviteCode = null;
+let editingExam = null;
 let tab = 'taches', message = null, editingTask = null;
 let calWeekOffset = 0, calSelected = null;
 let calView = 'week', calMonthOffset = 0, calSelectedDay = null;
@@ -389,6 +414,7 @@ const ICONS = {
   eyeOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><path d="M9.9 6.2A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3.3 3.7M6 8.2A16.6 16.6 0 0 0 2.5 12S6 18 12 18c1.2 0 2.3-.2 3.3-.6"/></svg>',
   pencil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4Z"/><path d="m14.5 6.5 3 3"/></svg>',
   cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/><path d="M2.5 3.5h2l2.6 12.5a2 2 0 0 0 2 1.5h8.7a2 2 0 0 0 2-1.6L21.5 7H6"/></svg>',
+  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12.5 5 5 10-11"/></svg>',
 };
 const icon = (name) => ICONS[name] || '';
@@ -654,6 +680,7 @@ async function loadAll() {
     const u = await api('/api/users'); users = sortFamily(u.users); inviteCode = u.inviteCode;
     tasks = (await api('/api/tasks')).tasks;
     shopping = (await api('/api/shopping')).items || [];
+    exams = (await api('/api/exams')).exams || [];
     render();
     syncPushSubscription();
   } catch (_) {
@@ -715,14 +742,40 @@ async function translatePendingShoppingFromPhone() {
     if (changed) { shopping = (await api('/api/shopping')).items || []; if (tab === 'courses') render(); }
   } finally { translatingShopping = false; }
 }
+let translatingExams = false;
+async function translatePendingExamsFromPhone() {
+  if (translatingExams || !exams?.length) return;
+  const need = exams.filter((e) => (e.translationPending || []).includes(lang) && e.subjectLang !== lang);
+  if (!need.length) return;
+  translatingExams = true;
+  try {
+    let changed = false;
+    for (const exam of need) {
+      try {
+        const q = encodeURIComponent(exam.subjectOriginal || exam.subject);
+        const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${exam.subjectLang}&tl=${lang}&dt=t&q=${q}`);
+        if (!r.ok) continue;
+        const g = await r.json().catch(() => null);
+        const out = Array.isArray(g?.[0]) ? g[0].map((x) => x?.[0] || '').join('').trim() : '';
+        if (out && out !== (exam.subjectOriginal || exam.subject)) {
+          await api('/api/exams/' + exam.id + '/translation', { method: 'POST', body: { lang, text: out } });
+          changed = true;
+        }
+      } catch (_) {}
+    }
+    if (changed) { exams = (await api('/api/exams')).exams || []; if (tab === 'controles') render(); }
+  } finally { translatingExams = false; }
+}
 async function refresh() {
   const u = await api('/api/users'); users = sortFamily(u.users); inviteCode = u.inviteCode;
   tasks = (await api('/api/tasks')).tasks;
   shopping = (await api('/api/shopping')).items || [];
+  exams = (await api('/api/exams')).exams || [];
   me = userById(me.id) || me;
   if (me.language && me.language !== lang) setLang(me.language);
   translatePendingTitlesFromPhone();
   translatePendingShoppingFromPhone();
+  translatePendingExamsFromPhone();
 }
 
 /* ---------------- Rendu principal ---------------- */
@@ -748,17 +801,20 @@ function render() {
       <button data-tab="calendrier" class="${tab === 'calendrier' ? 'on' : ''}"><span class="ico">${icon('cal')}</span>${t('tabCalendar')}</button>
       <button data-tab="ajouter" class="${tab === 'ajouter' ? 'on' : ''}"><span class="ico">${icon('plus')}</span>${t('tabAdd')}</button>
       <button data-tab="courses" class="${tab === 'courses' ? 'on' : ''}"><span class="ico">${icon('cart')}</span>${t('tabShopping')}${shopping.some((i) => !i.bought) ? `<span class="tab-badge">${shopping.filter((i) => !i.bought).length}</span>` : ''}</button>
+      <button data-tab="controles" class="${tab === 'controles' ? 'on' : ''}"><span class="ico">${icon('book')}</span>${t('tabExams')}${examsUpcoming7() ? `<span class="tab-badge">${examsUpcoming7()}</span>` : ''}</button>
       ${isAdmin()
         ? `<button data-tab="famille" class="${tab === 'famille' ? 'on' : ''}"><span class="ico">${icon('family')}</span>${t('tabFamily')}</button>`
         : `<button data-tab="profil" class="${tab === 'profil' ? 'on' : ''}"><span class="ico">${icon('bell')}</span>${t('tabProfile')}</button>`}
     </div></nav>`;
   document.querySelectorAll('nav.tabs button').forEach((b) =>
     b.addEventListener('click', async () => { tab = b.dataset.tab; if (tab !== 'ajouter') editingTask = null; setMsg(null); render(); window.scrollTo(0, 0);
-      if (tab === 'courses') { try { shopping = (await api('/api/shopping')).items || []; render(); translatePendingShoppingFromPhone(); } catch (_) {} } }));
+      if (tab === 'courses') { try { shopping = (await api('/api/shopping')).items || []; render(); translatePendingShoppingFromPhone(); } catch (_) {} }
+      if (tab === 'controles') { try { exams = (await api('/api/exams')).exams || []; render(); translatePendingExamsFromPhone(); } catch (_) {} } }));
   if (tab === 'taches') renderTasks();
   else if (tab === 'calendrier') renderCalendar();
   else if (tab === 'ajouter') renderAdd();
   else if (tab === 'courses') renderShopping();
+  else if (tab === 'controles') renderExams();
   else if (tab === 'profil' && !isAdmin()) renderProfile();
   else renderFamily();
 }
@@ -1128,6 +1184,144 @@ function renderShopping() {
     } catch (err) { setMsg('err', err.message); render(); }
   });
   translatePendingShoppingFromPhone();
+}
+
+
+/* ---------------- Contrôles / מבחנים + devoirs importants ----------------
+   Juste le jour et la matière. Rappels serveur : 7 / 3 / 2 jours et
+   veille à 20:00 Asia/Jerusalem, à l'enfant + aux admins. */
+const EXAM_SUBJECT_CHIPS = [
+  ['Maths','מתמטיקה'], ['Hébreu','עברית'], ['Anglais','אנגלית'], ['Histoire','היסטוריה'],
+  ['Sciences','מדעים'], ['Géographie','גאוגרפיה'], ['מקרא','מקרא'], ['Géométrie','גאומטריה'],
+];
+function examDayDiff(exam) {
+  const startOf = (ts) => { const d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+  return Math.round((startOf(exam.dueAt) - startOf(Date.now())) / 86400000);
+}
+function examsUpcoming7() {
+  return exams.filter((e) => { const d = examDayDiff(e); return d >= 0 && d <= 7; }).length;
+}
+function examCountdown(exam) {
+  const d = examDayDiff(exam);
+  if (d < 0) return t('overdue');
+  if (d === 0) return t('today');
+  if (d === 1) return t('tomorrow');
+  return d === 1 ? t('examInOneDay') : t('examInDays', { n: d });
+}
+function examCardHtml(exam) {
+  const child = userById(exam.childId);
+  const d = examDayDiff(exam);
+  const when = new Date(exam.dueAt).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
+  const whenCap = when.charAt(0).toUpperCase() + when.slice(1);
+  const canEdit = isAdmin() || exam.createdBy === me.id;
+  return `<div class="card task exam-card ${d < 0 ? 'done' : ''} ${d === 0 || d === 1 ? 'exam-soon' : ''}">
+    <div class="task-main">
+      <div class="title">${esc(exam.type === 'homework' ? t('examTypeHomework') : t('examTypeExam'))} · ${esc(exam.subject)}</div>
+      <div class="task-meta">
+        <span class="pill">${child ? avatar(child, true) : ''}${esc(child ? displayName(child) : '')}</span>
+        <span class="pill when">${icon('cal')}${esc(whenCap)}${exam.time ? ' · ' + esc(exam.time) : ''}</span>
+        <span class="pill ${d <= 2 && d >= 0 ? 'overdue' : ''}">${esc(examCountdown(exam))}</span>
+      </div>
+    </div>
+    ${canEdit ? `<div class="task-actions">
+      <button class="action-btn" data-exam-edit="${exam.id}">${icon('pencil')}${esc(t('edit'))}</button>
+      <button class="action-btn danger" data-exam-delete="${exam.id}">${icon('trash')}${esc(t('delete'))}</button>
+    </div>` : ''}
+  </div>`;
+}
+function renderExams() {
+  const el = document.getElementById('tab-content');
+  const editing = editingExam;
+  const upcoming = exams.filter((e) => examDayDiff(e) >= 0);
+  const past = exams.filter((e) => examDayDiff(e) < 0).reverse();
+  const upcoming7 = examsUpcoming7();
+  const childOptions = isAdmin() ? users : users.filter((u) => u.id === me.id);
+  const selectedChild = editing ? editing.childId : (childOptions.find((u) => u.id === me.id)?.id || childOptions[0]?.id);
+  const todayStr = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  el.innerHTML = `
+    <h2>${t('examsTitle')} ${upcoming7 ? `<span class="badge">${t('examUpcomingBadge', { n: upcoming7 })}</span>` : ''}</h2>
+    <div class="card form-section">
+      <label>${t('secWhat')}</label>
+      <div class="seg-auth" role="group">
+        <button type="button" data-exam-type="exam" class="${!editing || editing.type === 'exam' ? 'on' : ''}">${esc(t('examTypeExam'))}</button>
+        <button type="button" data-exam-type="homework" class="${editing && editing.type === 'homework' ? 'on' : ''}">${esc(t('examTypeHomework'))}</button>
+      </div>
+      <label for="exam-child">${t('examChild')}</label>
+      <div class="chips" id="exam-child">
+        ${childOptions.map((u) => `<button type="button" class="chip ${u.id === selectedChild ? 'on' : ''}" data-exam-child="${u.id}">${avatar(u, true)}${esc(displayName(u))}</button>`).join('')}
+      </div>
+      <label for="exam-subject">${t('examSubject')}</label>
+      <div class="chips">
+        ${EXAM_SUBJECT_CHIPS.map(([fr, he]) => `<button type="button" class="chip" data-exam-subject="${esc(lang === 'he' ? he : fr)}">${esc(lang === 'he' ? he : fr)}</button>`).join('')}
+      </div>
+      <input type="text" id="exam-subject" placeholder="${esc(t('examSubjectEx'))}" autocomplete="off"
+        value="${editing ? esc(editing.subject) : ''}">
+      <p class="field-error" id="exam-subject-err"></p>
+      <div class="row">
+        <div><label for="exam-date">${t('examDay')}</label>
+        <input type="date" id="exam-date" value="${editing ? esc(editing.date) : todayStr}"></div>
+        <div><label for="exam-time">${t('examTime')}</label>
+        <input type="time" id="exam-time" value="${editing && editing.time ? esc(editing.time) : ''}"></div>
+      </div>
+      <p class="field-error" id="exam-date-err"></p>
+      <div class="spacer"></div>
+      <button type="button" class="btn" id="exam-submit">${icon('book')}${esc(editing ? t('examSave') : t('examAdd'))}</button>
+      ${editing ? `<button type="button" class="btn ghost" id="exam-cancel">${esc(t('cancel'))}</button>` : ''}
+      <p class="small-note">${t('examRemindersNote')}</p>
+    </div>
+    ${upcoming.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('examEmptyTitle')}</span>${t('examEmpty')}</div>` : ''}
+    ${upcoming.map(examCardHtml).join('')}
+    ${past.length ? `<h3 class="shop-store-title">${esc(t('examPastTitle'))}</h3>${past.map(examCardHtml).join('')}` : ''}`;
+  let examType = editing ? editing.type : 'exam';
+  let examChild = selectedChild;
+  el.querySelectorAll('[data-exam-type]').forEach((b) => b.addEventListener('click', () => {
+    examType = b.dataset.examType;
+    el.querySelectorAll('[data-exam-type]').forEach((x) => x.classList.toggle('on', x === b));
+  }));
+  el.querySelectorAll('[data-exam-child]').forEach((b) => b.addEventListener('click', () => {
+    examChild = b.dataset.examChild;
+    el.querySelectorAll('[data-exam-child]').forEach((x) => x.classList.toggle('on', x === b));
+  }));
+  el.querySelectorAll('[data-exam-subject]').forEach((b) => b.addEventListener('click', () => {
+    document.getElementById('exam-subject').value = b.dataset.examSubject;
+    el.querySelectorAll('[data-exam-subject]').forEach((x) => x.classList.toggle('on', x === b));
+  }));
+  const submitBtn = document.getElementById('exam-submit');
+  submitBtn.addEventListener('click', async () => {
+    const subject = document.getElementById('exam-subject').value.trim();
+    const date = document.getElementById('exam-date').value;
+    const time = document.getElementById('exam-time').value || null;
+    let ok = true;
+    if (!subject) { fieldError('exam-subject', t('examErrSubject')); ok = false; } else fieldError('exam-subject', '');
+    if (!date) { fieldError('exam-date', t('examErrDay')); ok = false; } else fieldError('exam-date', '');
+    if (!ok || !examChild) return;
+    setBusy(submitBtn, true);
+    try {
+      const body = { type: examType, childId: examChild, subject, date, time };
+      if (editing) await api('/api/exams/' + editing.id, { method: 'PATCH', body });
+      else await api('/api/exams', { method: 'POST', body });
+      editingExam = null;
+      exams = (await api('/api/exams')).exams || [];
+      setMsg('ok', editing ? t('examUpdated') : t('examAdded')); render();
+    } catch (err) { setMsg('err', err.message); render(); }
+  });
+  const cancelBtn = document.getElementById('exam-cancel');
+  if (cancelBtn) cancelBtn.addEventListener('click', () => { editingExam = null; setMsg(null); render(); });
+  el.querySelectorAll('[data-exam-edit]').forEach((b) => b.addEventListener('click', () => {
+    editingExam = exams.find((x) => x.id === b.dataset.examEdit) || null;
+    setMsg(null); render(); window.scrollTo(0, 0);
+  }));
+  el.querySelectorAll('[data-exam-delete]').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm(t('examConfirmDelete'))) return;
+    b.disabled = true;
+    try {
+      await api('/api/exams/' + b.dataset.examDelete, { method: 'DELETE' });
+      if (editingExam && editingExam.id === b.dataset.examDelete) editingExam = null;
+      exams = (await api('/api/exams')).exams || [];
+      setMsg('ok', t('examDeleted')); render();
+    } catch (err) { setMsg('err', err.message); render(); }
+  }));
+  translatePendingExamsFromPhone();
 }
 
 /* ---------------- Ajouter ---------------- */

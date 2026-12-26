@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-25';
+const APP_VERSION = '2026-12-26-26';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -44,7 +44,7 @@ async function loadDb() {
   if (!db || typeof db !== 'object') {
     db = { users: [], tasks: [], sessions: [], pushSubs: [], inviteCode: null, vapid: null };
   }
-  db.users ||= []; db.tasks ||= []; db.shopping ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {}; db.activationLog ||= {};
+  db.users ||= []; db.tasks ||= []; db.shopping ||= []; db.exams ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {}; db.activationLog ||= {};
   for (const u of db.users) u.language = normLang(u.language);
   migrateUserOrderAndColors();
   for (const [k, v] of Object.entries(db.translations || {})) {
@@ -234,6 +234,13 @@ const STR = {
     shoppingAddedBody: (name, item, store) => `${name} a ajouté : ${item} — ${store}`,
     storeNames: { carrefour: 'Carrefour', rami: 'Rami Levy', other: 'Autre magasin' },
     cantDeleteShopping: 'Seul celui qui a ajouté cet article (ou un admin) peut le supprimer.',
+    examFields: 'Type, enfant, matière et jour requis.', examNotFound: 'Contrôle introuvable.',
+    cantEditExam: 'Tu ne peux modifier que tes propres contrôles. Demande à un admin pour celui-ci.',
+    cantAddExamForOther: 'Tu peux ajouter un contrôle seulement pour toi.',
+    examTitle: 'HomeFlow — Contrôles',
+    examTypeNames: { exam: 'Contrôle', homework: 'Devoir important' },
+    examReminderBody: (type, subject, name, when, days) => `${type} de ${subject} pour ${name} — ${when}${days}. Commence à réviser !`,
+    examInDays: (n) => n === 0 ? ' (aujourd’hui)' : n === 1 ? ' (demain)' : ` (dans ${n} jours)`,
     adminClearShopping: 'Seuls les admins peuvent vider les articles achetés.',
     photoInvalid: 'Photo invalide ou trop lourde. Choisis une autre image.',
     cantPhoto: 'Tu ne peux changer que ta propre photo de profil.',
@@ -264,6 +271,13 @@ const STR = {
     shoppingAddedBody: (name, item, store) => `${name} הוסיף/ה: ${item} — ${store}`,
     storeNames: { carrefour: 'קרפור', rami: 'רמי לוי', other: 'חנות אחרת' },
     cantDeleteShopping: 'רק מי שהוסיף את המוצר הזה (או מנהל) יכול למחוק אותו.',
+    examFields: 'צריך סוג, ילד, מקצוע ויום.', examNotFound: 'המבחן לא נמצא.',
+    cantEditExam: 'אפשר לערוך רק מבחנים שיצרת. בקש ממנהל לערוך את זה.',
+    cantAddExamForOther: 'אפשר להוסיף מבחן רק לעצמך.',
+    examTitle: 'HomeFlow — מבחנים',
+    examTypeNames: { exam: 'מבחן', homework: 'שיעורי בית חשובים' },
+    examReminderBody: (type, subject, name, when, days) => `${type} ב${subject} עבור ${name} — ${when}${days}. התחל/י ללמוד!`,
+    examInDays: (n) => n === 0 ? ' (היום)' : n === 1 ? ' (מחר)' : ` (בעוד ${n} ימים)`,
     adminClearShopping: 'רק מנהלים יכולים לרוקן את המוצרים שנקנו.',
     photoInvalid: 'תמונה לא תקינה או כבדה מדי. בחר תמונה אחרת.',
     cantPhoto: 'אפשר לשנות רק את תמונת הפרופיל שלך.',
@@ -775,6 +789,94 @@ function taskPayload(task, kind, occurrenceDueAt = task.dueAt) {
   };
 }
 
+
+/* ---------------- Contrôles / מבחנים + devoirs importants ----------------
+   Juste le jour et la matière (pas de pages/chapitres, trop lourd :
+   demande de יונתן). Rappels à l'enfant + aux admins : 7 jours,
+   3 jours, 2 jours et veille, toujours à 20:00 Asia/Jerusalem,
+   dans la langue de chacun. */
+const EXAM_TYPES = ['exam', 'homework'];
+const EXAM_REMINDER_DAYS = [7, 3, 2, 1];
+const SUBJECT_DICT = [
+  { fr: 'Maths', he: 'מתמטיקה', aliases: ['maths','math','mathématiques','mathematiques','מתמטיקה','חשבון'] },
+  { fr: 'Hébreu', he: 'עברית', aliases: ['hébreu','hebreu','עברית','לשון'] },
+  { fr: 'Anglais', he: 'אנגלית', aliases: ['anglais','english','אנגלית'] },
+  { fr: 'Histoire', he: 'היסטוריה', aliases: ['histoire','היסטוריה','הסטוריה'] },
+  { fr: 'Sciences', he: 'מדעים', aliases: ['sciences','science','מדעים','מדע'] },
+  { fr: 'Géographie', he: 'גאוגרפיה', aliases: ['géographie','geographie','גאוגרפיה','גיאוגרפיה'] },
+  { fr: 'מקרא', he: 'מקרא', aliases: ['מקרא','bible','tanakh','תנ"ך','תנך'] },
+  { fr: 'Géométrie', he: 'גאומטריה', aliases: ['géométrie','geometrie','גאומטריה','הנדסה'] },
+];
+function subjectDictLookup(subject) {
+  const n = normName(subject);
+  return SUBJECT_DICT.find((e) => e.aliases.some((a) => normName(a) === n)) || null;
+}
+async function localizedSubject(subject, authorLang) {
+  const hit = subjectDictLookup(subject);
+  if (hit) return { subjects: { fr: hit.fr, he: hit.he }, pending: [] };
+  const localized = await localizedTitles(subject, authorLang);
+  return { subjects: localized.titles, pending: localized.pending };
+}
+function parseExamDate(dateStr, timeStr) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (mo < 1 || mo > 12 || d < 1 || d > daysInMonth(y, mo)) return null;
+  const tm = /^(\d{1,2}):(\d{2})$/.exec(String(timeStr || ''));
+  const hour = tm ? Number(tm[1]) : 8;   // heure optionnelle, matin par défaut
+  const minute = tm ? Number(tm[2]) : 0;
+  if (hour > 23 || minute > 59) return null;
+  return { date: `${m[1]}-${m[2]}-${m[3]}`, time: tm ? `${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}` : null,
+    dueAt: jerusalemInstant(y, mo, d, hour, minute), y, mo, d };
+}
+/* Instants de rappel : 20:00 Asia/Jerusalem, 7 / 3 / 2 jours avant
+   et la veille (1 jour avant). DST géré par jerusalemInstant. */
+function examReminderInstants(dueAt) {
+  const p = tzParts(Number(dueAt));
+  return EXAM_REMINDER_DAYS.map((days) => {
+    const d = addDaysYmd(p.year, p.month, p.day, -days);
+    return { kind: `exam-d${days}`, days, at: jerusalemInstant(d.year, d.month, d.day, 20, 0),
+      sent: false, attempts: 0, occurrenceDueAt: Number(dueAt) };
+  }).filter((r) => r.at < Number(dueAt)).sort((a, b) => a.at - b.at);
+}
+function examForUser(exam, lang) {
+  const subjects = exam.subjects || { fr: exam.subject, he: exam.subject };
+  return { ...exam, subject: subjects[normLang(lang)] || exam.subject,
+    subjectOriginal: exam.subject, subjects };
+}
+async function ensureExamTranslations(exam, { force = false } = {}) {
+  const pending = Array.isArray(exam.translationPending) ? exam.translationPending : [];
+  if (!pending.length) return false;
+  const now = Date.now();
+  if (!force && exam.translationLastAttemptAt && now - exam.translationLastAttemptAt < 60000) return false;
+  exam.translationLastAttemptAt = now;
+  exam.subjects = exam.subjects || { fr: exam.subject, he: exam.subject };
+  const still = [];
+  let changed = false;
+  for (const l of pending) {
+    const hit = subjectDictLookup(exam.subject);
+    if (hit) { exam.subjects = { fr: hit.fr, he: hit.he }; changed = true; continue; }
+    const r = await translateTextDetailed(exam.subject, exam.subjectLang || 'fr', l);
+    if (r.ok) { exam.subjects[l] = r.text; changed = true; } else still.push(l);
+  }
+  exam.translationPending = still;
+  return changed;
+}
+function examPayload(exam, reminder) {
+  return (recipient) => {
+    const l = normLang(recipient?.language);
+    const child = db.users.find((u) => u.id === exam.childId);
+    const when = new Date(exam.dueAt).toLocaleDateString(l === 'he' ? 'he-IL' : 'fr-FR', {
+      weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Jerusalem',
+    });
+    const subject = (exam.subjects && exam.subjects[l]) || exam.subject;
+    return { title: t(l, 'examTitle'),
+      body: STR[l].examReminderBody(STR[l].examTypeNames[exam.type] || exam.type, subject,
+        displayName(child, l), when, STR[l].examInDays(reminder.days)),
+      url: '/', tag: 'exam-' + exam.id + '-' + reminder.kind };
+  };
+}
+
 /* Rappels programmés : vérification périodique côté serveur.
    Un rappel n'est marqué envoyé que si au moins un appareil l'a reçu.
    Sans appareil abonné ou en cas d'échec, on réessaie avec un délai
@@ -817,6 +919,28 @@ async function checkReminders() {
           const backoffMin = [5, 15, 30, 60][Math.min(r.attempts - 1, 3)];
           r.nextRetryAt = now + backoffMin * 60000;
           console.log(`[push] rappel ${r.kind} tâche ${task.id} non livré (tentative ${r.attempts}), nouvel essai dans ${backoffMin} min.`);
+        }
+        changed = true;
+      }
+    }
+    for (const exam of db.exams || []) {
+      if (exam.translationPending?.length && await ensureExamTranslations(exam)) changed = true;
+      for (const r of exam.reminders || []) {
+        if (r.sent || r.at > now) continue;
+        if (r.at <= now - 24 * 3600 * 1000) { r.sent = true; r.expired = true; changed = true; continue; }
+        if (r.nextRetryAt && r.nextRetryAt > now) continue;
+        if (exam.translationPending?.length && await ensureExamTranslations(exam, { force: true })) changed = true;
+        const targets = [...new Set([exam.childId,
+          ...db.users.filter((u) => isAdmin(u)).map((u) => u.id)])]
+          .filter((id) => db.users.some((u) => u.id === id));
+        const result = await pushToUsers(targets, examPayload(exam, r), `rappel-${r.kind}`);
+        r.attempts = (r.attempts || 0) + 1;
+        r.lastAttemptAt = now;
+        if (result.sent > 0) { r.sent = true; r.sentAt = now; delete r.nextRetryAt; }
+        else {
+          const backoffMin = [5, 15, 30, 60][Math.min(r.attempts - 1, 3)];
+          r.nextRetryAt = now + backoffMin * 60000;
+          console.log(`[push] rappel contrôle ${r.kind} ${exam.id} non livré (tentative ${r.attempts}), nouvel essai dans ${backoffMin} min.`);
         }
         changed = true;
       }
@@ -1319,6 +1443,100 @@ async function api(req, res, url) {
     db.shopping = db.shopping.filter((x) => x.id !== item.id);
     await saveDb(); return sendJson(res, 200, { ok: true });
   }
+
+  /* --- Contrôles / מבחנים + devoirs importants : visible pour tous,
+     l'enfant peut ajouter le sien, admin ou créateur modifie/supprime. --- */
+  if (p === '/api/exams' && method === 'GET') {
+    for (const exam of db.exams) {
+      if (exam.translationPending?.length) {
+        ensureExamTranslations(exam).then((c) => { if (c) return saveDb(); })
+          .catch((e) => console.error('[translation]', e.message));
+      }
+    }
+    const exams = [...db.exams].sort((a, b) => a.dueAt - b.dueAt).map((e) => examForUser(e, lang));
+    return sendJson(res, 200, { exams });
+  }
+  if (p === '/api/exams' && method === 'POST') {
+    const type = EXAM_TYPES.includes(body.type) ? body.type : null;
+    const childId = String(body.childId || '');
+    const subject = String(body.subject || '').trim().slice(0, 80);
+    const parsed = parseExamDate(body.date, body.time);
+    if (!type || !subject || !parsed || !db.users.some((u) => u.id === childId)) {
+      return errJson(res, 400, lang, 'examFields');
+    }
+    if (!isAdmin(me) && childId !== me.id) return errJson(res, 403, lang, 'cantAddExamForOther');
+    const subjectLang = normLang(me.language);
+    const localized = await localizedSubject(subject, subjectLang);
+    const exam = {
+      id: uid(), type, childId, subject, subjectLang, subjects: localized.subjects,
+      translationPending: localized.pending, translationLastAttemptAt: Date.now(),
+      date: parsed.date, time: parsed.time, dueAt: parsed.dueAt,
+      reminders: examReminderInstants(parsed.dueAt),
+      createdBy: me.id, createdAt: Date.now(),
+    };
+    db.exams.push(exam); await saveDb();
+    return sendJson(res, 201, { exam: examForUser(exam, lang) });
+  }
+  const examTransMatch = /^\/api\/exams\/([^/]+)\/translation$/.exec(p);
+  if (examTransMatch && method === 'POST') {
+    const exam = db.exams.find((x) => x.id === examTransMatch[1]);
+    if (!exam) return errJson(res, 404, lang, 'examNotFound');
+    const to = normLang(body.lang);
+    const text = String(body.text || '').trim().slice(0, 200);
+    const scriptOk = to === 'he' ? /[\u0590-\u05FF]/.test(text) : /[A-Za-zÀ-ÿ]/.test(text);
+    if (!text || text === exam.subject || !scriptOk || to === normLang(exam.subjectLang)) {
+      return errJson(res, 400, lang, 'invalidRequest');
+    }
+    exam.subjects = exam.subjects || { fr: exam.subject, he: exam.subject };
+    exam.subjects[to] = text;
+    exam.translationPending = (exam.translationPending || []).filter((l) => l !== to);
+    db.translations[`${normLang(exam.subjectLang)}|${to}|${exam.subject}`] = text;
+    await saveDb();
+    return sendJson(res, 200, { ok: true, exam: examForUser(exam, lang) });
+  }
+  const examMatch = /^\/api\/exams\/([^/]+)$/.exec(p);
+  if (examMatch && method === 'PATCH') {
+    const exam = db.exams.find((x) => x.id === examMatch[1]);
+    if (!exam) return errJson(res, 404, lang, 'examNotFound');
+    if (!isAdmin(me) && exam.createdBy !== me.id) return errJson(res, 403, lang, 'cantEditExam');
+    const type = 'type' in body ? (EXAM_TYPES.includes(body.type) ? body.type : null) : exam.type;
+    const childId = 'childId' in body ? String(body.childId || '') : exam.childId;
+    const subject = 'subject' in body ? String(body.subject || '').trim().slice(0, 80) : exam.subject;
+    const parsed = ('date' in body || 'time' in body)
+      ? parseExamDate(body.date ?? exam.date, 'time' in body ? body.time : exam.time)
+      : { date: exam.date, time: exam.time, dueAt: exam.dueAt };
+    if (!type || !subject || !parsed || !db.users.some((u) => u.id === childId)) {
+      return errJson(res, 400, lang, 'examFields');
+    }
+    if (!isAdmin(me) && childId !== me.id) return errJson(res, 403, lang, 'cantAddExamForOther');
+    if (subject !== exam.subject) {
+      const subjectLang = normLang(me.language);
+      const localized = await localizedSubject(subject, subjectLang);
+      exam.subject = subject; exam.subjectLang = subjectLang;
+      exam.subjects = localized.subjects;
+      exam.translationPending = localized.pending;
+      exam.translationLastAttemptAt = Date.now();
+    }
+    const dateChanged = parsed.dueAt !== exam.dueAt;
+    exam.type = type; exam.childId = childId;
+    exam.date = parsed.date; exam.time = parsed.time; exam.dueAt = parsed.dueAt;
+    if (dateChanged) {
+      /* Rappels régénérés ; ceux déjà passés et déjà envoyés ne repartent pas. */
+      const sentKinds = new Set((exam.reminders || []).filter((r) => r.sent).map((r) => r.kind));
+      exam.reminders = examReminderInstants(parsed.dueAt).map((r) =>
+        (sentKinds.has(r.kind) && r.at <= Date.now()) ? { ...r, sent: true, sentAt: Date.now() } : r);
+    }
+    exam.updatedAt = Date.now(); exam.updatedBy = me.id;
+    await saveDb();
+    return sendJson(res, 200, { exam: examForUser(exam, lang) });
+  }
+  if (examMatch && method === 'DELETE') {
+    const exam = db.exams.find((x) => x.id === examMatch[1]);
+    if (!exam) return errJson(res, 404, lang, 'examNotFound');
+    if (!isAdmin(me) && exam.createdBy !== me.id) return errJson(res, 403, lang, 'cantEditExam');
+    db.exams = db.exams.filter((x) => x.id !== exam.id);
+    await saveDb(); return sendJson(res, 200, { ok: true });
+  }
   if (p === '/api/push/status' && method === 'GET') {
     return sendJson(res, 200, {
       ok: true,
@@ -1413,4 +1631,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { lastFridayMidnightJerusalem, clearShoppingOnFriday };
+module.exports = { lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, parseExamDate, subjectDictLookup };

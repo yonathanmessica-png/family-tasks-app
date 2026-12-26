@@ -761,6 +761,81 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       (appJs.text.match(/photoAdd:/g) || []).length === 2
       && appJs.text.includes('data-photo-input') && appJs.text.includes('resizePhotoFile')
       && appJs.text.includes('has-photo'));
+
+    /* --- Contrôles / מבחנים + devoirs importants : jour + matière,
+       rappels 7/3/2 jours et veille 20:00 Asia/Jerusalem --- */
+    const { examReminderInstants, parseExamDate, subjectDictLookup } = require('./server');
+    const winterExam = parseExamDate('2026-12-28', null);
+    check('contrôles : heure optionnelle = matin 08:00 Jérusalem (hiver UTC+2)',
+      winterExam && new Date(winterExam.dueAt).toISOString() === '2026-12-28T06:00:00.000Z',
+      winterExam && new Date(winterExam.dueAt).toISOString());
+    const winterRem = examReminderInstants(winterExam.dueAt);
+    check('contrôles : rappels J-7/J-3/J-2/veille à 20:00 Jérusalem (hiver)',
+      winterRem.map((r) => new Date(r.at).toISOString()).join(',') ===
+      '2026-12-21T18:00:00.000Z,2026-12-25T18:00:00.000Z,2026-12-26T18:00:00.000Z,2026-12-27T18:00:00.000Z',
+      winterRem.map((r) => r.kind + '=' + new Date(r.at).toISOString()).join(','));
+    const summerExam = parseExamDate('2026-07-10', '09:30');
+    const summerRem = examReminderInstants(summerExam.dueAt);
+    check('contrôles : rappels 20:00 Jérusalem en été DST (UTC+3)',
+      new Date(summerExam.dueAt).toISOString() === '2026-07-10T06:30:00.000Z'
+      && summerRem.map((r) => new Date(r.at).toISOString()).join(',') ===
+      '2026-07-03T17:00:00.000Z,2026-07-07T17:00:00.000Z,2026-07-08T17:00:00.000Z,2026-07-09T17:00:00.000Z',
+      summerRem.map((r) => new Date(r.at).toISOString()).join(','));
+    check('contrôles : dictionnaire matières FR/HE (Maths, מקרא, גאומטריה)',
+      subjectDictLookup('Maths')?.he === 'מתמטיקה'
+      && subjectDictLookup('מקרא')?.fr === 'מקרא'
+      && subjectDictLookup('גאומטריה')?.fr === 'Géométrie'
+      && subjectDictLookup('Histoire')?.he === 'היסטוריה');
+    const exam1 = await req('/api/exams', { method: 'POST', token: adminToken,
+      body: { type: 'exam', childId: ellaId, subject: 'Maths', date: '2026-12-28' } });
+    check('contrôles : admin ajoute contrôle Ella, matière traduite מתמטיקה, 4 rappels',
+      exam1.status === 201 && exam1.json.exam.subject === 'Maths'
+      && exam1.json.exam.subjects.he === 'מתמטיקה'
+      && exam1.json.exam.reminders.length === 4
+      && exam1.json.exam.childId === ellaId, JSON.stringify(exam1.json.exam));
+    const examHe = await req('/api/exams', { token: yairToken });
+    check('contrôles : Yair (hébreu) voit la matière en hébreu',
+      examHe.json.exams[0].subject === 'מתמטיקה', JSON.stringify(examHe.json.exams[0]));
+    const examOwn = await req('/api/exams', { method: 'POST', token: yairToken,
+      body: { type: 'homework', childId: yairId, subject: 'אנגלית', date: '2026-12-30', time: '08:00' } });
+    check('contrôles : Yair ajoute son devoir important, אנגלית = Anglais',
+      examOwn.status === 201 && examOwn.json.exam.type === 'homework'
+      && examOwn.json.exam.subjects.fr === 'Anglais', JSON.stringify(examOwn.json.exam));
+    const examForOther = await req('/api/exams', { method: 'POST', token: yairToken,
+      body: { type: 'exam', childId: ellaId, subject: 'Histoire', date: '2026-12-30' } });
+    check('contrôles : Yair ne peut pas ajouter pour Ella', examForOther.status === 403);
+    const examEditOther = await req('/api/exams/' + exam1.json.exam.id,
+      { method: 'PATCH', token: yairToken, body: { subject: 'Sciences' } });
+    check('contrôles : Yair ne peut pas modifier le contrôle créé par admin', examEditOther.status === 403);
+    const examEditOwn = await req('/api/exams/' + examOwn.json.exam.id,
+      { method: 'PATCH', token: yairToken, body: { date: '2027-01-04' } });
+    check('contrôles : Yair modifie le sien, rappels régénérés',
+      examEditOwn.status === 200 && examEditOwn.json.exam.date === '2027-01-04'
+      && examEditOwn.json.exam.reminders.length === 4);
+    const examBad = await req('/api/exams', { method: 'POST', token: adminToken,
+      body: { type: 'exam', childId: ellaId, subject: '', date: '2026-12-28' } });
+    check('contrôles : matière vide refusée (juste jour + matière, les deux requis)', examBad.status === 400);
+    const examDelOther = await req('/api/exams/' + exam1.json.exam.id, { method: 'DELETE', token: ellaShopToken });
+    check('contrôles : Ella ne peut pas supprimer celui créé par admin', examDelOther.status === 403);
+    const examDelOwn = await req('/api/exams/' + examOwn.json.exam.id, { method: 'DELETE', token: yairToken });
+    check('contrôles : créateur supprime le sien', examDelOwn.status === 200);
+    const examDelAdmin = await req('/api/exams/' + exam1.json.exam.id, { method: 'DELETE', token: adminToken });
+    check('contrôles : admin supprime', examDelAdmin.status === 200);
+    check('app.js : onglet Contrôles/מבחנים FR/HE + chips matières + badge 7 jours',
+      (appJs.text.match(/tabExams:/g) || []).length === 2
+      && (appJs.text.match(/examsTitle:/g) || []).length === 2
+      && appJs.text.includes('data-tab="controles"') && appJs.text.includes('renderExams')
+      && appJs.text.includes('מבחנים') && appJs.text.includes('מתמטיקה')
+      && appJs.text.includes('examsUpcoming7'));
+    /* Parité i18n FR/HE : mêmes clés des deux côtés. */
+    {
+      const frBlock = appJs.text.slice(appJs.text.indexOf('  fr: {'), appJs.text.indexOf('  he: {'));
+      const heBlock = appJs.text.slice(appJs.text.indexOf('  he: {'), appJs.text.indexOf('};\nlet lang'));
+      const keys = (b) => new Set([...b.matchAll(/^\s{4}(\w+):/gm)].map((m) => m[1]));
+      const frK = keys(frBlock), heK = keys(heBlock);
+      const missing = [...frK].filter((k) => !heK.has(k)).concat([...heK].filter((k) => !frK.has(k)));
+      check('i18n : parité FR/HE des clés', missing.length === 0, missing.join(','));
+    }
     const delAdmin = await req('/api/tasks/' + taskId, { method: 'DELETE', token: adminToken });
     check('admin peut supprimer', delAdmin.status === 200);
 
