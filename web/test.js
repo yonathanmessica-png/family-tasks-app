@@ -682,6 +682,44 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes('data-tab="calendrier"') && appJs.text.includes('renderCalendar')
       && !appJs.text.includes('voice-full-btn') && !appJs.text.includes('SpeechRecognition')
       && !appJs.text.includes('mic-btn') && !appJs.text.includes('parseVoiceTask'));
+
+    /* --- Liste de courses : tout le monde ajoute, magasins séparés,
+       rayons dans l'ordre de יונתן, coche acheté, droits --- */
+    const ellaShopLogin = await req("/api/login", { method: "POST", body: { username: "ella", password: "secret3" } });
+    const ellaShopToken = ellaShopLogin.json.token;
+    const shop1 = await req('/api/shopping', { method: 'POST', token: ellaShopToken, body: { name: 'Lait', quantity: '4 litres', store: 'rami' } });
+    check('courses : Ella (normal) peut ajouter, lait = rayon dairy (dernier)',
+      shop1.status === 201 && shop1.json.item.category === 'dairy' && shop1.json.item.store === 'rami'
+      && shop1.json.item.addedBy === ellaId, JSON.stringify(shop1.json.item));
+    const shop2 = await req('/api/shopping', { method: 'POST', token: adminToken, body: { name: 'Coca', store: 'rami' } });
+    check('courses : coca = boissons (premier rayon)', shop2.status === 201 && shop2.json.item.category === 'drinks');
+    const shop3 = await req('/api/shopping', { method: 'POST', token: yairToken, body: { name: 'חלב', store: 'carrefour' } });
+    check('courses : חלב en hébreu = dairy, magasin Carrefour séparé',
+      shop3.status === 201 && shop3.json.item.category === 'dairy' && shop3.json.item.store === 'carrefour');
+    const shopList = await req('/api/shopping', { token: adminToken });
+    check('courses : tri magasin puis rayon (Carrefour avant Rami, boissons avant lait)',
+      shopList.json.items.length === 3 && shopList.json.items[0].store === 'carrefour'
+      && shopList.json.items[1].category === 'drinks' && shopList.json.items[2].category === 'dairy',
+      shopList.json.items.map((i) => i.store + '/' + i.category).join(','));
+    const shopBought = await req('/api/shopping/' + shop2.json.item.id, { method: 'PATCH', token: adminToken, body: { bought: true } });
+    check('courses : cocher acheté (qui/quand)', shopBought.status === 200 && shopBought.json.item.bought === true
+      && !!shopBought.json.item.boughtBy && !!shopBought.json.item.boughtAt);
+    const shopUnbought = await req('/api/shopping/' + shop2.json.item.id, { method: 'PATCH', token: adminToken, body: { bought: false } });
+    check('courses : décocher', shopUnbought.status === 200 && shopUnbought.json.item.bought === false && shopUnbought.json.item.boughtBy === null);
+    await req('/api/shopping/' + shop2.json.item.id, { method: 'PATCH', token: adminToken, body: { bought: true } });
+    const clearByNormal = await req('/api/shopping/clear-checked', { method: 'POST', token: ellaShopToken, body: {} });
+    check('courses : vider les achetés réservé admin', clearByNormal.status === 403);
+    const delShopByOther = await req('/api/shopping/' + shop1.json.item.id, { method: 'DELETE', token: yairToken });
+    check('courses : autre membre ne peut pas supprimer l’article d’Ella', delShopByOther.status === 403);
+    const clearByAdmin = await req('/api/shopping/clear-checked', { method: 'POST', token: adminToken, body: {} });
+    check('courses : admin vide les achetés', clearByAdmin.status === 200 && clearByAdmin.json.removed === 1);
+    const delShopOwn = await req('/api/shopping/' + shop1.json.item.id, { method: 'DELETE', token: ellaShopToken });
+    check('courses : celle qui a ajouté peut supprimer', delShopOwn.status === 200);
+    check('app.js : onglet Courses FR/HE + rendu + badge',
+      (appJs.text.match(/tabShopping:/g) || []).length === 2
+      && (appJs.text.match(/shoppingTitle:/g) || []).length === 2
+      && appJs.text.includes('data-tab="courses"') && appJs.text.includes('renderShopping')
+      && appJs.text.includes('רשימת קניות'));
     const delAdmin = await req('/api/tasks/' + taskId, { method: 'DELETE', token: adminToken });
     check('admin peut supprimer', delAdmin.status === 200);
 

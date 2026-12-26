@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-21';
+const APP_VERSION = '2026-12-26-22';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -44,7 +44,7 @@ async function loadDb() {
   if (!db || typeof db !== 'object') {
     db = { users: [], tasks: [], sessions: [], pushSubs: [], inviteCode: null, vapid: null };
   }
-  db.users ||= []; db.tasks ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {}; db.activationLog ||= {};
+  db.users ||= []; db.tasks ||= []; db.shopping ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {}; db.activationLog ||= {};
   for (const u of db.users) u.language = normLang(u.language);
   migrateUserOrderAndColors();
   for (const [k, v] of Object.entries(db.translations || {})) {
@@ -229,6 +229,9 @@ const STR = {
     reminderTitle: 'HomeFlow',
     doneTitle: 'Tâche faite, bravo !', testTitle: 'HomeFlow — test',
     testBody: 'Parfait, les notifications marchent sur cet appareil.',
+    shoppingFields: 'Écris ce qui manque à la maison.', shoppingNotFound: 'Article introuvable.',
+    cantDeleteShopping: 'Seul celui qui a ajouté cet article (ou un admin) peut le supprimer.',
+    adminClearShopping: 'Seuls les admins peuvent vider les articles achetés.',
     forNames: (names) => `pour ${names || 'la famille'}`,
     doneBy: (name) => `fait par ${name}`,
   },
@@ -251,6 +254,9 @@ const STR = {
     reminderTitle: 'HomeFlow',
     doneTitle: 'המשימה בוצעה, כל הכבוד!', testTitle: 'HomeFlow — בדיקה',
     testBody: 'מעולה, ההתראות עובדות במכשיר הזה.',
+    shoppingFields: 'כתוב מה חסר בבית.', shoppingNotFound: 'המוצר לא נמצא.',
+    cantDeleteShopping: 'רק מי שהוסיף את המוצר הזה (או מנהל) יכול למחוק אותו.',
+    adminClearShopping: 'רק מנהלים יכולים לרוקן את המוצרים שנקנו.',
     forNames: (names) => `עבור ${names || 'המשפחה'}`,
     doneBy: (name) => `בוצע על ידי ${name}`,
   },
@@ -400,6 +406,42 @@ function taskForUser(task, lang) {
     titleLang: task.titleLang || 'fr',
     titles,
   };
+}
+
+/* ---------------- Liste de courses ----------------
+   Onglet Courses pour tout le monde : chacun ajoute ce qui manque,
+   יונתן vérifie au magasin. Listes séparées Carrefour / Rami Levy /
+   Autre. Ordre Rami Levy demandé par יונתן : boissons, fruits et
+   légumes, apéro/snacks, thon/pâtes/sec, viande, maison, autre,
+   et lait/fromage EN DERNIER. */
+const SHOP_STORES = ['carrefour', 'rami', 'other'];
+const SHOP_CATEGORIES = ['drinks', 'produce', 'snacks', 'dry', 'meat', 'household', 'other', 'dairy'];
+const SHOP_KEYWORDS = [
+  ['dairy', /lait|fromage|cottage|yaourt|yogourt|beurre|crème|creme|גבינה|חלב|קוטג|יוגורט|חמאה|שמנת/],
+  ['drinks', /coca|cola|eau|jus|soda|savane|boisson|café|cafe|thé|the\b|vin|bière|biere|מים|מיץ|קולה|קפה|תה|יין|בירה|שתייה|משקה/],
+  ['produce', /pomme|banane|orange|clémentine|clementine|fraise|tomate|concombre|poivron|oignon|pomme de terre|patate|carotte|salade|menthe|citron|avocat|raisin|poire|pêche|peche|melon|pastèque|pasteque|תפוח|בננה|תפוז|קלמנטינה|תות|עגבני|מלפפון|פלפל|בצל|תפוח אדמה|גזר|חסה|נענע|לימון|אבוקדו|ענב|אגס|אפרסק|מלון|אבטיח|ירק|פרי|פירות/],
+  ['snacks', /chips|cacahu|peanut|noix|amande|biscuit|gâteau|gateau|chocolat|bonbon|popcorn|apéro|apero|חטיף|בוטנ|אגוז|שקד|עוגי|עוגה|שוקולד|ממתק|פופקורן|במבה|ביסלי/],
+  ['meat', /poulet|viande|boeuf|bœuf|steak|escalope|חזה עוף|עוף|בשר|סטייק|שניצל|הודו/],
+  ['dry', /thon|pâte|pate|riz|farine|sucre|sel|huile|conserve|céréale|cereale|pain|baguette|טונה|פסטה|אורז|קמח|סוכר|מלח|שמן|שימורים|דגני|לחם|בגט|שום/],
+  ['household', /papier|savon|lessive|détergent|detergent|shampoing|dentifrice|sac poubelle|נייר|סבון|כביסה|שמפו|משחת שיניים|שקיות אשפה|ניקוי/],
+];
+function shopCategory(name, requested) {
+  if (SHOP_CATEGORIES.includes(requested)) return requested;
+  const n = String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const raw = String(name || '').toLowerCase();
+  for (const [cat, re] of SHOP_KEYWORDS) if (re.test(n) || re.test(raw)) return cat;
+  return 'other';
+}
+function shoppingForUser(item, lang) {
+  const names = item.names || { fr: item.name, he: item.name };
+  return { ...item, name: names[normLang(lang)] || item.name, nameOriginal: item.name, names };
+}
+function sortShopping(items) {
+  return [...items].sort((a, b) =>
+    (SHOP_STORES.indexOf(a.store) - SHOP_STORES.indexOf(b.store)) ||
+    ((a.bought ? 1 : 0) - (b.bought ? 1 : 0)) ||
+    (SHOP_CATEGORIES.indexOf(a.category) - SHOP_CATEGORIES.indexOf(b.category)) ||
+    (a.createdAt - b.createdAt));
 }
 
 /* ---------------- Notifications push ---------------- */
@@ -1151,6 +1193,71 @@ async function api(req, res, url) {
     await saveDb(); return sendJson(res, 200, { ok: true });
   }
 
+
+  if (p === '/api/shopping' && method === 'GET') {
+    return sendJson(res, 200, { items: sortShopping(db.shopping).map((i) => shoppingForUser(i, lang)) });
+  }
+  if (p === '/api/shopping' && method === 'POST') {
+    const name = String(body.name || '').trim().slice(0, 120);
+    if (!name) return errJson(res, 400, lang, 'shoppingFields');
+    const store = SHOP_STORES.includes(body.store) ? body.store : 'other';
+    const nameLang = normLang(me.language);
+    const localized = await localizedTitles(name, nameLang);
+    const item = {
+      id: uid(), name, nameLang, names: localized.titles,
+      translationPending: localized.pending,
+      quantity: String(body.quantity || '').trim().slice(0, 40),
+      store, category: shopCategory(name, body.category),
+      addedBy: me.id, createdAt: Date.now(),
+      bought: false, boughtBy: null, boughtAt: null,
+    };
+    db.shopping.push(item); await saveDb();
+    return sendJson(res, 201, { item: shoppingForUser(item, lang) });
+  }
+  if (p === '/api/shopping/clear-checked' && method === 'POST') {
+    if (!isAdmin(me)) return errJson(res, 403, lang, 'adminClearShopping');
+    const before = db.shopping.length;
+    db.shopping = db.shopping.filter((i) => !i.bought);
+    await saveDb();
+    return sendJson(res, 200, { ok: true, removed: before - db.shopping.length });
+  }
+  const shopTransMatch = /^\/api\/shopping\/([^/]+)\/translation$/.exec(p);
+  if (shopTransMatch && method === 'POST') {
+    const item = db.shopping.find((x) => x.id === shopTransMatch[1]);
+    if (!item) return errJson(res, 404, lang, 'shoppingNotFound');
+    const to = normLang(body.lang);
+    const text = String(body.text || '').trim().slice(0, 200);
+    const scriptOk = to === 'he' ? /[\u0590-\u05FF]/.test(text) : /[A-Za-zÀ-ÿ]/.test(text);
+    if (!text || text === item.name || !scriptOk || to === normLang(item.nameLang)) return errJson(res, 400, lang, 'invalidRequest');
+    item.names = item.names || { fr: item.name, he: item.name };
+    item.names[to] = text;
+    item.translationPending = (item.translationPending || []).filter((l) => l !== to);
+    db.translations[`${normLang(item.nameLang)}|${to}|${item.name}`] = text;
+    await saveDb();
+    return sendJson(res, 200, { ok: true, item: shoppingForUser(item, lang) });
+  }
+  const shopMatch = /^\/api\/shopping\/([^/]+)$/.exec(p);
+  if (shopMatch && method === 'PATCH') {
+    const item = db.shopping.find((x) => x.id === shopMatch[1]);
+    if (!item) return errJson(res, 404, lang, 'shoppingNotFound');
+    if (typeof body.bought === 'boolean') {
+      item.bought = body.bought;
+      item.boughtBy = body.bought ? me.id : null;
+      item.boughtAt = body.bought ? Date.now() : null;
+    }
+    if (typeof body.quantity === 'string' && (isAdmin(me) || item.addedBy === me.id)) item.quantity = body.quantity.trim().slice(0, 40);
+    if (SHOP_STORES.includes(body.store) && (isAdmin(me) || item.addedBy === me.id)) item.store = body.store;
+    if (SHOP_CATEGORIES.includes(body.category) && (isAdmin(me) || item.addedBy === me.id)) item.category = body.category;
+    await saveDb();
+    return sendJson(res, 200, { item: shoppingForUser(item, lang) });
+  }
+  if (shopMatch && method === 'DELETE') {
+    const item = db.shopping.find((x) => x.id === shopMatch[1]);
+    if (!item) return errJson(res, 404, lang, 'shoppingNotFound');
+    if (!isAdmin(me) && item.addedBy !== me.id) return errJson(res, 403, lang, 'cantDeleteShopping');
+    db.shopping = db.shopping.filter((x) => x.id !== item.id);
+    await saveDb(); return sendJson(res, 200, { ok: true });
+  }
   if (p === '/api/push/status' && method === 'GET') {
     return sendJson(res, 200, {
       ok: true,

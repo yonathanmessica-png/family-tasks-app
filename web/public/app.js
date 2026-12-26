@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-21';
+const APP_VERSION = '2026-12-26-22';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -40,6 +40,21 @@ const STR = {
     installTitle: 'Installer sur le téléphone', installApp: 'Installer l’appli',
     installAndroidNote: 'Sur Android : menu <b>⋮</b> de Chrome → <b>« Installer l’application »</b> ou « Ajouter à l’écran d’accueil ». Ensuite ouvre l’appli depuis son icône et active les notifications dans l’onglet Famille.',
     admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille', tabProfile: 'Profil', profileTitle: 'Mon profil', tabCalendar: 'Calendrier', calendarTitle: 'Calendrier',
+    tabShopping: 'Courses', shoppingTitle: 'Liste de courses', shopAdd: 'Ajouter à la liste',
+    shopPlaceholder: 'Qu’est-ce qui manque à la maison ? Ex. lait, œufs, pain…',
+    shopQty: 'Quantité (optionnel)', shopQtyEx: 'Ex. 2, 1 kg, 4 boîtes',
+    shopStore: 'Magasin', storeCarrefour: 'Carrefour', storeRami: 'Rami Levy', storeOther: 'Autre',
+    shopCategory: 'Rayon', catAuto: 'Automatique',
+    catDrinks: 'Boissons', catProduce: 'Fruits et légumes', catSnacks: 'Apéro / snacks',
+    catDry: 'Thon, pâtes et sec', catMeat: 'Viande', catHousehold: 'Maison', catOther: 'Autre', catDairy: 'Lait et fromage',
+    shopEmptyTitle: 'Rien ne manque, bravo !',
+    shopEmpty: 'La liste est vide.<br>Quelque chose manque à la maison ? Ajoute-le ici, Papa vérifiera en faisant les courses.',
+    shopAddedBy: 'Ajouté par {name}', shopBoughtBy: 'Acheté par {name}',
+    shopAdded: 'Ajouté à la liste de courses.', shopErrName: 'Écris ce qui manque à la maison.',
+    shopClearChecked: 'Vider les articles achetés', shopConfirmClear: 'Vider tous les articles déjà achetés ?',
+    shopCleared: 'Articles achetés enlevés de la liste.', shopDeleted: 'Article enlevé de la liste.',
+    shopConfirmDelete: 'Enlever cet article de la liste ?', shopToBuy: '{n} à acheter',
+    shopNote: 'Tout le monde peut ajouter ce qui manque. Au magasin, coche ce qui est acheté.',
     claimBtn: 'Je m’en occupe', claimedBy: '{name} s’en occupe', claimRelease: 'Je ne m’en occupe plus', claimAssign: 'Assigner à…', claimNobody: 'Personne', claimYou: 'Tu t’en occupes',
     calPrev: 'Semaine précédente', calNext: 'Semaine suivante', calThisWeek: 'Cette semaine', calEmptyDay: 'Rien', calDetail: 'Détail de la tâche',
     today: 'Aujourd’hui', tomorrow: 'Demain', overdue: 'En retard', tapToChoose: 'Appuie pour changer',
@@ -177,6 +192,21 @@ const STR = {
     installTitle: 'התקנה בטלפון', installApp: 'התקן את האפליקציה',
     installAndroidNote: 'באנדרואיד: תפריט <b>⋮</b> של Chrome ← <b>« התקן את האפליקציה »</b> או « הוסף למסך הבית ». אחר כך פתח את האפליקציה מהסמל שלה והפעל התראות בלשונית המשפחה.',
     admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה', tabProfile: 'פרופיל', profileTitle: 'הפרופיל שלי', tabCalendar: 'לוח שנה', calendarTitle: 'לוח שנה',
+    tabShopping: 'קניות', shoppingTitle: 'רשימת קניות', shopAdd: 'הוסף לרשימה',
+    shopPlaceholder: 'מה חסר בבית? לדוגמה חלב, ביצים, לחם…',
+    shopQty: 'כמות (לא חובה)', shopQtyEx: 'לדוגמה 2, קילו אחד, 4 קופסאות',
+    shopStore: 'חנות', storeCarrefour: 'קרפור', storeRami: 'רמי לוי', storeOther: 'אחר',
+    shopCategory: 'מחלקה', catAuto: 'אוטומטי',
+    catDrinks: 'שתייה', catProduce: 'פירות וירקות', catSnacks: 'חטיפים',
+    catDry: 'טונה, פסטה ויבש', catMeat: 'בשר', catHousehold: 'בית', catOther: 'אחר', catDairy: 'חלב וגבינה',
+    shopEmptyTitle: 'לא חסר כלום, כל הכבוד!',
+    shopEmpty: 'הרשימה ריקה.<br>משהו חסר בבית? הוסף אותו כאן, אבא יבדוק בקניות.',
+    shopAddedBy: 'נוסף על ידי {name}', shopBoughtBy: 'נקנה על ידי {name}',
+    shopAdded: 'נוסף לרשימת הקניות.', shopErrName: 'כתוב מה חסר בבית.',
+    shopClearChecked: 'רוקן את מה שנקנה', shopConfirmClear: 'לרוקן את כל המוצרים שכבר נקנו?',
+    shopCleared: 'המוצרים שנקנו הוסרו מהרשימה.', shopDeleted: 'המוצר הוסר מהרשימה.',
+    shopConfirmDelete: 'להסיר את המוצר הזה מהרשימה?', shopToBuy: '{n} לקנות',
+    shopNote: 'כולם יכולים להוסיף מה שחסר. בחנות, סמן מה שנקנה.',
     claimBtn: 'אני מטפל/ת בזה', claimedBy: '{name} מטפל/ת בזה', claimRelease: 'אני כבר לא מטפל/ת בזה', claimAssign: 'להעביר אל…', claimNobody: 'אף אחד', claimYou: 'אתה מטפל/ת בזה',
     calPrev: 'שבוע קודם', calNext: 'שבוע הבא', calThisWeek: 'השבוע', calEmptyDay: 'אין כלום', calDetail: 'פרטי המשימה',
     today: 'היום', tomorrow: 'מחר', overdue: 'באיחור', tapToChoose: 'לחץ כדי לשנות',
@@ -316,7 +346,7 @@ function bindLangToggle(rerender) {
 }
 
 let token = localStorage.getItem('famille-token') || '';
-let me = null, users = [], tasks = [], inviteCode = null;
+let me = null, users = [], tasks = [], shopping = [], inviteCode = null;
 let tab = 'taches', message = null, editingTask = null;
 let calWeekOffset = 0, calSelected = null;
 let authMode = 'login';
@@ -359,6 +389,7 @@ const ICONS = {
   eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>',
   eyeOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><path d="M9.9 6.2A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3.3 3.7M6 8.2A16.6 16.6 0 0 0 2.5 12S6 18 12 18c1.2 0 2.3-.2 3.3-.6"/></svg>',
   pencil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4Z"/><path d="m14.5 6.5 3 3"/></svg>',
+  cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/><path d="M2.5 3.5h2l2.6 12.5a2 2 0 0 0 2 1.5h8.7a2 2 0 0 0 2-1.6L21.5 7H6"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12.5 5 5 10-11"/></svg>',
 };
 const icon = (name) => ICONS[name] || '';
@@ -586,6 +617,7 @@ async function loadAll() {
     setLang(me.language || 'fr');
     const u = await api('/api/users'); users = sortFamily(u.users); inviteCode = u.inviteCode;
     tasks = (await api('/api/tasks')).tasks;
+    shopping = (await api('/api/shopping')).items || [];
     render();
     syncPushSubscription();
   } catch (_) {
@@ -622,12 +654,39 @@ async function translatePendingTitlesFromPhone() {
     if (changed) { tasks = (await api('/api/tasks')).tasks; render(); }
   } finally { translatingTitles = false; }
 }
+
+let translatingShopping = false;
+async function translatePendingShoppingFromPhone() {
+  if (translatingShopping || !shopping?.length) return;
+  const need = shopping.filter((i) => (i.translationPending || []).includes(lang) && i.nameLang !== lang);
+  if (!need.length) return;
+  translatingShopping = true;
+  try {
+    let changed = false;
+    for (const item of need) {
+      try {
+        const q = encodeURIComponent(item.nameOriginal || item.name);
+        const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${item.nameLang}&tl=${lang}&dt=t&q=${q}`);
+        if (!r.ok) continue;
+        const g = await r.json().catch(() => null);
+        const out = Array.isArray(g?.[0]) ? g[0].map((x) => x?.[0] || '').join('').trim() : '';
+        if (out && out !== (item.nameOriginal || item.name)) {
+          await api('/api/shopping/' + item.id + '/translation', { method: 'POST', body: { lang, text: out } });
+          changed = true;
+        }
+      } catch (_) {}
+    }
+    if (changed) { shopping = (await api('/api/shopping')).items || []; if (tab === 'courses') render(); }
+  } finally { translatingShopping = false; }
+}
 async function refresh() {
   const u = await api('/api/users'); users = sortFamily(u.users); inviteCode = u.inviteCode;
   tasks = (await api('/api/tasks')).tasks;
+  shopping = (await api('/api/shopping')).items || [];
   me = userById(me.id) || me;
   if (me.language && me.language !== lang) setLang(me.language);
   translatePendingTitlesFromPhone();
+  translatePendingShoppingFromPhone();
 }
 
 /* ---------------- Rendu principal ---------------- */
@@ -652,15 +711,18 @@ function render() {
       <button data-tab="taches" class="${tab === 'taches' ? 'on' : ''}"><span class="ico">${icon('tasks')}</span>${t('tabTasks')}</button>
       <button data-tab="calendrier" class="${tab === 'calendrier' ? 'on' : ''}"><span class="ico">${icon('cal')}</span>${t('tabCalendar')}</button>
       <button data-tab="ajouter" class="${tab === 'ajouter' ? 'on' : ''}"><span class="ico">${icon('plus')}</span>${t('tabAdd')}</button>
+      <button data-tab="courses" class="${tab === 'courses' ? 'on' : ''}"><span class="ico">${icon('cart')}</span>${t('tabShopping')}${shopping.some((i) => !i.bought) ? `<span class="tab-badge">${shopping.filter((i) => !i.bought).length}</span>` : ''}</button>
       ${isAdmin()
         ? `<button data-tab="famille" class="${tab === 'famille' ? 'on' : ''}"><span class="ico">${icon('family')}</span>${t('tabFamily')}</button>`
         : `<button data-tab="profil" class="${tab === 'profil' ? 'on' : ''}"><span class="ico">${icon('bell')}</span>${t('tabProfile')}</button>`}
     </div></nav>`;
   document.querySelectorAll('nav.tabs button').forEach((b) =>
-    b.addEventListener('click', () => { tab = b.dataset.tab; if (tab !== 'ajouter') editingTask = null; setMsg(null); render(); window.scrollTo(0, 0); }));
+    b.addEventListener('click', async () => { tab = b.dataset.tab; if (tab !== 'ajouter') editingTask = null; setMsg(null); render(); window.scrollTo(0, 0);
+      if (tab === 'courses') { try { shopping = (await api('/api/shopping')).items || []; render(); translatePendingShoppingFromPhone(); } catch (_) {} } }));
   if (tab === 'taches') renderTasks();
   else if (tab === 'calendrier') renderCalendar();
   else if (tab === 'ajouter') renderAdd();
+  else if (tab === 'courses') renderShopping();
   else if (tab === 'profil' && !isAdmin()) renderProfile();
   else renderFamily();
 }
@@ -864,6 +926,113 @@ function renderCalendar() {
     render(); window.scrollTo(0, 0);
   }));
   bindTaskActions(el);
+}
+
+
+/* ---------------- Liste de courses ----------------
+   Tout le monde ajoute ce qui manque ; listes séparées Carrefour /
+   Rami Levy / Autre ; rayons dans l'ordre demandé (boissons,
+   fruits/légumes, apéro, sec, viande, maison, autre, lait/fromage
+   en dernier). Au magasin on coche ce qui est acheté. */
+const SHOP_STORES = ['carrefour', 'rami', 'other'];
+const SHOP_CATS = ['drinks', 'produce', 'snacks', 'dry', 'meat', 'household', 'other', 'dairy'];
+const SHOP_STORE_KEYS = { carrefour: 'storeCarrefour', rami: 'storeRami', other: 'storeOther' };
+const SHOP_CAT_KEYS = { drinks: 'catDrinks', produce: 'catProduce', snacks: 'catSnacks', dry: 'catDry', meat: 'catMeat', household: 'catHousehold', other: 'catOther', dairy: 'catDairy' };
+function shopItemHtml(item) {
+  const adder = userById(item.addedBy);
+  const buyer = item.boughtBy ? userById(item.boughtBy) : null;
+  const canDelete = isAdmin() || item.addedBy === me.id;
+  return `<div class="shop-item ${item.bought ? 'bought' : ''}">
+    <button type="button" class="shop-check ${item.bought ? 'on' : ''}" data-shop-toggle="${item.id}" aria-label="${esc(item.name)}">${item.bought ? icon('check') : ''}</button>
+    <div class="shop-main">
+      <div class="shop-name">${esc(item.name)}${item.quantity ? ` <span class="pill">${esc(item.quantity)}</span>` : ''}</div>
+      <div class="shop-meta">${adder ? avatar(adder, true) + esc(t('shopAddedBy', { name: displayName(adder) })) : ''}${item.bought && buyer ? ' · ' + esc(t('shopBoughtBy', { name: displayName(buyer) })) : ''}</div>
+    </div>
+    ${canDelete ? `<button type="button" class="iconbtn" data-shop-delete="${item.id}" aria-label="${esc(t('delete'))}">${icon('trash')}</button>` : ''}
+  </div>`;
+}
+function renderShopping() {
+  const el = document.getElementById('tab-content');
+  const toBuy = shopping.filter((i) => !i.bought).length;
+  const hasBought = shopping.some((i) => i.bought);
+  el.innerHTML = `
+    <h2>${t('shoppingTitle')} ${shopping.length ? `<span class="badge">${t('shopToBuy', { n: toBuy })}</span>` : ''}</h2>
+    <div class="card form-section">
+      <label for="shop-name">${t('shopPlaceholder')}</label>
+      <input type="text" id="shop-name" placeholder="${esc(t('shopPlaceholder'))}" autocomplete="off">
+      <p class="field-error" id="shop-name-err"></p>
+      <div class="row">
+        <div><label for="shop-qty">${t('shopQty')}</label>
+        <input type="text" id="shop-qty" placeholder="${esc(t('shopQtyEx'))}" autocomplete="off"></div>
+        <div><label for="shop-store">${t('shopStore')}</label>
+        <select id="shop-store">${SHOP_STORES.map((st) => `<option value="${st}">${esc(t(SHOP_STORE_KEYS[st]))}</option>`).join('')}</select></div>
+      </div>
+      <label for="shop-cat">${t('shopCategory')}</label>
+      <select id="shop-cat"><option value="">${esc(t('catAuto'))}</option>
+        ${SHOP_CATS.map((c) => `<option value="${c}">${esc(t(SHOP_CAT_KEYS[c]))}</option>`).join('')}</select>
+      <div class="spacer"></div>
+      <button type="button" class="btn" id="shop-add">${icon('cart')}${esc(t('shopAdd'))}</button>
+      <p class="small-note">${t('shopNote')}</p>
+    </div>
+    ${shopping.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('shopEmptyTitle')}</span>${t('shopEmpty')}</div>` : ''}
+    ${SHOP_STORES.map((store) => {
+      const items = shopping.filter((i) => i.store === store);
+      if (!items.length) return '';
+      return `<h3 class="shop-store-title">${esc(t(SHOP_STORE_KEYS[store]))}</h3>` +
+        SHOP_CATS.map((cat) => {
+          const catItems = items.filter((i) => i.category === cat);
+          if (!catItems.length) return '';
+          const ordered = [...catItems].sort((a, b) => (a.bought - b.bought) || (a.createdAt - b.createdAt));
+          return `<div class="card shop-group"><div class="shop-cat-title">${esc(t(SHOP_CAT_KEYS[cat]))}</div>${ordered.map(shopItemHtml).join('')}</div>`;
+        }).join('');
+    }).join('')}
+    ${(isAdmin() && hasBought) ? `<button type="button" class="btn danger" id="shop-clear">${esc(t('shopClearChecked'))}</button>` : ''}`;
+  const addBtn = document.getElementById('shop-add');
+  const submit = async () => {
+    const name = document.getElementById('shop-name').value.trim();
+    if (!name) { fieldError('shop-name', t('shopErrName')); return; }
+    fieldError('shop-name', '');
+    setBusy(addBtn, true);
+    try {
+      await api('/api/shopping', { method: 'POST', body: {
+        name, quantity: document.getElementById('shop-qty').value.trim(),
+        store: document.getElementById('shop-store').value,
+        category: document.getElementById('shop-cat').value || undefined,
+      } });
+      shopping = (await api('/api/shopping')).items || [];
+      setMsg('ok', t('shopAdded')); render();
+    } catch (err) { setMsg('err', err.message); render(); }
+  };
+  addBtn.addEventListener('click', submit);
+  document.getElementById('shop-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+  el.querySelectorAll('[data-shop-toggle]').forEach((b) => b.addEventListener('click', async () => {
+    const item = shopping.find((x) => x.id === b.dataset.shopToggle);
+    b.disabled = true;
+    try {
+      await api('/api/shopping/' + item.id, { method: 'PATCH', body: { bought: !item.bought } });
+      shopping = (await api('/api/shopping')).items || []; render();
+    } catch (err) { setMsg('err', err.message); render(); }
+  }));
+  el.querySelectorAll('[data-shop-delete]').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm(t('shopConfirmDelete'))) return;
+    b.disabled = true;
+    try {
+      await api('/api/shopping/' + b.dataset.shopDelete, { method: 'DELETE' });
+      shopping = (await api('/api/shopping')).items || [];
+      setMsg('ok', t('shopDeleted')); render();
+    } catch (err) { setMsg('err', err.message); render(); }
+  }));
+  const clearBtn = document.getElementById('shop-clear');
+  if (clearBtn) clearBtn.addEventListener('click', async () => {
+    if (!confirm(t('shopConfirmClear'))) return;
+    setBusy(clearBtn, true);
+    try {
+      await api('/api/shopping/clear-checked', { method: 'POST', body: {} });
+      shopping = (await api('/api/shopping')).items || [];
+      setMsg('ok', t('shopCleared')); render();
+    } catch (err) { setMsg('err', err.message); render(); }
+  });
+  translatePendingShoppingFromPhone();
 }
 
 /* ---------------- Ajouter ---------------- */

@@ -257,3 +257,22 @@ input[dir="ltr"]{text-align:left}
 .cal-item-title{font-weight:700;font-size:15.5px;line-height:1.35}
 .cal-item-who{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:13.5px;font-weight:600}
 .cal-detail-title{margin:16px 2px 4px;color:var(--navy)}
+
+/* ---------- Liste de courses ---------- */
+.tab-badge{display:inline-block;min-width:19px;padding:1px 6px;border-radius:999px;
+  background:var(--danger);color:#fff;font-size:11px;font-weight:800;line-height:1.5;margin-top:1px}
+.shop-store-title{margin:20px 2px 6px;color:var(--navy);font-size:17px}
+.shop-group{padding:10px 14px}
+.shop-cat-title{font-weight:800;color:var(--accent-dark);font-size:13px;text-transform:uppercase;
+  letter-spacing:.04em;margin:4px 0 6px}
+.shop-item{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.shop-item:first-of-type{border-top:0}
+.shop-check{width:34px;height:34px;border-radius:50%;border:2px solid var(--line-strong);
+  background:#fff;cursor:pointer;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;color:#fff}
+.shop-check svg{width:19px;height:19px}
+.shop-check.on{background:var(--ok);border-color:var(--ok)}
+.shop-main{flex:1;min-width:0}
+.shop-name{font-weight:700;font-size:16.5px;line-height:1.35}
+.shop-item.bought{opacity:.6}
+.shop-item.bought .shop-name{text-decoration:line-through;color:var(--muted)}
+.shop-meta{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;font-weight:600;margin-top:3px}
