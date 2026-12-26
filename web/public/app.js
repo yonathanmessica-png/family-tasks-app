@@ -1,13 +1,13 @@
 'use strict';
-/* Qui fait quoi ? — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-3';
+/* HomeTeam — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
+const APP_VERSION = '2026-12-26-4';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const STR = {
   fr: {
-    appName: 'Qui fait quoi ?', tagline: 'Les petites tâches de la famille,<br>sans oublier personne.',
-    headerSub: 'Les petites tâches de la famille, sans oublier personne.', loading: 'On ouvre la maison…',
+    appName: 'HomeTeam', tagline: 'Qui fait quoi, et quand.',
+    headerSub: 'Qui fait quoi, et quand.', loading: 'On ouvre la maison…',
     noConnection: 'Pas de connexion au serveur. Vérifie ton internet et réessaie. (Le serveur gratuit peut mettre ~1 minute à se réveiller la première fois.)',
     error: 'Erreur', moment: 'Un instant…', showPassword: 'Voir le mot de passe',
     language: 'Langue de l’application', french: 'Français', hebrew: 'עברית',
@@ -124,8 +124,8 @@ const STR = {
     logout: 'Se déconnecter ({name})',
     pushUnsupportedIos: 'Sur iPhone, ajoute d’abord l’appli à l’écran d’accueil (voir ci-dessous), ouvre-la depuis son icône, puis reviens ici.',
     pushUnsupported: 'Ce navigateur ne gère pas les notifications push. Essaie avec Chrome sur Android.',
-    deniedIos: 'Notifications refusées. Sur iPhone : Réglages → Notifications → Qui fait quoi ? → Autoriser, puis reviens ici et réessaie.',
-    deniedAndroid: 'Notifications refusées pour ce site. Dans Chrome Android : appuie sur le cadenas 🔒 à côté de l’adresse → Autorisations → Notifications → Autoriser. Si l’appli est installée : Réglages Android → Applications → Qui fait quoi ? (ou Chrome) → Notifications → Autoriser. Puis reviens ici et réessaie.',
+    deniedIos: 'Notifications refusées. Sur iPhone : Réglages → Notifications → HomeTeam → Autoriser, puis reviens ici et réessaie.',
+    deniedAndroid: 'Notifications refusées pour ce site. Dans Chrome Android : appuie sur le cadenas 🔒 à côté de l’adresse → Autorisations → Notifications → Autoriser. Si l’appli est installée : Réglages Android → Applications → HomeTeam (ou Chrome) → Notifications → Autoriser. Puis reviens ici et réessaie.',
     oldSubReplacing: '♻️ Je répare l’abonnement de cet appareil…',
     pushSent: '🔔 Test envoyé par le serveur à {n} appareil{s}. La notification doit apparaître d’ici quelques secondes — sors de l’appli ou verrouille l’écran pour la voir.',
     pushNoDevice: '⚠️ Le serveur n’a aucun appareil abonné pour ton compte. Appuie d’abord sur « Activer / réparer les notifications » ci-dessus.',
@@ -149,8 +149,8 @@ const STR = {
     testImpossible: '❌ Test impossible : {msg}',
   },
   he: {
-    appName: 'מי עושה מה?', tagline: 'המשימות הקטנות של המשפחה,<br>בלי לשכוח אף אחד.',
-    headerSub: 'המשימות הקטנות של המשפחה, בלי לשכוח אף אחד.', loading: 'פותחים את הבית…',
+    appName: 'HomeTeam', tagline: 'מי עושה מה, ומתי.',
+    headerSub: 'מי עושה מה, ומתי.', loading: 'פותחים את הבית…',
     noConnection: 'אין חיבור לשרת. בדוק את האינטרנט ונסה שוב. (השרת החינמי יכול לקחת כדקה להתעורר בפעם הראשונה.)',
     error: 'שגיאה', moment: 'רגע…', showPassword: 'הצג סיסמה',
     language: 'שפת האפליקציה', french: 'Français', hebrew: 'עברית',
@@ -267,7 +267,7 @@ const STR = {
     logout: 'התנתק ({name})',
     pushUnsupportedIos: 'באייפון, קודם הוסף את האפליקציה למסך הבית (ראה למטה), פתח אותה מהסמל שלה, ואז חזור לכאן.',
     pushUnsupported: 'הדפדפן הזה לא תומך בהתראות push. נסה עם Chrome באנדרואיד.',
-    deniedIos: 'ההתראות נדחו. באייפון: הגדרות ← התראות ← מי עושה מה? ← אפשר, ואז חזור לכאן ונסה שוב.',
+    deniedIos: 'ההתראות נדחו. באייפון: הגדרות ← התראות ← HomeTeam ← אפשר, ואז חזור לכאן ונסה שוב.',
     deniedAndroid: 'ההתראות לאתר הזה נדחו. ב-Chrome באנדרואיד: לחץ על המנעול 🔒 ליד הכתובת ← הרשאות ← התראות ← אפשר. אם האפליקציה מותקנת: הגדרות אנדרואיד ← אפליקציות ← משפחה (או Chrome) ← התראות ← אפשר. ואז חזור לכאן ונסה שוב.',
     oldSubReplacing: '♻️ אני מתקן את המנוי של המכשיר הזה…',
     pushSent: '🔔 הבדיקה נשלחה מהשרת ל-{n} מכשירים. ההתראה צריכה להופיע תוך כמה שניות — צא מהאפליקציה או נעל את המסך כדי לראות אותה.',
@@ -302,7 +302,7 @@ function t(key, vars = {}) {
 function applyLang() {
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
-  document.title = lang === 'he' ? 'מי עושה מה?' : 'Qui fait quoi ?';
+  document.title = 'HomeTeam';
   localStorage.setItem('famille-lang', lang);
 }
 function setLang(l) { lang = l === 'he' ? 'he' : 'fr'; applyLang(); }

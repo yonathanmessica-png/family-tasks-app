@@ -45,7 +45,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const appJs = await req('/app.js');
     check('app.js : même version que le serveur', appJs.text.includes("APP_VERSION = '" + health.json.version + "'"));
     check('app.js : aucun grand rond (donebox) sur les tâches', !appJs.text.includes('donebox'));
-    check('app.js : nouveau nom FR/HE', appJs.text.includes("appName: 'Qui fait quoi ?'") && appJs.text.includes("appName: 'מי עושה מה?'"));
+    check('app.js : marque HomeTeam FR/HE', (appJs.text.match(/appName: 'HomeTeam'/g) || []).length === 2);
 
     const boot0 = await req('/api/bootstrap');
     check('bootstrap : aucun compte au départ', boot0.status === 200 && boot0.json.hasUsers === false);
@@ -132,7 +132,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     const manifest = await req('/manifest.webmanifest');
     check('manifest servi', manifest.status === 200 && manifest.json.display === 'standalone' && manifest.json.icons.length >= 2);
-    check('manifest : nouveau nom', manifest.json.name === 'Qui fait quoi ?' && manifest.json.short_name === 'Qui fait quoi ?');
+    check('manifest : marque HomeTeam', manifest.json.name === 'HomeTeam' && manifest.json.short_name === 'HomeTeam');
     const sw = await req('/sw.js');
     check('service worker servi', sw.status === 200 && sw.text.includes("addEventListener('push'"));
     const icon = await fetch(BASE + '/icons/icon-192.png');
@@ -446,9 +446,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await sleep(1600); // rappel m15 déjà dû : envoi tenté vers le faux endpoint de Yair
     const diagHe = await req('/api/users', { token: adminToken });
     const yairPush = diagHe.json.users.find((u) => u.id === yairId).lastPush;
-    check('notification destinataire hébreu : titre + corps en hébreu',
+    check('notification destinataire hébreu : marque HomeTeam + corps en hébreu',
       yairPush?.context === 'rappel-m15' && yairPush?.payloadLang === 'he' &&
-      /[\u0590-\u05FF]/.test(yairPush?.payloadTitle || '') &&
+      yairPush?.payloadTitle === 'HomeTeam' &&
       (yairPush?.payloadBody || '').includes('[he] Ranger ta chambre'),
       JSON.stringify(yairPush));
 
