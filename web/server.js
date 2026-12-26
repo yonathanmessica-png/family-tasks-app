@@ -86,20 +86,27 @@ const isAdmin = (u) => u && u.role === 'admin';
 /* ---------------- Notifications push ---------------- */
 async function pushToUsers(userIds, payload) {
   const targets = db.pushSubs.filter((s) => userIds.includes(s.userId));
-  let sent = 0;
+  const result = { sent: 0, failed: 0, devices: targets.length, removed: 0, errors: [] };
   for (const sub of targets) {
     try {
       await webpush.sendNotification(sub.subscription, JSON.stringify(payload), { TTL: 86400, urgency: 'high' });
-      sent++;
+      result.sent++;
     } catch (err) {
-      if (err.statusCode === 404 || err.statusCode === 410) {
-        db.pushSubs = db.pushSubs.filter((s) => s !== sub); saveDb();
+      result.failed++;
+      const code = err.statusCode || null;
+      result.errors.push({ statusCode: code, message: String(err.message || err).slice(0, 160) });
+      /* 404/410 : abonnement mort. 400/401/403 : souvent ancienne clé VAPID
+         (redéploiement Render, disque éphémère) — on nettoie pour forcer un
+         réabonnement propre depuis l'appareil. */
+      if ([400, 401, 403, 404, 410].includes(code)) {
+        db.pushSubs = db.pushSubs.filter((x) => x !== sub);
+        result.removed++; saveDb();
       } else {
-        console.error('push error', err.statusCode || err.message);
+        console.error('push error', code || err.message);
       }
     }
   }
-  return sent;
+  return result;
 }
 function taskPayload(task, title) {
   const names = task.assigneeIds
@@ -261,9 +268,10 @@ async function api(req, res, url) {
     };
     db.tasks.push(task); saveDb();
     const recipients = assigneeIds.filter((id) => id !== me.id);
-    const pushed = recipients.length
-      ? await pushToUsers(recipients, taskPayload(task, '📋 Nouvelle tâche famille')) : 0;
-    return sendJson(res, 201, { task, pushed });
+    const push = recipients.length
+      ? await pushToUsers(recipients, taskPayload(task, '📋 Nouvelle tâche famille'))
+      : { sent: 0, failed: 0, devices: 0, removed: 0, errors: [] };
+    return sendJson(res, 201, { task, pushed: push.sent, push });
   }
   const taskMatch = /^\/api\/tasks\/([^/]+)$/.exec(p);
   if (taskMatch && method === 'PATCH') {
@@ -292,19 +300,32 @@ async function api(req, res, url) {
     saveDb(); return sendJson(res, 200, { ok: true });
   }
 
+  if (p === '/api/push/status' && method === 'GET') {
+    return sendJson(res, 200, {
+      ok: true,
+      devices: db.pushSubs.filter((s) => s.userId === me.id).length,
+      publicKey: db.vapid.publicKey,
+    });
+  }
   if (p === '/api/push/subscribe' && method === 'POST') {
     const sub = body.subscription;
-    if (!sub || !sub.endpoint) return sendJson(res, 400, { error: 'Abonnement push invalide.' });
+    if (!sub || !sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) {
+      return sendJson(res, 400, { error: 'Abonnement push incomplet (endpoint ou clés manquants). Réessaie « Activer les notifications ».' });
+    }
     db.pushSubs = db.pushSubs.filter((s) => s.subscription.endpoint !== sub.endpoint);
-    db.pushSubs.push({ userId: me.id, subscription: sub, createdAt: Date.now() });
+    db.pushSubs.push({
+      userId: me.id, subscription: sub,
+      vapidPublicKey: String(body.vapidPublicKey || ''),
+      createdAt: Date.now(),
+    });
     saveDb();
     return sendJson(res, 200, { ok: true, devices: db.pushSubs.filter((s) => s.userId === me.id).length });
   }
   if (p === '/api/push/test' && method === 'POST') {
-    const sent = await pushToUsers([me.id], {
-      title: '🔔 Test famille', body: 'Les notifications marchent sur cet appareil. 🎉', url: '/', tag: 'test',
+    const result = await pushToUsers([me.id], {
+      title: '🔔 Test famille', body: 'Les notifications marchent sur cet appareil. 🎉', url: '/', tag: 'test-' + Date.now(),
     });
-    return sendJson(res, 200, { ok: true, sent });
+    return sendJson(res, 200, { ok: true, sent: result.sent, ...result });
   }
   return sendJson(res, 404, { error: 'Introuvable.' });
 }

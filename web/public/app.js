@@ -478,9 +478,15 @@ function renderFamily() {
     <div class="card">
       <h3 style="margin-top:0">🔔 Notifications sur cet appareil</h3>
       <p class="small-note" id="push-status">Vérification…</p>
-      <button class="btn secondary" id="push-btn">Activer les notifications</button>
+      <div id="push-steps"></div>
+      <button class="btn secondary" id="push-btn">Activer / réparer les notifications</button>
       <div style="height:10px"></div>
       <button class="btn ghost" id="push-test">Tester une notification</button>
+      <p class="small-note" style="margin-top:12px">${isStandalone
+        ? '✅ Appli installée sur cet appareil.'
+        : (isIOS
+          ? '⚠️ Sur iPhone, installe d’abord l’appli sur l’écran d’accueil, puis ouvre-la depuis son icône.'
+          : 'ℹ️ Sur Android, les notifications marchent aussi dans Chrome, mais installer l’appli (menu ⋮ → « Installer l’application ») est plus fiable.')}</p>
     </div>
     ${installHelpHtml()}
     <button class="btn ghost" id="logout">Se déconnecter (${esc(me.name)})</button>`;
@@ -526,17 +532,7 @@ function renderFamily() {
   });
   updatePushStatus();
   document.getElementById('push-btn').addEventListener('click', enablePush);
-  document.getElementById('push-test').addEventListener('click', async (e) => {
-    const btn = e.currentTarget;
-    setBusy(btn, true, 'Envoi du test…');
-    try {
-      const data = await api('/api/push/test', { method: 'POST', body: {} });
-      setMsg(data.sent ? 'ok' : 'warn', data.sent
-        ? '🔔 Notification de test envoyée, regarde ton écran !'
-        : 'Aucun appareil abonné pour ton compte. Active d’abord les notifications ci-dessus.');
-    } catch (err) { setMsg('err', err.message); }
-    render();
-  });
+  document.getElementById('push-test').addEventListener('click', testPush);
 }
 
 /* ---------------- Web Push côté client ---------------- */
@@ -545,57 +541,209 @@ function urlBase64ToUint8Array(base64) {
   const raw = atob((base64 + padding).replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
 }
-async function updatePushStatus() {
-  const el = document.getElementById('push-status');
-  if (!el) return;
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-    el.textContent = isIOS && !isStandalone
-      ? 'Sur iPhone, ajoute d’abord l’appli à l’écran d’accueil (voir ci-dessous), ouvre-la depuis son icône, puis reviens ici.'
-      : 'Ce navigateur ne gère pas les notifications push.';
-    return;
-  }
-  const reg = await navigator.serviceWorker.ready;
-  const sub = await reg.pushManager.getSubscription();
-  el.textContent = sub
-    ? '✅ Notifications activées sur cet appareil.'
-    : (Notification.permission === 'denied'
-      ? '🔕 Notifications refusées dans les réglages du navigateur/téléphone. Autorise-les pour ce site, puis réessaie.'
-      : 'Pas encore activées sur cet appareil. Appuie sur le bouton ci-dessous.');
-}
-async function enablePush(e) {
-  const btn = e?.currentTarget;
-  setBusy(btn, true, 'Activation…');
+function keyMatches(sub, publicKey) {
   try {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-      setMsg('warn', isIOS && !isStandalone
-        ? 'Sur iPhone : Partager ⬆️ → « Sur l’écran d’accueil », puis ouvre l’appli depuis son icône et réessaie.'
-        : 'Ce navigateur ne gère pas les notifications push.');
-      return render();
-    }
-    const permission = await Notification.requestPermission();
-    if (permission !== 'granted') {
-      setMsg('warn', 'Notifications refusées. Autorise-les dans les réglages, puis réessaie.');
-      return render();
-    }
-    const reg = await navigator.serviceWorker.ready;
-    const { publicKey } = await api('/api/push/public-key');
-    let sub = await reg.pushManager.getSubscription();
-    if (!sub) {
+    const current = sub?.options?.applicationServerKey;
+    if (!current) return false;
+    const a = new Uint8Array(current);
+    const b = urlBase64ToUint8Array(publicKey);
+    return a.length === b.length && a.every((v, i) => v === b[i]);
+  } catch (_) { return false; }
+}
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const deniedHelp = () => isIOS
+  ? 'Notifications refusées. Sur iPhone : Réglages → Notifications → Famille → Autoriser, puis reviens ici et réessaie.'
+  : 'Notifications refusées pour ce site. Dans Chrome Android : appuie sur le cadenas 🔒 à côté de l’adresse → Autorisations → Notifications → Autoriser. Si l’appli est installée : Réglages Android → Applications → Famille (ou Chrome) → Notifications → Autoriser. Puis reviens ici et réessaie.';
+
+function pushStep(text, kind = 'info') {
+  const box = document.getElementById('push-steps');
+  if (!box) return;
+  const line = document.createElement('div');
+  line.className = 'msg ' + kind;
+  line.style.margin = '8px 0';
+  line.textContent = text;
+  box.appendChild(line);
+  line.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function clearPushSteps() {
+  const box = document.getElementById('push-steps');
+  if (box) box.innerHTML = '';
+}
+async function swReady() {
+  /* Enregistrer explicitement puis attendre l'activation : au premier
+     chargement, serviceWorker.ready peut attendre un SW pas encore actif. */
+  const reg = await navigator.serviceWorker.register('/sw.js');
+  try { await reg.update(); } catch (_) {}
+  const ready = await navigator.serviceWorker.ready;
+  if (!ready.active) {
+    await new Promise((resolve) => {
+      const worker = ready.installing || ready.waiting;
+      if (!worker) return resolve();
+      worker.addEventListener('statechange', () => {
+        if (worker.state === 'activated') resolve();
+      });
+      setTimeout(resolve, 5000);
+    });
+  }
+  return ready;
+}
+async function syncSubscription(reg, publicKey) {
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && !keyMatches(sub, publicKey)) {
+    /* Clé VAPID changée (redéploiement Render) : l'ancien abonnement est
+       inutilisable, on le jette et on se réabonne avec la clé actuelle. */
+    pushStep('♻️ Ancien abonnement détecté (clé du serveur changée après redéploiement) : je le remplace…', 'warn');
+    await sub.unsubscribe().catch(() => {});
+    sub = null;
+  }
+  if (!sub) {
+    try {
       sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(publicKey),
       });
+    } catch (err) {
+      if (err.name === 'InvalidStateError') {
+        const old = await reg.pushManager.getSubscription();
+        if (old) await old.unsubscribe().catch(() => {});
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(publicKey),
+        });
+      } else throw err;
     }
-    await api('/api/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
-    setMsg('ok', '🔔 Notifications activées sur cet appareil !');
-  } catch (err) {
-    setMsg('err', 'Impossible d’activer les notifications : ' + err.message);
   }
-  render();
+  const data = await api('/api/push/subscribe', {
+    method: 'POST', body: { subscription: sub.toJSON(), vapidPublicKey: publicKey },
+  });
+  return { sub, devices: data.devices };
+}
+function describePushResult(data) {
+  if (data.sent > 0) {
+    return `🔔 Test envoyé par le serveur à ${data.sent} appareil${data.sent > 1 ? 's' : ''}. La notification doit apparaître d’ici quelques secondes — sors de l’appli ou verrouille l’écran pour la voir.`;
+  }
+  if (!data.devices) {
+    return '⚠️ Le serveur n’a aucun appareil abonné pour ton compte. Appuie d’abord sur « Activer / réparer les notifications » ci-dessus.';
+  }
+  const codes = (data.errors || []).map((e) => e.statusCode).filter(Boolean).join(', ');
+  return `⚠️ Le serveur a essayé ${data.devices} appareil${data.devices > 1 ? 's' : ''} mais l’envoi a échoué${codes ? ` (erreur ${codes})` : ''}${data.removed ? ', et il a nettoyé l’ancien abonnement' : ''}. Appuie sur « Activer / réparer les notifications » pour refaire l’abonnement, puis reteste.`;
+}
+async function updatePushStatus() {
+  const el = document.getElementById('push-status');
+  if (!el) return;
+  if (!pushSupported()) {
+    el.textContent = isIOS && !isStandalone
+      ? 'Sur iPhone, ajoute d’abord l’appli à l’écran d’accueil (voir ci-dessous), ouvre-la depuis son icône, puis reviens ici.'
+      : 'Ce navigateur ne gère pas les notifications push. Essaie avec Chrome sur Android.';
+    return;
+  }
+  try {
+    const reg = await swReady();
+    const sub = await reg.pushManager.getSubscription();
+    const status = await api('/api/push/status').catch(() => null);
+    if (Notification.permission === 'denied') {
+      el.textContent = '🔕 ' + deniedHelp();
+    } else if (sub && status && !keyMatches(sub, status.publicKey)) {
+      el.textContent = '⚠️ Abonnement périmé sur cet appareil (le serveur a changé de clé après un redéploiement). Appuie sur « Activer / réparer » : ça refait l’abonnement proprement.';
+    } else if (sub && status?.devices > 0) {
+      el.textContent = `✅ Notifications activées : cet appareil est abonné et le serveur connaît ${status.devices} appareil${status.devices > 1 ? 's' : ''} pour ton compte.`;
+    } else if (sub) {
+      el.textContent = '⚠️ Cet appareil est abonné dans le navigateur, mais le serveur ne le connaît pas encore. Appuie sur « Activer / réparer » pour l’enregistrer.';
+    } else {
+      el.textContent = 'Pas encore activées sur cet appareil. Appuie sur le bouton ci-dessous et choisis « Autoriser ».';
+    }
+  } catch (err) {
+    el.textContent = 'Vérification impossible : ' + err.message;
+  }
+}
+async function enablePush(e) {
+  const btn = e?.currentTarget;
+  clearPushSteps();
+  setBusy(btn, true, 'Activation en cours…');
+  try {
+    if (!pushSupported()) {
+      pushStep(isIOS && !isStandalone
+        ? 'Sur iPhone : Partager ⬆️ → « Sur l’écran d’accueil », puis ouvre l’appli depuis son icône et réessaie ici.'
+        : 'Ce navigateur ne gère pas les notifications push. Essaie avec Chrome sur Android.', 'warn');
+      return;
+    }
+    pushStep('1/4 Demande d’autorisation au téléphone…');
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') {
+      pushStep('🔕 ' + deniedHelp(), 'warn');
+      return;
+    }
+    pushStep('✅ 1/4 Autorisation accordée.', 'ok');
+    pushStep('2/4 Préparation de l’appli en arrière-plan (service worker)…');
+    const reg = await swReady();
+    pushStep('✅ 2/4 Prêt.', 'ok');
+    pushStep('3/4 Abonnement de cet appareil auprès du serveur…');
+    const { publicKey } = await api('/api/push/public-key');
+    const { devices } = await syncSubscription(reg, publicKey);
+    pushStep(`✅ 3/4 Appareil enregistré sur le serveur (${devices} appareil${devices > 1 ? 's' : ''} pour ton compte).`, 'ok');
+    pushStep('4/4 Envoi d’une notification de test…');
+    const data = await api('/api/push/test', { method: 'POST', body: {} });
+    pushStep(describePushResult(data), data.sent ? 'ok' : 'warn');
+  } catch (err) {
+    pushStep('❌ Échec : ' + err.message + ' — vérifie ta connexion, puis réessaie. Si ça persiste, envoie une capture de ce message.', 'err');
+  } finally {
+    setBusy(btn, false);
+    updatePushStatus();
+  }
+}
+async function testPush(e) {
+  const btn = e?.currentTarget;
+  clearPushSteps();
+  setBusy(btn, true, 'Envoi du test…');
+  try {
+    if (!pushSupported()) {
+      pushStep(isIOS && !isStandalone
+        ? 'Sur iPhone, installe d’abord l’appli sur l’écran d’accueil et ouvre-la depuis son icône.'
+        : 'Ce navigateur ne gère pas les notifications push.', 'warn');
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      pushStep('🔕 ' + deniedHelp(), 'warn');
+      return;
+    }
+    /* Re-synchroniser l'abonnement local avant le test : couvre le cas où le
+       serveur a perdu les abonnements (redéploiement) mais pas le téléphone. */
+    const reg = await swReady();
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      const { publicKey } = await api('/api/push/public-key');
+      if (keyMatches(sub, publicKey)) {
+        await api('/api/push/subscribe', {
+          method: 'POST', body: { subscription: sub.toJSON(), vapidPublicKey: publicKey },
+        });
+      } else {
+        pushStep('⚠️ Abonnement périmé (clé du serveur changée). Appuie sur « Activer / réparer les notifications », ça refait tout proprement.', 'warn');
+        return;
+      }
+    }
+    const data = await api('/api/push/test', { method: 'POST', body: {} });
+    pushStep(describePushResult(data), data.sent ? 'ok' : 'warn');
+  } catch (err) {
+    pushStep('❌ Test impossible : ' + err.message, 'err');
+  } finally {
+    setBusy(btn, false);
+    updatePushStatus();
+  }
 }
 
 /* ---------------- Démarrage ---------------- */
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch((e) => console.error('SW', e));
+  navigator.serviceWorker.addEventListener('message', async (e) => {
+    if (e.data?.type === 'push-subscription-changed' && e.data.subscription && token) {
+      try {
+        const { publicKey } = await api('/api/push/public-key');
+        await api('/api/push/subscribe', {
+          method: 'POST', body: { subscription: e.data.subscription, vapidPublicKey: publicKey },
+        });
+        updatePushStatus();
+      } catch (_) {}
+    }
+  });
 }
 if (token) loadAll(); else renderAuth();

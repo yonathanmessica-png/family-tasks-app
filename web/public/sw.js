@@ -1,5 +1,5 @@
 /* Service worker — cache app shell + réception Web Push. */
-const CACHE = 'famille-v2';
+const CACHE = 'famille-v3';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest',
   '/icons/icon-192.png', '/icons/icon-512.png'];
 
@@ -50,4 +50,24 @@ self.addEventListener('notificationclick', (e) => {
       return clients.openWindow(target);
     })
   );
+});
+
+/* Le navigateur peut renouveler l'abonnement : on prévient l'appli ouverte
+   pour qu'elle ré-enregistre le nouvel abonnement sur le serveur. */
+self.addEventListener('pushsubscriptionchange', (e) => {
+  e.waitUntil((async () => {
+    let sub = e.newSubscription || null;
+    if (!sub && e.oldSubscription) {
+      try {
+        sub = await self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: e.oldSubscription.options.applicationServerKey,
+        });
+      } catch (_) { /* l'appli réparera au prochain « Activer » */ }
+    }
+    const list = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of list) {
+      client.postMessage({ type: 'push-subscription-changed', subscription: sub ? sub.toJSON() : null });
+    }
+  })());
 });

@@ -116,8 +116,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       body: { subscription: { endpoint: 'https://example.invalid/push/abc', keys: { p256dh: 'x', auth: 'y' } } },
     });
     check('endpoint abonnement push répond', sub.status === 200 && sub.json.ok === true);
+    const pushStatus = await req('/api/push/status', { token: yairToken });
+    check('statut push : appareils + clé', pushStatus.status === 200 && pushStatus.json.devices === 1 && pushStatus.json.publicKey.length > 20);
+    const badSub = await req('/api/push/subscribe', {
+      method: 'POST', token: yairToken, body: { subscription: { endpoint: 'https://example.invalid/x' } },
+    });
+    check('abonnement push incomplet refusé', badSub.status === 400);
     const pushTest = await req('/api/push/test', { method: 'POST', token: adminToken, body: {} });
-    check('push test sans abonnement géré proprement', pushTest.status === 200 && pushTest.json.sent === 0);
+    check('push test sans abonnement géré proprement',
+      pushTest.status === 200 && pushTest.json.sent === 0 && pushTest.json.devices === 0 && Array.isArray(pushTest.json.errors));
+    const pushTestYair = await req('/api/push/test', { method: 'POST', token: yairToken, body: {} });
+    check('push test avec faux endpoint : échec rapporté, pas de crash',
+      pushTestYair.status === 200 && pushTestYair.json.sent === 0 && pushTestYair.json.failed === 1);
 
     const delAdmin = await req('/api/tasks/' + taskId, { method: 'DELETE', token: adminToken });
     check('admin peut supprimer', delAdmin.status === 200);
