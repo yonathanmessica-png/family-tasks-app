@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-46';
+const APP_VERSION = '2026-12-26-47';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -51,7 +51,7 @@ const STR = {
     installTitle: 'Installer sur le téléphone', installApp: 'Installer l’appli',
     installAndroidNote: 'Sur Android : menu <b>⋮</b> de Chrome → <b>« Installer l’application »</b> ou « Ajouter à l’écran d’accueil ». Ensuite ouvre l’appli depuis son icône et active les notifications dans l’onglet Paramètres.',
     admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille', tabProfile: 'Paramètres', profileTitle: 'Paramètres', photoAdd: '📷 Ajouter une photo', photoChange: '📷 Changer la photo', photoRemove: 'Retirer la photo', photoSaved: 'Photo de profil enregistrée.', photoRemoved: 'Photo retirée.', photoError: 'Impossible de lire cette image.', tabCalendar: 'Calendrier', calendarTitle: 'Calendrier',
-    tabShopping: 'Courses', shoppingTitle: 'Liste de courses', shopAdd: 'Ajouter à la liste',
+    tabShopping: 'Courses', shoppingTitle: 'Liste de courses', shopAdd: 'Ajouter à la liste', shopAddTitle: 'Ajouter un article',
     tabExams: 'Contrôles', examsTitle: 'Contrôles et devoirs importants',
     examAddTitle: 'Ajouter un contrôle', examEditTitle: 'Modifier le contrôle',
     examTypeExam: 'Contrôle', examTypeHomework: 'Devoir important',
@@ -210,7 +210,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     installTitle: 'התקנה בטלפון', installApp: 'התקן את האפליקציה',
     installAndroidNote: 'באנדרואיד: תפריט <b>⋮</b> של Chrome ← <b>« התקן את האפליקציה »</b> או « הוסף למסך הבית ». אחר כך פתח את האפליקציה מהסמל שלה והפעל התראות בלשונית ההגדרות.',
     admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה', tabProfile: 'הגדרות', profileTitle: 'הגדרות', photoAdd: '📷 הוסף תמונה', photoChange: '📷 החלף תמונה', photoRemove: 'הסר תמונה', photoSaved: 'תמונת הפרופיל נשמרה.', photoRemoved: 'התמונה הוסרה.', photoError: 'אי אפשר לקרוא את התמונה הזו.', tabCalendar: 'לוח שנה', calendarTitle: 'לוח שנה',
-    tabShopping: 'קניות', shoppingTitle: 'רשימת קניות', shopAdd: 'הוסף לרשימה',
+    tabShopping: 'קניות', shoppingTitle: 'רשימת קניות', shopAdd: 'הוסף לרשימה', shopAddTitle: 'הוספת פריט',
     tabExams: 'מבחנים', examsTitle: 'מבחנים / עבודת בית להגשה',
     examAddTitle: 'הוספת מבחן', examEditTitle: 'עריכת מבחן',
     examTypeExam: 'מבחן', examTypeHomework: 'עבודת בית להגשה',
@@ -1163,7 +1163,21 @@ function renderShopping() {
   const hasBought = shopping.some((i) => i.bought);
   el.innerHTML = `
     <h2>${t('shoppingTitle')} ${shopping.length ? `<span class="badge">${t('shopToBuy', { n: toBuy })}</span>` : ''}</h2>
+    ${shopping.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('shopEmptyTitle')}</span></div>` : ''}
+    ${SHOP_STORES.map((store) => {
+      const items = shopping.filter((i) => i.store === store);
+      if (!items.length) return '';
+      return `<h3 class="shop-store-title">${esc(t(SHOP_STORE_KEYS[store]))}</h3>` +
+        SHOP_CATS.map((cat) => {
+          const catItems = items.filter((i) => i.category === cat);
+          if (!catItems.length) return '';
+          const ordered = [...catItems].sort((a, b) => (a.bought - b.bought) || (a.createdAt - b.createdAt));
+          return `<div class="card shop-group"><div class="shop-cat-title">${esc(t(SHOP_CAT_KEYS[cat]))}</div>${ordered.map(shopItemHtml).join('')}</div>`;
+        }).join('');
+    }).join('')}
+    ${(isAdmin() && hasBought) ? `<button type="button" class="btn danger" id="shop-clear">${esc(t('shopClearChecked'))}</button>` : ''}
     <div class="card form-section">
+      <h3 class="form-title">${esc(t('shopAddTitle'))}</h3>
       <label for="shop-name">${t('shopPlaceholder')}</label>
       <input type="text" id="shop-name" placeholder="${esc(t('shopPlaceholder'))}" autocomplete="off">
       <p class="field-error" id="shop-name-err"></p>
@@ -1179,19 +1193,7 @@ function renderShopping() {
       <div class="spacer"></div>
       <button type="button" class="btn" id="shop-add">${icon('cart')}${esc(t('shopAdd'))}</button>
     </div>
-    ${shopping.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('shopEmptyTitle')}</span></div>` : ''}
-    ${SHOP_STORES.map((store) => {
-      const items = shopping.filter((i) => i.store === store);
-      if (!items.length) return '';
-      return `<h3 class="shop-store-title">${esc(t(SHOP_STORE_KEYS[store]))}</h3>` +
-        SHOP_CATS.map((cat) => {
-          const catItems = items.filter((i) => i.category === cat);
-          if (!catItems.length) return '';
-          const ordered = [...catItems].sort((a, b) => (a.bought - b.bought) || (a.createdAt - b.createdAt));
-          return `<div class="card shop-group"><div class="shop-cat-title">${esc(t(SHOP_CAT_KEYS[cat]))}</div>${ordered.map(shopItemHtml).join('')}</div>`;
-        }).join('');
-    }).join('')}
-    ${(isAdmin() && hasBought) ? `<button type="button" class="btn danger" id="shop-clear">${esc(t('shopClearChecked'))}</button>` : ''}`;
+`;
   const addBtn = document.getElementById('shop-add');
   const submit = async () => {
     const name = document.getElementById('shop-name').value.trim();
