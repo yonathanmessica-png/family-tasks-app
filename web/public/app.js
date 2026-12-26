@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-22';
+const APP_VERSION = '2026-12-26-23';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -56,7 +56,7 @@ const STR = {
     shopConfirmDelete: 'Enlever cet article de la liste ?', shopToBuy: '{n} à acheter',
     shopNote: 'Tout le monde peut ajouter ce qui manque. Au magasin, coche ce qui est acheté.',
     claimBtn: 'Je m’en occupe', claimedBy: '{name} s’en occupe', claimRelease: 'Je ne m’en occupe plus', claimAssign: 'Assigner à…', claimNobody: 'Personne', claimYou: 'Tu t’en occupes',
-    calPrev: 'Semaine précédente', calNext: 'Semaine suivante', calThisWeek: 'Cette semaine', calEmptyDay: 'Rien', calDetail: 'Détail de la tâche',
+    calPrev: 'Semaine précédente', calNext: 'Semaine suivante', calThisWeek: 'Cette semaine', calEmptyDay: 'Rien', calDetail: 'Détail de la tâche', calViewMonth: 'Mois', calViewWeek: 'Semaine', calViewList: 'Liste', calPrevMonth: 'Mois précédent', calNextMonth: 'Mois suivant', calThisMonth: 'Ce mois', calListEmpty: 'Aucune tâche à venir.',
     today: 'Aujourd’hui', tomorrow: 'Demain', overdue: 'En retard', tapToChoose: 'Appuie pour changer',
     secWhat: 'La tâche', secWho: 'Pour qui ?', secWhen: 'Quand, et à quel rythme ?', secReminders: 'Les rappels',
     reminderExact: 'À l’heure même', reminderM10: '10 min avant', reminderM15: '15 min avant',
@@ -89,7 +89,6 @@ const STR = {
     diagLastPayload: 'Dernière notification : {title} — {body}',
     taskDoneNext: 'Fait, bravo ! Prochaine fois : {when}',
     addTask: 'Ajouter la tâche',
-    addTaskNote: 'Aucune notification à la création : les destinataires ne seront prévenus qu’aux rappels choisis, au jour et à l’heure convenus. La tâche est traduite automatiquement dans la langue de chacun.',
     errTaskTitle: 'Écris ou dicte la tâche d’abord.',
     errAssignees: 'Choisis pour qui est la tâche : une personne, plusieurs, ou toute la famille.',
     errDue: 'Choisis une date et une heure.', errDuePast: 'Cette heure est déjà passée aujourd’hui. Choisis une heure à venir.', adding: 'Ajout en cours…',
@@ -208,7 +207,7 @@ const STR = {
     shopConfirmDelete: 'להסיר את המוצר הזה מהרשימה?', shopToBuy: '{n} לקנות',
     shopNote: 'כולם יכולים להוסיף מה שחסר. בחנות, סמן מה שנקנה.',
     claimBtn: 'אני מטפל/ת בזה', claimedBy: '{name} מטפל/ת בזה', claimRelease: 'אני כבר לא מטפל/ת בזה', claimAssign: 'להעביר אל…', claimNobody: 'אף אחד', claimYou: 'אתה מטפל/ת בזה',
-    calPrev: 'שבוע קודם', calNext: 'שבוע הבא', calThisWeek: 'השבוע', calEmptyDay: 'אין כלום', calDetail: 'פרטי המשימה',
+    calPrev: 'שבוע קודם', calNext: 'שבוע הבא', calThisWeek: 'השבוע', calEmptyDay: 'אין כלום', calDetail: 'פרטי המשימה', calViewMonth: 'חודש', calViewWeek: 'שבוע', calViewList: 'רשימה', calPrevMonth: 'חודש קודם', calNextMonth: 'חודש הבא', calThisMonth: 'החודש', calListEmpty: 'אין משימות קרובות.',
     today: 'היום', tomorrow: 'מחר', overdue: 'באיחור', tapToChoose: 'לחץ כדי לשנות',
     secWhat: 'המשימה', secWho: 'עבור מי?', secWhen: 'מתי, ובאיזה קצב?', secReminders: 'התזכורות',
     reminderExact: 'בדיוק בזמן', reminderM10: '10 דקות לפני', reminderM15: '15 דקות לפני',
@@ -241,7 +240,6 @@ const STR = {
     diagLastPayload: 'התראה אחרונה: {title} — {body}',
     taskDoneNext: 'בוצע, כל הכבוד! הפעם הבאה: {when}',
     addTask: 'הוסף את המשימה',
-    addTaskNote: 'אין התראה ביצירת המשימה: הנמענים יקבלו הודעה רק בתזכורות שנבחרו, ביום ובשעה שנקבעו. המשימה מתורגמת אוטומטית לשפה של כל אחד.',
     errTaskTitle: 'קודם כתוב או הכתב את המשימה.',
     errAssignees: 'בחר עבור מי המשימה: אדם אחד, כמה, או כל המשפחה.',
     errDue: 'בחר תאריך ושעה.', errDuePast: 'השעה הזו כבר עברה היום. בחר שעה עתידית.', adding: 'מוסיף…',
@@ -349,6 +347,7 @@ let token = localStorage.getItem('famille-token') || '';
 let me = null, users = [], tasks = [], shopping = [], inviteCode = null;
 let tab = 'taches', message = null, editingTask = null;
 let calWeekOffset = 0, calSelected = null;
+let calView = 'week', calMonthOffset = 0, calSelectedDay = null;
 let authMode = 'login';
 let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; if (me) render(); });
@@ -854,12 +853,12 @@ function weekStartSunday(offsetWeeks = 0, now = new Date()) {
   d.setDate(d.getDate() - d.getDay() + offsetWeeks * 7);
   return d;
 }
-function occurrencesInWeek(task, weekStart) {
+function occurrencesInRange(task, rangeStart, days) {
   const out = [];
   const due = new Date(task.dueAt);
   const rec = task.recurrence;
-  for (let i = 0; i < 7; i++) {
-    const day = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + i,
+  for (let i = 0; i < days; i++) {
+    const day = new Date(rangeStart.getFullYear(), rangeStart.getMonth(), rangeStart.getDate() + i,
       due.getHours(), due.getMinutes(), 0, 0);
     let match = false;
     if (!rec) match = day.getFullYear() === due.getFullYear() && day.getMonth() === due.getMonth() && day.getDate() === due.getDate();
@@ -873,52 +872,112 @@ function occurrencesInWeek(task, weekStart) {
   }
   return out;
 }
+function occurrencesInWeek(task, weekStart) { return occurrencesInRange(task, weekStart, 7); }
+function calItemsForDay(day) {
+  const items = [];
+  for (const task of tasks) {
+    for (const occ of occurrencesInRange(task, day, 1)) items.push({ task, occ });
+  }
+  return items.sort((a, b) => a.occ - b.occ);
+}
+function calDayCardHtml(day, items, fmtDay, todayStr) {
+  const dayName = (STR[lang].weekdaysLong || STR.fr.weekdaysLong)[day.getDay()];
+  return `<div class="card cal-day ${day.toDateString() === todayStr ? 'today' : ''}">
+    <div class="cal-day-head"><span>${esc(dayName)}</span><span class="cal-date">${esc(fmtDay(day))}</span>
+    ${day.toDateString() === todayStr ? `<span class="badge">${esc(t('today'))}</span>` : ''}</div>
+    ${items.length === 0 ? `<p class="cal-empty">${esc(t('calEmptyDay'))}</p>` : items.map(({ task, occ }) => {
+      const assignees = users.filter((u) => task.assigneeIds.includes(u.id));
+      const claimer = (task.claim && task.claim.occurrenceDueAt === task.dueAt) ? userById(task.claim.userId) : null;
+      const time = new Date(occ).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+      return `<button type="button" class="cal-item ${task.done && occ === task.dueAt ? 'done' : ''}" data-cal-task="${task.id}" data-cal-occ="${occ}">
+        <span class="cal-time">${esc(time)}</span>
+        <span class="cal-item-main"><span class="cal-item-title">${esc(task.title)}</span>
+        <span class="cal-item-who"><span class="avatar-stack">${assignees.map((u) => avatar(u, true)).join('')}</span>${esc(assignees.map((u) => displayName(u)).join(', '))}${claimer && task.assigneeIds.length > 1 ? ' · 🙋 ' + esc(displayName(claimer)) : ''}</span></span>
+      </button>`;
+    }).join('')}
+  </div>`;
+}
 function renderCalendar() {
   const el = document.getElementById('tab-content');
-  const start = weekStartSunday(calWeekOffset);
-  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
   const fmtDay = (d) => d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
-  const todayStr = new Date().toDateString();
+  const today = new Date(); const todayStr = today.toDateString();
   const selectedTask = calSelected ? tasks.find((x) => x.id === calSelected.id) : null;
-  el.innerHTML = `
-    <h2>${t('calendarTitle')}</h2>
+  const switcher = `<div class="seg-auth cal-switch" role="group" aria-label="${esc(t('calendarTitle'))}">
+    ${[['month','calViewMonth'],['week','calViewWeek'],['list','calViewList']].map(([v,k]) =>
+      `<button type="button" data-cal-view="${v}" class="${calView === v ? 'on' : ''}">${esc(t(k))}</button>`).join('')}
+  </div>`;
+  let body = '';
+  if (calView === 'month') {
+    const base = new Date(today.getFullYear(), today.getMonth() + calMonthOffset, 1);
+    const gridStart = new Date(base.getFullYear(), base.getMonth(), 1 - base.getDay());
+    const cells = [];
+    for (let i = 0; i < 42; i++) {
+      const day = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
+      const n = calItemsForDay(day).length;
+      const sel = calSelectedDay && new Date(calSelectedDay).toDateString() === day.toDateString();
+      cells.push(`<button type="button" class="cal-cell ${day.getMonth() !== base.getMonth() ? 'other' : ''} ${day.toDateString() === todayStr ? 'today' : ''} ${sel ? 'sel' : ''}" data-cal-day="${day.getTime()}">
+        <span class="cal-cell-num">${day.getDate()}</span>
+        ${n ? `<span class="cal-dots">${'●'.repeat(Math.min(n, 3))}</span>${n > 3 ? `<span class="cal-count">${n}</span>` : ''}` : '<span class="cal-dots empty">·</span>'}
+      </button>`);
+      if (i >= 35 && day.getMonth() !== base.getMonth() && day.getDay() === 6) break;
+    }
+    const selDay = calSelectedDay ? new Date(calSelectedDay)
+      : (calMonthOffset === 0 ? new Date(today.getFullYear(), today.getMonth(), today.getDate()) : base);
+    body = `
+    <div class="cal-nav">
+      <button class="btn ghost small" data-cal-month="-1">‹ ${esc(t('calPrevMonth'))}</button>
+      <button class="btn secondary small" data-cal-month="0">${esc(t('calThisMonth'))}</button>
+      <button class="btn ghost small" data-cal-month="1">${esc(t('calNextMonth'))} ›</button>
+    </div>
+    <p class="cal-range">${esc(base.toLocaleDateString(locale(), { month: 'long', year: 'numeric' }))}</p>
+    <div class="card cal-month">
+      <div class="cal-weekdays">${[0,1,2,3,4,5,6].map((d) => `<span>${esc((STR[lang].weekdaysShort || STR.fr.weekdaysShort)[d])}</span>`).join('')}</div>
+      <div class="cal-grid">${cells.join('')}</div>
+    </div>
+    ${calDayCardHtml(selDay, calItemsForDay(selDay), fmtDay, todayStr)}`;
+  } else if (calView === 'list') {
+    const startDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const daysHtml = [];
+    for (let i = 0; i < 60; i++) {
+      const day = new Date(startDay.getFullYear(), startDay.getMonth(), startDay.getDate() + i);
+      const items = calItemsForDay(day);
+      if (items.length) daysHtml.push(calDayCardHtml(day, items, fmtDay, todayStr));
+    }
+    body = daysHtml.length ? daysHtml.join('') : `<div class="empty"><span class="empty-title">${esc(t('calListEmpty'))}</span></div>`;
+  } else {
+    const start = weekStartSunday(calWeekOffset);
+    const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+    body = `
     <div class="cal-nav">
       <button class="btn ghost small" data-cal="-1">‹ ${esc(t('calPrev'))}</button>
       <button class="btn secondary small" data-cal="0">${esc(t('calThisWeek'))}</button>
       <button class="btn ghost small" data-cal="1">${esc(t('calNext'))} ›</button>
     </div>
     <p class="cal-range">${esc(fmtDay(start))} — ${esc(fmtDay(end))}</p>
-    ${selectedTask ? `<h3 class="cal-detail-title">${esc(t('calDetail'))}</h3>${taskCardHtml(selectedTask, calSelected.occurrenceDueAt)}` : ''}
     ${[0,1,2,3,4,5,6].map((i) => {
       const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-      const items = [];
-      for (const task of tasks) {
-        for (const occ of occurrencesInWeek(task, start)) {
-          if (new Date(occ).getDate() === day.getDate() && new Date(occ).getMonth() === day.getMonth()) {
-            items.push({ task, occ });
-          }
-        }
-      }
-      items.sort((a, b) => a.occ - b.occ);
-      const dayName = (STR[lang].weekdaysLong || STR.fr.weekdaysLong)[day.getDay()];
-      return `<div class="card cal-day ${day.toDateString() === todayStr ? 'today' : ''}">
-        <div class="cal-day-head"><span>${esc(dayName)}</span><span class="cal-date">${esc(fmtDay(day))}</span>
-        ${day.toDateString() === todayStr ? `<span class="badge">${esc(t('today'))}</span>` : ''}</div>
-        ${items.length === 0 ? `<p class="cal-empty">${esc(t('calEmptyDay'))}</p>` : items.map(({ task, occ }) => {
-          const assignees = users.filter((u) => task.assigneeIds.includes(u.id));
-          const claimer = (task.claim && task.claim.occurrenceDueAt === task.dueAt) ? userById(task.claim.userId) : null;
-          const time = new Date(occ).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
-          return `<button type="button" class="cal-item ${task.done && occ === task.dueAt ? 'done' : ''}" data-cal-task="${task.id}" data-cal-occ="${occ}">
-            <span class="cal-time">${esc(time)}</span>
-            <span class="cal-item-main"><span class="cal-item-title">${esc(task.title)}</span>
-            <span class="cal-item-who"><span class="avatar-stack">${assignees.map((u) => avatar(u, true)).join('')}</span>${esc(assignees.map((u) => displayName(u)).join(', '))}${claimer && task.assigneeIds.length > 1 ? ' · 🙋 ' + esc(displayName(claimer)) : ''}</span></span>
-          </button>`;
-        }).join('')}
-      </div>`;
+      return calDayCardHtml(day, calItemsForDay(day), fmtDay, todayStr);
     }).join('')}`;
+  }
+  el.innerHTML = `
+    <h2>${t('calendarTitle')}</h2>
+    ${switcher}
+    ${selectedTask ? `<h3 class="cal-detail-title">${esc(t('calDetail'))}</h3>${taskCardHtml(selectedTask, calSelected.occurrenceDueAt)}` : ''}
+    ${body}`;
+  el.querySelectorAll('[data-cal-view]').forEach((b) => b.addEventListener('click', () => { calView = b.dataset.calView; render(); }));
   el.querySelectorAll('[data-cal]').forEach((b) => b.addEventListener('click', () => {
     const v = Number(b.dataset.cal);
     calWeekOffset = v === 0 ? 0 : calWeekOffset + v;
+    render();
+  }));
+  el.querySelectorAll('[data-cal-month]').forEach((b) => b.addEventListener('click', () => {
+    const v = Number(b.dataset.calMonth);
+    calMonthOffset = v === 0 ? 0 : calMonthOffset + v;
+    calSelectedDay = null;
+    render();
+  }));
+  el.querySelectorAll('[data-cal-day]').forEach((b) => b.addEventListener('click', () => {
+    calSelectedDay = Number(b.dataset.calDay);
     render();
   }));
   el.querySelectorAll('[data-cal-task]').forEach((b) => b.addEventListener('click', () => {
@@ -927,7 +986,6 @@ function renderCalendar() {
   }));
   bindTaskActions(el);
 }
-
 
 /* ---------------- Liste de courses ----------------
    Tout le monde ajoute ce qui manque ; listes séparées Carrefour /
@@ -1131,8 +1189,7 @@ function renderAdd() {
       </div>
     </div>
     <div class="sticky-submit"><button class="btn" id="add-btn">${editing ? t('saveChanges') : t('addTask')}</button>
-    ${editing ? `<div style="height:10px"></div><button class="btn ghost" id="cancel-edit">${t('cancel')}</button>` : ''}</div>
-    <p class="small-note" style="text-align:center;margin-top:14px">${t('addTaskNote')}</p>`;
+    ${editing ? `<div style="height:10px"></div><button class="btn ghost" id="cancel-edit">${t('cancel')}</button>` : ''}</div>`;
   const selected = new Set(editing ? editing.assigneeIds : []);
   let allFamily = !!editing && users.length > 0 && editing.assigneeIds.length === users.length;
   const syncChips = () => {

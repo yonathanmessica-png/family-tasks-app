@@ -682,6 +682,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes('data-tab="calendrier"') && appJs.text.includes('renderCalendar')
       && !appJs.text.includes('voice-full-btn') && !appJs.text.includes('SpeechRecognition')
       && !appJs.text.includes('mic-btn') && !appJs.text.includes('parseVoiceTask'));
+    check('app.js : calendrier Mois/Semaine/Liste FR/HE, sans message notification création',
+      (appJs.text.match(/calViewMonth:/g) || []).length === 2
+      && (appJs.text.match(/calViewWeek:/g) || []).length === 2
+      && (appJs.text.match(/calViewList:/g) || []).length === 2
+      && appJs.text.includes('data-cal-view') && appJs.text.includes('data-cal-day')
+      && appJs.text.includes('occurrencesInRange')
+      && !appJs.text.includes('addTaskNote')
+      && !appJs.text.includes('Aucune notification à la création'));
 
     /* --- Liste de courses : tout le monde ajoute, magasins séparés,
        rayons dans l'ordre de יונתן, coche acheté, droits --- */
