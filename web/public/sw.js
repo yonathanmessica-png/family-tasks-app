@@ -1,7 +1,7 @@
 /* Service worker — cache app shell + réception Web Push. */
-const CACHE = 'homeflow-v62';
+const CACHE = 'homeflow-v63';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest',
-  '/icons/icon-192.png?v=5', '/icons/icon-512.png?v=5', '/icons/badge-192.png?v=1'];
+  '/icons/icon-192.png?v=5', '/icons/icon-512.png?v=5'];
 
 self.addEventListener('message', (e) => { if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); });
 self.addEventListener('install', (e) => {
@@ -31,9 +31,10 @@ self.addEventListener('push', (e) => {
   try { data = { ...data, ...e.data.json() }; } catch (_) { if (e.data) data.body = e.data.text(); }
   e.waitUntil(self.registration.showNotification(data.title, {
     body: data.body,
-    /* Badge monochrome (silhouette des trois barres) : Android l'affiche
-       à la place du « F » gris, sans grande icône couleur en double. */
-    badge: '/icons/badge-192.png?v=1',
+    /* Logo couleur en icône et en badge, comme avant : יונתן préfère
+       les deux icônes au « F » gris d'Android. */
+    icon: '/icons/icon-192.png?v=5',
+    badge: '/icons/icon-192.png?v=5',
     tag: data.tag || 'homeflow',
     renotify: true,
     vibrate: [200, 100, 200],

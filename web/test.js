@@ -200,9 +200,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('manifest : marque HomeFlow', manifest.json.name === 'HomeFlow' && manifest.json.short_name === 'HomeFlow');
     const sw = await req('/sw.js');
     check('service worker servi', sw.status === 200 && sw.text.includes("addEventListener('push'"));
-    check('notification : badge monochrome, aucune grande icône couleur en double',
-      /showNotification\([\s\S]*?badge:\s*'\/icons\/badge-192\.png/.test(sw.text) &&
-      !/showNotification\([\s\S]*?\bicon\s*:/.test(sw.text));
+    check('notification : logo couleur en icône et en badge, comme avant',
+      /showNotification\([\s\S]*?icon:\s*'\/icons\/icon-192\.png/.test(sw.text) &&
+      /showNotification\([\s\S]*?badge:\s*'\/icons\/icon-192\.png/.test(sw.text));
     const appJsFamily = await req('/app.js');
     const stylesNav = await req('/styles.css');
     check('barre du bas : badges en surimpression, icônes alignées',
