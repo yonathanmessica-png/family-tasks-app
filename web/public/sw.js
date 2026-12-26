@@ -1,5 +1,5 @@
 /* Service worker — cache app shell + réception Web Push. */
-const CACHE = 'homeflow-v58';
+const CACHE = 'homeflow-v59';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest',
   '/icons/icon-192.png?v=5', '/icons/icon-512.png?v=5'];
 
@@ -31,7 +31,6 @@ self.addEventListener('push', (e) => {
   try { data = { ...data, ...e.data.json() }; } catch (_) { if (e.data) data.body = e.data.text(); }
   e.waitUntil(self.registration.showNotification(data.title, {
     body: data.body,
-    icon: '/icons/icon-192.png?v=5',
     tag: data.tag || 'homeflow',
     renotify: true,
     vibrate: [200, 100, 200],

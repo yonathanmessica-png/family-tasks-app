@@ -200,6 +200,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('manifest : marque HomeFlow', manifest.json.name === 'HomeFlow' && manifest.json.short_name === 'HomeFlow');
     const sw = await req('/sw.js');
     check('service worker servi', sw.status === 200 && sw.text.includes("addEventListener('push'"));
+    check('notification : aucun icon/badge en double', !/showNotification\([\s\S]*?\b(icon|badge)\s*:/.test(sw.text));
     const icon = await fetch(BASE + '/icons/icon-192.png');
     check('icône 192 servie', icon.status === 200 && (icon.headers.get('content-type') || '').includes('png'));
 
