@@ -11,12 +11,26 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-101';
+const APP_VERSION = '2026-12-26-102';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const normLang = (l) => (l === 'he' ? 'he' : 'fr');
+/* Langue réellement écrite (יונתן, 2026-12-26 23:42) : même en
+   interface hébreu, écrire en français doit être compris et traduit
+   en hébreu, et inversement. On détecte l'écriture du texte lui-même,
+   jamais seulement la langue de l'interface de l'auteur. Vaut pour
+   les tâches, les contrôles/devoirs et les courses (noms + quantités).
+   Texte mixte : l'écriture majoritaire gagne ; aucun lettre : repli
+   sur la langue de l'interface. */
+function detectTextLang(text, fallback = 'fr') {
+  const str = String(text || '');
+  const he = (str.match(/[\u0590-\u05FF]/g) || []).length;
+  const latin = (str.match(/[A-Za-z\u00C0-\u00FF]/g) || []).length;
+  if (!he && !latin) return normLang(fallback);
+  return he > latin ? 'he' : 'fr';
+}
 /* Confort visuel personnel (יונתן, 2026-12-26 23:14) : chaque membre
    règle pour lui seul taille du texte, contraste et mode soir. */
 const VISUAL_TEXT_SIZES = ['xsmall', 'small', 'normal', 'large', 'xlarge'];
@@ -66,6 +80,8 @@ async function loadDb() {
   seedYairDoctor(db);
   fixSeededBidiTitles(db);
   fixMilkyShopping(db);
+  backfillShoppingCatalogNames(db);
+  repairWrittenLanguage(db);
   backfillShoppingPhotos(db);
   for (const [k, v] of Object.entries(db.translations || {})) {
     const parts = k.split('|');
@@ -597,9 +613,10 @@ async function translateTextDetailed(text, from, to) {
   return { text, ok: false };
 }
 async function localizedTitles(title, authorLang) {
+  const sourceLang = detectTextLang(title, authorLang);
   const [fr, he] = await Promise.all([
-    translateTextDetailed(title, authorLang, 'fr'),
-    translateTextDetailed(title, authorLang, 'he'),
+    translateTextDetailed(title, sourceLang, 'fr'),
+    translateTextDetailed(title, sourceLang, 'he'),
   ]);
   const pending = [];
   if (!fr.ok) pending.push('fr');
@@ -624,7 +641,7 @@ async function ensureTaskTranslations(task, { force = false, minIntervalMs = 5 *
   let changed = false;
   for (const lang of pending) {
     if (task.manualTitles?.[lang]) continue; // correction manuelle admin : jamais écrasée
-    const result = await translateTextDetailed(task.title, task.titleLang || 'fr', lang);
+    const result = await translateTextDetailed(task.title, detectTextLang(task.title, task.titleLang || 'fr'), lang);
     if (result.ok) {
       task.titles[lang] = result.text;
       task.translationStatus[lang] = 'ok';
@@ -683,6 +700,12 @@ function shopCategory(name, requested) {
    liste blanche, correspondance de nom exigée), cache borné d'URL,
    repli sans photo si rien de fiable. */
 const PRODUCT_PHOTO_DICT = [
+  /* Nutella + cotons-tiges (יונתן, 2026-12-26 23:41) : photos
+     garanties fond blanc vérifiées visuellement. « coton tige » au
+     singulier retombait avant sur « coton » et recevait une photo
+     Mocca fausse ; Nutella, absent du catalogue, n'avait aucune photo. */
+  [/nutella|נוטלה/, 'https://bf1af2.akinoncloudcdn.com/products/2026/04/29/66533/7298973e-ce5c-465d-b6d4-75eb2734883f_size1080x1319_cropCenter.jpg'],
+  [/מקלוני\s*אוזניים|מקלון\s*אוזניים|cotons?[-\s]*tiges?|cotton\s*(swabs|buds)/, 'https://bf1af2.akinoncloudcdn.com/products/2024/12/26/59440/a11ada68-fb0b-4e52-9efb-4d994208b2c0_size1200x1124_cropCenter.jpg'],
   [/קוסקוס|couscous/, 'https://www.cafe-pascal.fr/media-af5d-x/71WNIz-B0LL.jpg'],
   [/לחם\s*(ה)?מבורגר|hamburger\s*bun|pain\s*(à|a)?\s*hamburger|burger\s*bun/, 'https://cdn.prod.website-files.com/64ba6d1f4b0c2ac2a461ce84/653f708d45452251b58bc15c_hamburgerbrodje-sesam.webp'],
   [/milky|מילקי/, 'https://d25t2285lxl5rf.cloudfront.net/images/dishes/a435e12d-08c9-40af-91a6-ea07bf9cf8c5.jpg'],
@@ -715,7 +738,7 @@ const PRODUCT_SEARCH_TERMS = [
   [/במבה|bamba/, ['במבה', 'bamba']], [/ביסלי|bissli/, ['ביסלי', 'bissli']],
 ];
 function normalizeProductName(text) {
-  return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  return String(text || '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[׳'’`"]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 function productNamesText(item) {
@@ -723,18 +746,165 @@ function productNamesText(item) {
 }
 /* Catalogue supermarché FR/HE (יונתן 23:37 : 300-500 produits, ses courses,
    pâtes/tomate/concombre/fenouil, coton et maquillage de sa femme...) :
-   337 produits avec nom français, hébreu et terme de recherche.
+   340 produits avec nom français, hébreu et terme de recherche.
    La photo est cherchée automatiquement (packshot fond blanc du
    dictionnaire direct quand connu, sinon Open Food Facts, affichage
    contain sur fond blanc), seule l'URL est stockée. */
-const PRODUCT_CATALOG = [["banane","בננה","banana"],["fraise","תות","strawberry"],["pomme","תפוח","apple"],["poire","אגס","pear"],["orange","תפוז","orange"],["citron","לימון","lemon"],["clémentine","קלמנטינה","clementine"],["pamplemousse","אשכולית","grapefruit"],["raisin","ענבים","grapes"],["pastèque","אבטיח","watermelon"],["melon","מלון","melon"],["pêche","אפרסק","peach"],["abricot","משמש","apricot"],["prune","שזיף","plum"],["cerise","דובדבן","cherry"],["kiwi","קיווי","kiwi"],["mangue","מנגו","mango"],["ananas","אננס","pineapple"],["avocat","אבוקדו","avocado"],["grenade","רימון","pomegranate"],["figue","תאנה","fig"],["datte","תמר","dates"],["tomate","עגבניה","tomato"],["tomate cerise","עגבניות שרי","cherry tomato"],["concombre","מלפפון","cucumber"],["poivron","פלפל","bell pepper"],["poivron rouge","פלפל אדום","red pepper"],["oignon","בצל","onion"],["oignon rouge","בצל סגול","red onion"],["ail","שום","garlic"],["pomme de terre","תפוח אדמה","potato"],["patate douce","בטטה","sweet potato"],["carotte","גזר","carrot"],["courgette","קישוא","zucchini"],["aubergine","חציל","eggplant"],["fenouil","שומר","fennel"],["céleri","סלרי","celery"],["poireau","כרישה","leek"],["chou","כרוב","cabbage"],["chou-fleur","כרובית","cauliflower"],["brocoli","ברוקולי","broccoli"],["laitue","חסה","lettuce"],["salade","סלט","salad"],["épinards","תרד","spinach"],["persil","פטרוזיליה","parsley"],["coriandre","כוסברה","coriander"],["menthe","נענע","mint"],["basilic","בזיליקום","basil"],["aneth","שמיר","dill"],["champignon","פטריות","mushroom"],["maïs","תירס","corn"],["petits pois","אפונה","peas"],["haricots verts","שעועית ירוקה","green beans"],["betterave","סלק","beetroot"],["radis","צנון","radish"],["navet","לפת","turnip"],["courge","דלעת","pumpkin"],["potiron","דלעת","pumpkin"],["gingembre","גינגר","ginger"],["piment","פלפל חריף","chili pepper"],["olive","זיתים","olives"],["lait","חלב","milk"],["lait écrémé","חלב דל שומן","skim milk"],["yaourt","יוגורט","yogurt"],["yaourt grec","יוגורט יווני","greek yogurt"],["fromage","גבינה","cheese"],["fromage blanc","גבינה לבנה","white cheese"],["cottage","קוטג","cottage cheese"],["mozzarella","מוצרלה","mozzarella"],["parmesan","פרמזן","parmesan"],["emmental","אמנטל","emmental"],["gouda","גאודה","gouda"],["feta","פטה","feta"],["chèvre","גבינת עיזים","goat cheese"],["beurre","חמאה","butter"],["crème fraîche","שמנת חמוצה","sour cream"],["crème liquide","שמנת מתוקה","cream"],["milky","מילקי","milky"],["danette","דניאלה","chocolate pudding"],["pudding","פודינג","pudding"],["glace","גלידה","ice cream"],["œufs","ביצים","eggs"],["houmous","חומוס","hummus"],["tahini","טחינה","tahini"],["labneh","לאבנה","labneh"],["ricotta","ריקוטה","ricotta"],["mascarpone","מסקרפונה","mascarpone"],["margarine","מרגרינה","margarine"],["lait de soja","חלב סויה","soy milk"],["lait d'avoine","חלב שיבולת שועל","oat milk"],["tofu","טופו","tofu"],["poulet","עוף","chicken"],["blanc de poulet","חזה עוף","chicken breast"],["cuisses de poulet","כרעיים","chicken thighs"],["ailes de poulet","כנפיים","chicken wings"],["dinde","הודו","turkey"],["escalope","שניצל","schnitzel"],["viande hachée","בשר טחון","ground beef"],["bœuf","בשר בקר","beef"],["steak","סטייק","steak"],["agneau","כבש","lamb"],["saucisses","נקניקיות","sausages"],["saucisson","סלמי","salami"],["pastrami","פסטרמה","pastrami"],["jambon","שינקן","ham"],["poisson","דג","fish"],["saumon","סלמון","salmon"],["thon frais","טונה טריה","fresh tuna"],["dorade","דניס","sea bream"],["bar","לברק","sea bass"],["sardines","סרדינים","sardines"],["anchois","אנשובי","anchovies"],["crevettes","שרימפס","shrimp"],["calamar","קלמרי","squid"],["couscous","קוסקוס","couscous"],["ptitim","פתיתים","ptitim"],["pâtes","פסטה","pasta"],["spaghetti","ספגטי","spaghetti"],["penne","פנה","penne"],["macaroni","מקרוני","macaroni"],["nouilles","אטריות","noodles"],["riz","אורז","rice"],["riz basmati","אורז בסמטי","basmati rice"],["riz complet","אורז מלא","brown rice"],["semoule","סולת","semolina"],["boulgour","בורגול","bulgur"],["quinoa","קינואה","quinoa"],["lentilles","עדשים","lentils"],["pois chiches","חומוס","chickpeas"],["haricots blancs","שעועית לבנה","white beans"],["haricots rouges","שעועית אדומה","red beans"],["farine","קמח","flour"],["sucre","סוכר","sugar"],["sucre roux","סוכר חום","brown sugar"],["sel","מלח","salt"],["huile d'olive","שמן זית","olive oil"],["huile de tournesol","שמן חמניות","sunflower oil"],["huile de canola","שמן קנולה","canola oil"],["vinaigre","חומץ","vinegar"],["thon en boîte","טונה בשימורים","canned tuna"],["maïs en boîte","תירס בשימורים","canned corn"],["tomates concassées","עגבניות מרוסקות","crushed tomatoes"],["concentré de tomate","רסק עגבניות","tomato paste"],["pois chiches en boîte","חומוס בשימורים","canned chickpeas"],["céréales","דגני בוקר","cereal"],["corn flakes","קורנפלקס","corn flakes"],["avoine","שיבולת שועל","oats"],["muesli","מוזלי","muesli"],["granola","גרנולה","granola"],["miel","דבש","honey"],["confiture","ריבה","jam"],["pâte à tartiner","ממרח שוקולד","chocolate spread"],["beurre de cacahuète","חמאת בוטנים","peanut butter"],["café","קפה","coffee"],["café soluble","קפה נמס","instant coffee"],["thé","תה","tea"],["tisane","תה צמחים","herbal tea"],["cacao","קקאו","cocoa"],["levure","שמרים","yeast"],["levure chimique","אבקת אפיה","baking powder"],["vanille","וניל","vanilla"],["cannelle","קינמון","cinnamon"],["paprika","פפריקה","paprika"],["curcuma","כורכום","turmeric"],["cumin","כמון","cumin"],["poivre noir","פלפל שחור","black pepper"],["origan","אורגנו","oregano"],["thym","טימין","thyme"],["romarin","רוזמרין","rosemary"],["laurier","עלי דפנה","bay leaves"],["curry","קארי","curry"],["harissa","אריסה","harissa"],["ketchup","קטשופ","ketchup"],["mayonnaise","מיונז","mayonnaise"],["moutarde","חרדל","mustard"],["sauce soja","רוטב סויה","soy sauce"],["sauce piquante","רוטב חריף","hot sauce"],["pain","לחם","bread"],["pain complet","לחם מלא","whole wheat bread"],["baguette","בגט","baguette"],["pain hamburger","לחם המבורגר","hamburger bun"],["pain de mie","לחם פרוס","sliced bread"],["pita","פיתה","pita"],["tortilla","טורטיה","tortilla"],["croissant","קרואסון","croissant"],["brioche","בריוש","brioche"],["gâteau","עוגה","cake"],["biscuits","עוגיות","cookies"],["crackers","קרקרים","crackers"],["eau","מים","water"],["eau gazeuse","מים מוגזים","sparkling water"],["soda","סודה","soda"],["coca","קולה","coca cola"],["coca zéro","קולה זירו","coke zero"],["jus d'orange","מיץ תפוזים","orange juice"],["jus de pomme","מיץ תפוחים","apple juice"],["limonade","לימונדה","lemonade"],["bière","בירה","beer"],["vin rouge","יין אדום","red wine"],["vin blanc","יין לבן","white wine"],["champagne","שמפניה","champagne"],["boisson énergisante","משקה אנרגיה","energy drink"],["sirop","סירופ","syrup"],["chips","ציפס","chips"],["bamba","במבה","bamba"],["bissli","ביסלי","bissli"],["cacahuètes","בוטנים","peanuts"],["noix","אגוזים","walnuts"],["amandes","שקדים","almonds"],["noisettes","אגוזי לוז","hazelnuts"],["pistaches","פיסטוקים","pistachios"],["noix de cajou","קשיו","cashews"],["graines de tournesol","גרעינים","sunflower seeds"],["popcorn","פופקורן","popcorn"],["chocolat","שוקולד","chocolate"],["chocolat noir","שוקולד מריר","dark chocolate"],["chocolat au lait","שוקולד חלב","milk chocolate"],["bonbons","ממתקים","candy"],["chewing-gum","מסטיק","chewing gum"],["gaufrettes","ופלים","wafers"],["barres de céréales","חטיפי דגנים","cereal bars"],["frites surgelées","ציפס קפוא","frozen fries"],["pizza surgelée","פיצה קפואה","frozen pizza"],["légumes surgelés","ירקות קפואים","frozen vegetables"],["petits pois surgelés","אפונה קפואה","frozen peas"],["maïs surgelé","תירס קפוא","frozen corn"],["brocoli surgelé","ברוקולי קפוא","frozen broccoli"],["poisson pané","דג מצופה","breaded fish"],["boulettes","קציצות","meatballs"],["falafel","פלאפל","falafel"],["burekas","בורקס","burekas"],["malawach","מלאווח","malawach"],["jachnun","גחנון","jachnun"],["papier toilette","נייר טואלט","toilet paper"],["essuie-tout","מגבות נייר","paper towels"],["mouchoirs","טישו","tissues"],["lingettes","מגבונים","wipes"],["sacs poubelle","שקיות אשפה","trash bags"],["papier aluminium","נייר אלומיניום","aluminum foil"],["film alimentaire","ניילון נצמד","plastic wrap"],["papier cuisson","נייר אפיה","baking paper"],["lessive","אבקת כביסה","laundry detergent"],["adoucissant","מרכך כביסה","fabric softener"],["liquide vaisselle","נוזל כלים","dish soap"],["pastilles lave-vaisselle","טבליות מדיח","dishwasher tablets"],["nettoyant sol","חומר ניקוי רצפה","floor cleaner"],["eau de javel","אקונומיקה","bleach"],["désinfectant","חומר חיטוי","disinfectant"],["éponges","ספוגים","sponges"],["savon","סבון","soap"],["savon liquide","סבון נוזלי","liquid soap"],["shampoing","שמפו","shampoo"],["après-shampoing","מרכך שיער","conditioner"],["gel douche","גיל רחצה","shower gel"],["dentifrice","משחת שיניים","toothpaste"],["brosse à dents","מברשת שיניים","toothbrush"],["fil dentaire","חוט דנטלי","dental floss"],["bain de bouche","מי פה","mouthwash"],["déodorant","דאודורנט","deodorant"],["parfum","בושם","perfume"],["crème visage","קרם פנים","face cream"],["crème hydratante","קרם לחות","moisturizer"],["crème solaire","קרם הגנה","sunscreen"],["lait démaquillant","חלב פנים","cleansing milk"],["démaquillant","מסיר איפור","makeup remover"],["lingettes démaquillantes","מגבוני איפור","makeup wipes"],["coton","צמר גפן","cotton"],["disques de coton","פדים להסרת איפור","cotton pads"],["coton-tiges","מקלוני אוזניים","cotton swabs"],["maquillage","איפור","makeup"],["mascara","מסקרה","mascara"],["rouge à lèvres","שפתון","lipstick"],["fond de teint","מייקאפ","foundation"],["poudre","פודרה","face powder"],["fard à paupières","צללית","eyeshadow"],["eyeliner","אייליינר","eyeliner"],["vernis à ongles","לק","nail polish"],["dissolvant","מסיר לק","nail polish remover"],["crème pour les mains","קרם ידיים","hand cream"],["baume à lèvres","שפתון לחות","lip balm"],["rasoirs","סכיני גילוח","razors"],["mousse à raser","קצף גילוח","shaving foam"],["serviettes hygiéniques","תחבושות","sanitary pads"],["tampons","טמפונים","tampons"],["protège-slips","תחתוניות","panty liners"],["couches bébé","חיתולים","diapers"],["lingettes bébé","מגבוני תינוק","baby wipes"],["lait infantile","תמ״ל","baby formula"],["petits pots bébé","מחית תינוקות","baby food"],["croquettes chien","אוכל לכלבים","dog food"],["croquettes chat","אוכל לחתולים","cat food"],["litière chat","חול חתולים","cat litter"],["piles","סוללות","batteries"],["ampoules","נורות","light bulbs"],["bougies","נרות","candles"],["allumettes","גפרורים","matches"],["briquet","מצית","lighter"],["chou rouge","כרוב אדום","red cabbage"],["artichaut","ארטישוק","artichoke"],["asperges","אספרגוס","asparagus"],["chou de Bruxelles","כרוב ניצנים","brussels sprouts"],["endive","אנדיב","endive"],["roquette","רוקט","arugula"],["kaki","אפרסמון","persimmon"],["litchi","ליצי","lychee"],["myrtilles","אוכמניות","blueberries"],["framboises","פטל","raspberries"],["mûres","אוסנה","blackberries"],["noix de coco","קוקוס","coconut"],["sardines en boîte","סרדינים בשימורים","canned sardines"],["maquereau","מקרל","mackerel"],["foie de volaille","כבד עוף","chicken liver"],["salami","סלמי","salami"],["fromage râpé","גבינה מגורדת","grated cheese"],["crème dessert","מעדן","dessert cream"],["yaourt à boire","משקה יוגורט","drinking yogurt"],["pancakes","פנקייק","pancakes"],["gaufres","וופל","waffles"],["bouillon cube","קוביות מרק","stock cubes"],["soupe en sachet","מרק נמס","instant soup"],["nouilles instantanées","מנה חמה","instant noodles"],["riz soufflé","פצפוצי אורז","puffed rice"],["tortillas chips","נאצוס","nachos"],["salsa","סלסה","salsa"],["guacamole","גואקמולי","guacamole"],["olives vertes","זיתים ירוקים","green olives"],["olives noires","זיתים שחורים","black olives"],["cornichons","מלפפונים חמוצים","pickles"],["capres","צלפים","capers"],["anchois en boîte","אנשובי בשימורים","canned anchovies"],["lait concentré","חלב מרוכז","condensed milk"],["crème de coco","קרם קוקוס","coconut cream"],["lait de coco","חלב קוקוס","coconut milk"],["farine complète","קמח מלא","whole wheat flour"],["semoule fine","סולת דקה","fine semolina"],["couscous complet","קוסקוס מלא","whole wheat couscous"],["pâtes complètes","פסטה מלאה","whole wheat pasta"]];
-const PRODUCT_CATALOG_SORTED = [...PRODUCT_CATALOG].sort((a,b)=>(b[0].length+b[1].length)-(a[0].length+a[1].length));
+const PRODUCT_CATALOG = [["banane","בננה","banana"],["fraise","תות","strawberry"],["pomme","תפוח","apple"],["poire","אגס","pear"],["orange","תפוז","orange"],["citron","לימון","lemon"],["clémentine","קלמנטינה","clementine"],["pamplemousse","אשכולית","grapefruit"],["raisin","ענבים","grapes"],["pastèque","אבטיח","watermelon"],["melon","מלון","melon"],["pêche","אפרסק","peach"],["abricot","משמש","apricot"],["prune","שזיף","plum"],["cerise","דובדבן","cherry"],["kiwi","קיווי","kiwi"],["mangue","מנגו","mango"],["ananas","אננס","pineapple"],["avocat","אבוקדו","avocado"],["grenade","רימון","pomegranate"],["figue","תאנה","fig"],["datte","תמר","dates"],["tomate","עגבניה","tomato"],["tomate cerise","עגבניות שרי","cherry tomato"],["concombre","מלפפון","cucumber"],["poivron","פלפל","bell pepper"],["poivron rouge","פלפל אדום","red pepper"],["oignon","בצל","onion"],["oignon rouge","בצל סגול","red onion"],["ail","שום","garlic"],["pomme de terre","תפוח אדמה","potato"],["patate douce","בטטה","sweet potato"],["carotte","גזר","carrot"],["courgette","קישוא","zucchini"],["aubergine","חציל","eggplant"],["fenouil","שומר","fennel"],["céleri","סלרי","celery"],["poireau","כרישה","leek"],["chou","כרוב","cabbage"],["chou-fleur","כרובית","cauliflower"],["brocoli","ברוקולי","broccoli"],["laitue","חסה","lettuce"],["salade","סלט","salad"],["épinards","תרד","spinach"],["persil","פטרוזיליה","parsley"],["coriandre","כוסברה","coriander"],["menthe","נענע","mint"],["basilic","בזיליקום","basil"],["aneth","שמיר","dill"],["champignon","פטריות","mushroom"],["maïs","תירס","corn"],["petits pois","אפונה","peas"],["haricots verts","שעועית ירוקה","green beans"],["betterave","סלק","beetroot"],["radis","צנון","radish"],["navet","לפת","turnip"],["courge","דלעת","pumpkin"],["potiron","דלעת","pumpkin"],["gingembre","גינגר","ginger"],["piment","פלפל חריף","chili pepper"],["olive","זיתים","olives"],["lait","חלב","milk"],["lait écrémé","חלב דל שומן","skim milk"],["yaourt","יוגורט","yogurt"],["yaourt grec","יוגורט יווני","greek yogurt"],["fromage","גבינה","cheese"],["fromage blanc","גבינה לבנה","white cheese"],["cottage","קוטג","cottage cheese"],["mozzarella","מוצרלה","mozzarella"],["parmesan","פרמזן","parmesan"],["emmental","אמנטל","emmental"],["gouda","גאודה","gouda"],["feta","פטה","feta"],["chèvre","גבינת עיזים","goat cheese"],["beurre","חמאה","butter"],["crème fraîche","שמנת חמוצה","sour cream"],["crème liquide","שמנת מתוקה","cream"],["milky","מילקי","milky"],["danette","דניאלה","chocolate pudding"],["pudding","פודינג","pudding"],["glace","גלידה","ice cream"],["œufs","ביצים","eggs"],["houmous","חומוס","hummus"],["tahini","טחינה","tahini"],["labneh","לאבנה","labneh"],["ricotta","ריקוטה","ricotta"],["mascarpone","מסקרפונה","mascarpone"],["margarine","מרגרינה","margarine"],["lait de soja","חלב סויה","soy milk"],["lait d'avoine","חלב שיבולת שועל","oat milk"],["tofu","טופו","tofu"],["poulet","עוף","chicken"],["blanc de poulet","חזה עוף","chicken breast"],["cuisses de poulet","כרעיים","chicken thighs"],["ailes de poulet","כנפיים","chicken wings"],["dinde","הודו","turkey"],["escalope","שניצל","schnitzel"],["viande hachée","בשר טחון","ground beef"],["bœuf","בשר בקר","beef"],["steak","סטייק","steak"],["agneau","כבש","lamb"],["saucisses","נקניקיות","sausages"],["saucisson","סלמי","salami"],["pastrami","פסטרמה","pastrami"],["jambon","שינקן","ham"],["poisson","דג","fish"],["saumon","סלמון","salmon"],["thon","טונה","canned tuna"],["thon frais","טונה טריה","fresh tuna"],["dorade","דניס","sea bream"],["bar","לברק","sea bass"],["sardines","סרדינים","sardines"],["anchois","אנשובי","anchovies"],["crevettes","שרימפס","shrimp"],["calamar","קלמרי","squid"],["couscous","קוסקוס","couscous"],["ptitim","פתיתים","ptitim"],["pâtes","פסטה","pasta"],["spaghetti","ספגטי","spaghetti"],["penne","פנה","penne"],["macaroni","מקרוני","macaroni"],["nouilles","אטריות","noodles"],["riz","אורז","rice"],["riz basmati","אורז בסמטי","basmati rice"],["riz complet","אורז מלא","brown rice"],["semoule","סולת","semolina"],["boulgour","בורגול","bulgur"],["quinoa","קינואה","quinoa"],["lentilles","עדשים","lentils"],["pois chiches","חומוס","chickpeas"],["haricots blancs","שעועית לבנה","white beans"],["haricots rouges","שעועית אדומה","red beans"],["farine","קמח","flour"],["sucre","סוכר","sugar"],["sucre roux","סוכר חום","brown sugar"],["sel","מלח","salt"],["huile","שמן","oil"],["huile d'olive","שמן זית","olive oil"],["huile de tournesol","שמן חמניות","sunflower oil"],["huile de canola","שמן קנולה","canola oil"],["vinaigre","חומץ","vinegar"],["thon en boîte","טונה בשימורים","canned tuna"],["maïs en boîte","תירס בשימורים","canned corn"],["tomates concassées","עגבניות מרוסקות","crushed tomatoes"],["concentré de tomate","רסק עגבניות","tomato paste"],["pois chiches en boîte","חומוס בשימורים","canned chickpeas"],["céréales","דגני בוקר","cereal"],["corn flakes","קורנפלקס","corn flakes"],["avoine","שיבולת שועל","oats"],["muesli","מוזלי","muesli"],["granola","גרנולה","granola"],["miel","דבש","honey"],["confiture","ריבה","jam"],["pâte à tartiner","ממרח שוקולד","chocolate spread"],["nutella","נוטלה","nutella"],["beurre de cacahuète","חמאת בוטנים","peanut butter"],["café","קפה","coffee"],["café soluble","קפה נמס","instant coffee"],["thé","תה","tea"],["tisane","תה צמחים","herbal tea"],["cacao","קקאו","cocoa"],["levure","שמרים","yeast"],["levure chimique","אבקת אפיה","baking powder"],["vanille","וניל","vanilla"],["cannelle","קינמון","cinnamon"],["paprika","פפריקה","paprika"],["curcuma","כורכום","turmeric"],["cumin","כמון","cumin"],["poivre noir","פלפל שחור","black pepper"],["origan","אורגנו","oregano"],["thym","טימין","thyme"],["romarin","רוזמרין","rosemary"],["laurier","עלי דפנה","bay leaves"],["curry","קארי","curry"],["harissa","אריסה","harissa"],["ketchup","קטשופ","ketchup"],["mayonnaise","מיונז","mayonnaise"],["moutarde","חרדל","mustard"],["sauce soja","רוטב סויה","soy sauce"],["sauce piquante","רוטב חריף","hot sauce"],["pain","לחם","bread"],["pain complet","לחם מלא","whole wheat bread"],["baguette","בגט","baguette"],["pain hamburger","לחם המבורגר","hamburger bun"],["pain de mie","לחם פרוס","sliced bread"],["pita","פיתה","pita"],["tortilla","טורטיה","tortilla"],["croissant","קרואסון","croissant"],["brioche","בריוש","brioche"],["gâteau","עוגה","cake"],["biscuits","עוגיות","cookies"],["crackers","קרקרים","crackers"],["eau","מים","water"],["eau gazeuse","מים מוגזים","sparkling water"],["soda","סודה","soda"],["coca","קולה","coca cola"],["coca zéro","קולה זירו","coke zero"],["jus d'orange","מיץ תפוזים","orange juice"],["jus de pomme","מיץ תפוחים","apple juice"],["limonade","לימונדה","lemonade"],["bière","בירה","beer"],["vin rouge","יין אדום","red wine"],["vin blanc","יין לבן","white wine"],["champagne","שמפניה","champagne"],["boisson énergisante","משקה אנרגיה","energy drink"],["sirop","סירופ","syrup"],["chips","ציפס","chips"],["bamba","במבה","bamba"],["bissli","ביסלי","bissli"],["cacahuètes","בוטנים","peanuts"],["noix","אגוזים","walnuts"],["amandes","שקדים","almonds"],["noisettes","אגוזי לוז","hazelnuts"],["pistaches","פיסטוקים","pistachios"],["noix de cajou","קשיו","cashews"],["graines de tournesol","גרעינים","sunflower seeds"],["popcorn","פופקורן","popcorn"],["chocolat","שוקולד","chocolate"],["chocolat noir","שוקולד מריר","dark chocolate"],["chocolat au lait","שוקולד חלב","milk chocolate"],["bonbons","ממתקים","candy"],["chewing-gum","מסטיק","chewing gum"],["gaufrettes","ופלים","wafers"],["barres de céréales","חטיפי דגנים","cereal bars"],["frites surgelées","ציפס קפוא","frozen fries"],["pizza surgelée","פיצה קפואה","frozen pizza"],["légumes surgelés","ירקות קפואים","frozen vegetables"],["petits pois surgelés","אפונה קפואה","frozen peas"],["maïs surgelé","תירס קפוא","frozen corn"],["brocoli surgelé","ברוקולי קפוא","frozen broccoli"],["poisson pané","דג מצופה","breaded fish"],["boulettes","קציצות","meatballs"],["falafel","פלאפל","falafel"],["burekas","בורקס","burekas"],["malawach","מלאווח","malawach"],["jachnun","גחנון","jachnun"],["papier toilette","נייר טואלט","toilet paper"],["essuie-tout","מגבות נייר","paper towels"],["mouchoirs","טישו","tissues"],["lingettes","מגבונים","wipes"],["sacs poubelle","שקיות אשפה","trash bags"],["papier aluminium","נייר אלומיניום","aluminum foil"],["film alimentaire","ניילון נצמד","plastic wrap"],["papier cuisson","נייר אפיה","baking paper"],["lessive","אבקת כביסה","laundry detergent"],["adoucissant","מרכך כביסה","fabric softener"],["liquide vaisselle","נוזל כלים","dish soap"],["pastilles lave-vaisselle","טבליות מדיח","dishwasher tablets"],["nettoyant sol","חומר ניקוי רצפה","floor cleaner"],["eau de javel","אקונומיקה","bleach"],["désinfectant","חומר חיטוי","disinfectant"],["éponges","ספוגים","sponges"],["savon","סבון","soap"],["savon liquide","סבון נוזלי","liquid soap"],["shampoing","שמפו","shampoo"],["après-shampoing","מרכך שיער","conditioner"],["gel douche","ג׳ל רחצה","shower gel"],["dentifrice","משחת שיניים","toothpaste"],["brosse à dents","מברשת שיניים","toothbrush"],["fil dentaire","חוט דנטלי","dental floss"],["bain de bouche","מי פה","mouthwash"],["déodorant","דאודורנט","deodorant"],["parfum","בושם","perfume"],["crème visage","קרם פנים","face cream"],["crème hydratante","קרם לחות","moisturizer"],["crème solaire","קרם הגנה","sunscreen"],["lait démaquillant","חלב פנים","cleansing milk"],["démaquillant","מסיר איפור","makeup remover"],["lingettes démaquillantes","מגבוני איפור","makeup wipes"],["coton","צמר גפן","cotton"],["disques de coton","פדים להסרת איפור","cotton pads"],["coton-tiges","מקלוני אוזניים","cotton swabs"],["maquillage","איפור","makeup"],["mascara","מסקרה","mascara"],["rouge à lèvres","שפתון","lipstick"],["fond de teint","מייקאפ","foundation"],["poudre","פודרה","face powder"],["fard à paupières","צללית","eyeshadow"],["eyeliner","אייליינר","eyeliner"],["vernis à ongles","לק","nail polish"],["dissolvant","מסיר לק","nail polish remover"],["crème pour les mains","קרם ידיים","hand cream"],["baume à lèvres","שפתון לחות","lip balm"],["rasoirs","סכיני גילוח","razors"],["mousse à raser","קצף גילוח","shaving foam"],["serviettes hygiéniques","תחבושות","sanitary pads"],["tampons","טמפונים","tampons"],["protège-slips","תחתוניות","panty liners"],["couches bébé","חיתולים","diapers"],["lingettes bébé","מגבוני תינוק","baby wipes"],["lait infantile","תמ״ל","baby formula"],["petits pots bébé","מחית תינוקות","baby food"],["croquettes chien","אוכל לכלבים","dog food"],["croquettes chat","אוכל לחתולים","cat food"],["litière chat","חול חתולים","cat litter"],["piles","סוללות","batteries"],["ampoules","נורות","light bulbs"],["bougies","נרות","candles"],["allumettes","גפרורים","matches"],["briquet","מצית","lighter"],["chou rouge","כרוב אדום","red cabbage"],["artichaut","ארטישוק","artichoke"],["asperges","אספרגוס","asparagus"],["chou de Bruxelles","כרוב ניצנים","brussels sprouts"],["endive","אנדיב","endive"],["roquette","רוקט","arugula"],["kaki","אפרסמון","persimmon"],["litchi","ליצי","lychee"],["myrtilles","אוכמניות","blueberries"],["framboises","פטל","raspberries"],["mûres","אוסנה","blackberries"],["noix de coco","קוקוס","coconut"],["sardines en boîte","סרדינים בשימורים","canned sardines"],["maquereau","מקרל","mackerel"],["foie de volaille","כבד עוף","chicken liver"],["salami","סלמי","salami"],["fromage râpé","גבינה מגורדת","grated cheese"],["crème dessert","מעדן","dessert cream"],["yaourt à boire","משקה יוגורט","drinking yogurt"],["pancakes","פנקייק","pancakes"],["gaufres","וופל","waffles"],["bouillon cube","קוביות מרק","stock cubes"],["soupe en sachet","מרק נמס","instant soup"],["nouilles instantanées","מנה חמה","instant noodles"],["riz soufflé","פצפוצי אורז","puffed rice"],["tortillas chips","נאצוס","nachos"],["salsa","סלסה","salsa"],["guacamole","גואקמולי","guacamole"],["olives vertes","זיתים ירוקים","green olives"],["olives noires","זיתים שחורים","black olives"],["cornichons","מלפפונים חמוצים","pickles"],["câpres","צלפים","capers"],["anchois en boîte","אנשובי בשימורים","canned anchovies"],["lait concentré","חלב מרוכז","condensed milk"],["crème de coco","קרם קוקוס","coconut cream"],["lait de coco","חלב קוקוס","coconut milk"],["farine complète","קמח מלא","whole wheat flour"],["semoule fine","סולת דקה","fine semolina"],["couscous complet","קוסקוס מלא","whole wheat couscous"],["pâtes complètes","פסטה מלאה","whole wheat pasta"]];
+/* Correspondance catalogue auditée (יונתן, 2026-12-26 23:41) :
+   l'ancien matching par sous-chaîne donnait de faux produits
+   (« coton tige » -> « coton » -> photo Mocca, « veau » -> « eau »,
+   « barbecue » -> « bar »...). Maintenant : mots entiers seulement,
+   singulier/pluriel FR et HE tolérés, alias explicites FR/HE
+   (coton tige, œuf, shampooing, תותים, עגבניות...), et la
+   correspondance la plus longue gagne (pomme de terre > pomme,
+   lait démaquillant > lait, disques de coton > coton). */
+const PRODUCT_ALIASES = [
+  // [alias écrit par la famille, nom FR de l'entrée catalogue]
+  ['coton tige', 'coton-tiges'], ['cotons tiges', 'coton-tiges'], ['coton-tige', 'coton-tiges'],
+  ['מקלון אוזניים', 'coton-tiges'], ['מקלוני אוזן', 'coton-tiges'], ['צמרוני אוזניים', 'coton-tiges'],
+  ['disques coton', 'disques de coton'], ['coton disque', 'disques de coton'],
+  ['פדי איפור', 'disques de coton'], ['פדים', 'disques de coton'],
+  ['œuf', 'œufs'], ['oeuf', 'œufs'], ['ביצה', 'œufs'],
+  ['shampooing', 'shampoing'], ['couches', 'couches bébé'], ['חיתול', 'couches bébé'],
+  ['pâte tartiner', 'pâte à tartiner'], ['pate a tartiner', 'pâte à tartiner'],
+  ['coca cola', 'coca'], ['coke', 'coca'], ['קוקה קולה', 'coca'],
+  ['תותים', 'fraise'], ['עגבניות', 'tomate'], ['מלפפונים', 'concombre'],
+  ['בננות', 'banane'], ['תפוחים', 'pomme'], ['תפוחי אדמה', 'pomme de terre'],
+  ['תפוזים', 'orange'], ['בצלים', 'oignon'], ['גזרים', 'carotte'],
+  ['לימונים', 'citron'], ['אבוקדו', 'avocat'], ['ענב', 'raisin'],
+  ['שוקולד למריחה', 'pâte à tartiner'], ['ממרח נוטלה', 'nutella'],
+  ['papier wc', 'papier toilette'], ['נייר שירותים', 'papier toilette'],
+  ['liquide vaisselle', 'liquide vaisselle'], ['סבון כלים', 'liquide vaisselle'],
+  ['fromage rape', 'fromage râpé'], ['גבינה צהובה', 'fromage'],
+];
+function productTokens(text) {
+  return normalizeProductName(text).split(' ').filter(Boolean).map((tok) => {
+    if (/[\u0590-\u05FF]/.test(tok)) {
+      // Pluriels hébreux courants : תותים->תות, עגבניות->עגבני (=עגבניה sans ה)
+      let t = tok;
+      if (t.length > 3 && /(?:ים|ות)$/.test(t)) t = t.slice(0, -2);
+      if (t.length > 3 && t.endsWith('ה')) t = t.slice(0, -1);
+      return t;
+    }
+    // Pluriels français : tomates->tomate, œufs->oeuf, tiges->tige
+    return tok.length > 3 ? tok.replace(/[sx]$/, '') : tok;
+  });
+}
+function phraseInTokens(phraseTokens, textTokens) {
+  if (!phraseTokens.length || phraseTokens.length > textTokens.length) return false;
+  for (let i = 0; i + phraseTokens.length <= textTokens.length; i++) {
+    if (phraseTokens.every((t, j) => textTokens[i + j] === t)) return true;
+  }
+  return false;
+}
+const PRODUCT_CATALOG_INDEX = PRODUCT_CATALOG.map((entry, order) => ({
+  entry, order,
+  frTokens: productTokens(entry[0]), heTokens: productTokens(entry[1]),
+}));
+const PRODUCT_ALIAS_INDEX = PRODUCT_ALIASES.map(([alias, fr]) => ({
+  tokens: productTokens(alias),
+  entry: PRODUCT_CATALOG.find((e) => e[0] === fr) || null,
+})).filter((a) => a.entry);
+function catalogMatchInText(text) {
+  const tokens = productTokens(text);
+  if (!tokens.length) return null;
+  let best = null;
+  const consider = (entry, phraseTokens, order) => {
+    if (!phraseInTokens(phraseTokens, tokens)) return;
+    const exact = phraseTokens.length === tokens.length;
+    const score = (exact ? 10000 : 0) + phraseTokens.length * 100
+      + phraseTokens.join(' ').length - order / 10000;
+    if (!best || score > best.score) best = { entry, exact, score };
+  };
+  for (const { entry, order, frTokens, heTokens } of PRODUCT_CATALOG_INDEX) {
+    consider(entry, frTokens, order);
+    consider(entry, heTokens, order);
+  }
+  for (const { tokens: aliasTokens, entry } of PRODUCT_ALIAS_INDEX) {
+    consider(entry, aliasTokens, 0);
+  }
+  return best;
+}
 function catalogProduct(item) {
-  const text = productNamesText(item);
-  for (const entry of PRODUCT_CATALOG_SORTED) {
-    if (text.includes(normalizeProductName(entry[0])) || text.includes(entry[1])) return entry;
+  const fields = [item?.name, item?.names?.fr, item?.names?.he].filter(Boolean);
+  let best = null;
+  for (const field of fields) {
+    const m = catalogMatchInText(field);
+    if (m && (!best || m.score > best.score)) best = m;
+  }
+  return best ? best.entry : null;
+}
+/* Nom exact du catalogue (ou alias/singulier/pluriel) : les noms FR/HE
+   viennent du catalogue, donc « nutella » écrit en interface hébreu
+   s'affiche נוטלה, et « coton tige » מקלוני אוזניים. Un nom plus long
+   (« Milky différentes saveurs ») n'est jamais écrasé. */
+function catalogExactNames(item) {
+  const fields = [item?.name, item?.names?.fr, item?.names?.he].filter(Boolean);
+  for (const field of fields) {
+    const m = catalogMatchInText(field);
+    if (m?.exact) {
+      const fr = m.entry[0].charAt(0).toUpperCase() + m.entry[0].slice(1);
+      return { fr: fr === 'Nutella' ? 'Nutella' : fr, he: m.entry[1], entry: m.entry };
+    }
   }
   return null;
+}
+function backfillShoppingCatalogNames(database) {
+  let changed = 0;
+  for (const item of database.shopping || []) {
+    if (item.manualNames) continue;
+    const exact = catalogExactNames(item);
+    if (!exact) continue;
+    const names = { fr: exact.fr, he: exact.he };
+    if (item.names?.fr !== names.fr || item.names?.he !== names.he
+        || (item.translationPending || []).length) {
+      item.names = names; item.translationPending = []; changed++;
+    }
+    item.nameLang = detectTextLang(item.name, item.nameLang || 'fr');
+  }
+  return changed;
+}
+/* Réparation des anciens articles/tâches/contrôles créés avec la
+   langue de l'interface au lieu de la langue écrite : on redétecte,
+   et si le titre « traduit » est resté dans la mauvaise écriture,
+   on le remet en attente de traduction automatique. */
+function repairWrittenLanguage(database) {
+  let changed = 0;
+  const repair = (obj, text, langKey, titlesKey, manualKey) => {
+    if (!text) return;
+    const detected = detectTextLang(text, obj[langKey] || 'fr');
+    if (obj[langKey] !== detected) { obj[langKey] = detected; changed++; }
+    const other = detected === 'he' ? 'fr' : 'he';
+    obj[titlesKey] = obj[titlesKey] || { fr: text, he: text };
+    if (!obj[manualKey]?.[detected] && obj[titlesKey][detected] !== text
+        && catalogExactNames({ name: text }) === null && !subjectDictLookup(text)) {
+      // Le titre dans sa propre langue = le texte écrit, sauf nom
+      // catalogue/matière déjà normalisé (Nutella, Maths...).
+      if (detectTextLang(obj[titlesKey][detected], detected) !== detected) {
+        obj[titlesKey][detected] = text; changed++;
+      }
+    }
+    const otherText = obj[titlesKey][other] || '';
+    if (!obj[manualKey]?.[other] && otherText === text && /\p{L}{3,}/u.test(text)
+        && detectTextLang(text, detected) === detected) {
+      obj.translationPending = [...new Set([...(obj.translationPending || []), other])];
+    }
+  };
+  for (const task of database.tasks || []) repair(task, task.title, 'titleLang', 'titles', 'manualTitles');
+  for (const item of database.shopping || []) {
+    if (!item.manualNames) repair(item, item.name, 'nameLang', 'names', 'manualNames');
+  }
+  for (const exam of database.exams || []) {
+    const hit = subjectDictLookup(exam.subject);
+    if (hit) {
+      if (exam.subjects?.fr !== hit.fr || exam.subjects?.he !== hit.he) {
+        exam.subjects = { fr: hit.fr, he: hit.he }; exam.translationPending = []; changed++;
+      }
+      exam.subjectLang = detectTextLang(exam.subject, exam.subjectLang || 'fr');
+    } else repair(exam, exam.subject, 'subjectLang', 'subjects', 'manualSubjects');
+  }
+  return changed;
 }
 const PRODUCT_SYNONYMS = {
   couscous: ['couscous', 'קוסקוס'], 'קוסקוס': ['קוסקוס', 'couscous'],
@@ -772,26 +942,50 @@ function backfillShoppingPhotos(database) {
     const url = dictionaryProductPhoto(item);
     if (url && item.imageUrl !== url) { item.imageUrl = url; changed++; }
     else if (!validProductImageUrl(item.imageUrl)) item.imageUrl = null;
+    else if (!url && productSearchHost(item) !== 'world.openfoodfacts.org'
+        && /images\.openfoodfacts\.org/.test(item.imageUrl)) {
+      // Photo alimentaire sur un produit hygiène/maison : suspecte
+      // (cas Mocca), on l'efface et on recherchera dans la bonne base.
+      item.imageUrl = null; item.photoLookupAt = 0; changed++;
+    }
   }
   return changed;
 }
+/* Hygiène/maquillage/maison ne se cherchent pas dans Open Food Facts
+   (alimentaire) : c'est comme ça qu'un « coton » a reçu une photo
+   Mocca. Beauté -> Open Beauty Facts, maison -> Open Products Facts,
+   alimentaire -> Open Food Facts. */
+const BEAUTY_PRODUCTS = new Set(['savon','savon liquide','shampoing','après-shampoing','gel douche','dentifrice','brosse à dents','fil dentaire','bain de bouche','déodorant','parfum','crème visage','crème hydratante','crème solaire','lait démaquillant','démaquillant','lingettes démaquillantes','coton','disques de coton','coton-tiges','maquillage','mascara','rouge à lèvres','fond de teint','poudre','fard à paupières','eyeliner','vernis à ongles','dissolvant','crème pour les mains','baume à lèvres','rasoirs','mousse à raser','serviettes hygiéniques','tampons','protège-slips']);
+const HOUSEHOLD_PRODUCTS = new Set(['papier toilette','essuie-tout','mouchoirs','lingettes','sacs poubelle','papier aluminium','film alimentaire','papier cuisson','lessive','adoucissant','liquide vaisselle','pastilles lave-vaisselle','nettoyant sol','eau de javel','désinfectant','éponges','couches bébé','lingettes bébé','croquettes chien','croquettes chat','litière chat','piles','ampoules','bougies','allumettes','briquet']);
+function productSearchHost(item) {
+  const cat = catalogProduct(item);
+  if (cat && BEAUTY_PRODUCTS.has(cat[0])) return 'world.openbeautyfacts.org';
+  if (cat && HOUSEHOLD_PRODUCTS.has(cat[0])) return 'world.openproductsfacts.org';
+  return 'world.openfoodfacts.org';
+}
 async function searchProductPhoto(item) {
   if (process.env.FAMILY_PRODUCT_SEARCH_MOCK === 'off') return null;
+  const host = productSearchHost(item);
   for (const query of productSearchQueries(item)) {
-    const url = 'https://world.openfoodfacts.org/cgi/search.pl?search_terms=' + encodeURIComponent(query.slice(0, 80))
+    const url = 'https://' + host + '/cgi/search.pl?search_terms=' + encodeURIComponent(query.slice(0, 80))
       + '&search_simple=1&action=process&json=1&page_size=10'
       + '&fields=product_name,generic_name,image_front_small_url,image_url,countries_tags';
     let data = await fetchJson(url, 2200);
-    if (!data) data = await fetchJson(url, 2200); // Open Food Facts renvoie parfois 503, un retry suffit souvent
+    if (!data) data = await fetchJson(url, 2200); // les bases Open*Facts renvoient parfois 503, un retry suffit souvent
     const products = Array.isArray(data?.products) ? data.products : [];
-    const tokens = normalizeProductName(query).split(' ').filter((w) => w.length > 2);
+    const tokens = productTokens(query).filter((w) => w.length > 2 || /[\u0590-\u05FF]/.test(w));
     let best = null;
     for (const prod of products) {
       const img = validProductImageUrl(prod.image_front_small_url || prod.image_url);
       if (!img) continue;
-      try { if (new URL(img).hostname !== 'images.openfoodfacts.org') continue; } catch (_) { continue; }
-      const label = normalizeProductName([prod.product_name, prod.generic_name].filter(Boolean).join(' '));
-      const hits = tokens.filter((tok) => (PRODUCT_SYNONYMS[tok] || [tok]).some((syn) => label.includes(syn))).length;
+      try {
+        if (!/^images\.open(food|beauty|products)facts\.org$/.test(new URL(img).hostname)) continue;
+      } catch (_) { continue; }
+      /* Mots entiers exigés dans le nom du produit trouvé : « cotton
+         swabs » ne doit pas matcher un produit « cotton pads » Mocca. */
+      const labelTokens = productTokens([prod.product_name, prod.generic_name].filter(Boolean).join(' '));
+      const hits = tokens.filter((tok) => (PRODUCT_SYNONYMS[tok] || [tok])
+        .some((syn) => labelTokens.includes(productTokens(syn)[0] || syn))).length;
       if (!tokens.length || hits < tokens.length) continue; // correspondance exigée, pas de photo au hasard
       const score = hits * 10 + (Array.isArray(prod.countries_tags) && prod.countries_tags.includes('en:israel') ? 5 : 0)
         + (prod.image_front_small_url ? 1 : 0);
@@ -806,7 +1000,7 @@ async function findProductPhoto(item) {
   if (dict) return dict;
   if (!db) return searchProductPhoto(item);
   db.productPhotoCache ||= {};
-  const key = productNamesText(item).slice(0, 120);
+  const key = ('v2:' + productNamesText(item)).slice(0, 120); // v2 : anciens matchs faux invalidés
   if (!key) return null;
   const cached = db.productPhotoCache[key];
   const ttl = cached?.url ? 30 * 86400000 : 3600000; // échec réseau : réessayer dans 1 h, pas demain
@@ -1547,7 +1741,7 @@ async function ensureExamTranslations(exam, { force = false } = {}) {
   for (const l of pending) {
     const hit = subjectDictLookup(exam.subject);
     if (hit) { exam.subjects = { fr: hit.fr, he: hit.he }; changed = true; continue; }
-    const r = await translateTextDetailed(exam.subject, exam.subjectLang || 'fr', l);
+    const r = await translateTextDetailed(exam.subject, detectTextLang(exam.subject, exam.subjectLang || 'fr'), l);
     if (r.ok) { exam.subjects[l] = r.text; changed = true; } else still.push(l);
   }
   exam.translationPending = still;
@@ -1922,7 +2116,7 @@ async function api(req, res, url) {
         skipped.push({ child: item.child, type, subject, date: parsed.date, reason: 'duplicate' });
         continue;
       }
-      const subjectLang = /[\u0590-\u05FF]/.test(subject) ? 'he' : 'fr';
+      const subjectLang = detectTextLang(subject, 'he');
       const localized = await localizedSubject(subject, subjectLang);
       const specs = normalizeExamReminderSpecs(
         Array.isArray(item.reminderSpecs) && item.reminderSpecs.length ? item.reminderSpecs : ['d2', 'veille']);
@@ -2089,7 +2283,7 @@ async function api(req, res, url) {
     /* Compatibilité anciens rappels libres {kind:'rappel', at} (tests). */
     const legacy = normalizeReminders(body.reminders, dueAt)
       .filter((r) => !REMINDER_KINDS.includes(r.kind));
-    const titleLang = normLang(me.language);
+    const titleLang = detectTextLang(title, me.language);
     const localized = await localizedTitles(title, titleLang);
     const task = {
       id: uid(), title, titleLang, titles: localized.titles,
@@ -2163,7 +2357,7 @@ async function api(req, res, url) {
         ? normalizeReminderSpecs(body.reminderSpecs)
         : (task.reminderSpecs || normalizeReminderSpecs(task.reminders));
       if (title !== task.title) {
-        const titleLang = normLang(me.language);
+        const titleLang = detectTextLang(title, me.language);
         const localized = await localizedTitles(title, titleLang);
         const prevManual = { ...(task.manualTitles || {}) };
         const prevTitles = { ...(task.titles || {}) };
@@ -2325,7 +2519,8 @@ async function api(req, res, url) {
 
   if (p === '/api/shopping' && method === 'GET') {
     const photoBackfill = backfillShoppingPhotos(db);
-    if (clearShoppingOnFriday() || photoBackfill) await saveDb();
+    const namesBackfill = backfillShoppingCatalogNames(db) + repairWrittenLanguage(db);
+    if (clearShoppingOnFriday() || photoBackfill || namesBackfill) await saveDb();
     backfillMissingShoppingPhotosAsync();
     return sendJson(res, 200, { items: sortShopping(db.shopping).map((i) => shoppingForUser(i, lang)) });
   }
@@ -2333,8 +2528,11 @@ async function api(req, res, url) {
     const name = String(body.name || '').trim().slice(0, 120);
     if (!name) return errJson(res, 400, lang, 'shoppingFields');
     const store = SHOP_STORES.includes(body.store) ? body.store : 'other';
-    const nameLang = normLang(me.language);
-    const localized = await localizedTitles(name, nameLang);
+    const nameLang = detectTextLang(name, me.language);
+    const catalogNames = catalogExactNames({ name });
+    const localized = catalogNames
+      ? { titles: { fr: catalogNames.fr, he: catalogNames.he }, pending: [] }
+      : await localizedTitles(name, nameLang);
     const item = {
       id: uid(), name, nameLang, names: localized.titles,
       translationPending: localized.pending,
@@ -2379,6 +2577,7 @@ async function api(req, res, url) {
     if (!text || text === item.name || !scriptOk || to === normLang(item.nameLang)) return errJson(res, 400, lang, 'invalidRequest');
     item.names = item.names || { fr: item.name, he: item.name };
     item.names[to] = correctTranslation(text, item.name, normLang(item.nameLang), to);
+    item.manualNames = { ...(item.manualNames || {}), [to]: true };
     item.translationPending = (item.translationPending || []).filter((l) => l !== to);
     db.translations[`${normLang(item.nameLang)}|${to}|${item.name}`] = item.names[to];
     if (!validProductImageUrl(item.imageUrl)) {
@@ -2438,7 +2637,7 @@ async function api(req, res, url) {
     }
     if (!isAdmin(me) && childId !== me.id) return errJson(res, 403, lang, 'cantAddExamForOther');
     if (!isExamChild(db.users.find((u) => u.id === childId))) return errJson(res, 400, lang, 'examForChildOnly');
-    const subjectLang = normLang(me.language);
+    const subjectLang = detectTextLang(subject, me.language);
     const localized = await localizedSubject(subject, subjectLang);
     const exam = {
       id: uid(), type, childId, subject, subjectLang, subjects: localized.subjects,
@@ -2507,7 +2706,7 @@ async function api(req, res, url) {
     if (!isAdmin(me) && childId !== me.id) return errJson(res, 403, lang, 'cantAddExamForOther');
     if (!isExamChild(db.users.find((u) => u.id === childId))) return errJson(res, 400, lang, 'examForChildOnly');
     if (subject !== exam.subject) {
-      const subjectLang = normLang(me.language);
+      const subjectLang = detectTextLang(subject, me.language);
       const localized = await localizedSubject(subject, subjectLang);
       exam.subject = subject; exam.subjectLang = subjectLang;
       exam.subjects = localized.subjects;
@@ -2700,4 +2899,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, translateShoppingQuantity };
+module.exports = { isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity };

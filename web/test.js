@@ -1017,7 +1017,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && dictionaryProductPhoto({ name: 'couscous' }) === dictionaryProductPhoto({ name: 'קוסקוס' })
       && productSearchQueries({ name: 'couscous', names: { fr: 'couscous', he: 'קוסקוס' } })[0] === 'קוסקוס'
       && productSearchQueries({ name: 'קינואה' }).includes('quinoa'));
-    check('courses photos : catalogue supermarché FR/HE 300-500 produits (337) + fenouil/coton/maquillage/pâtes',
+    check('courses photos : catalogue supermarché FR/HE 300-500 produits (340) + fenouil/coton/maquillage/pâtes',
       PRODUCT_CATALOG.length >= 300 && PRODUCT_CATALOG.length <= 500
       && catalogProduct({ name: 'fenouil' })[1] === 'שומר'
       && catalogProduct({ name: 'שומר' })[0] === 'fenouil'
@@ -1027,6 +1027,68 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && catalogProduct({ name: 'tomate' })[1] === 'עגבניה'
       && catalogProduct({ name: 'concombre' })[1] === 'מלפפון'
       && productSearchQueries({ name: 'fenouil' })[0] === 'שומר');
+    /* Nutella + coton tige (יונתן, 2026-12-26 23:41) + langue écrite
+       (23:42) : écrire en français en interface hébreu doit être
+       compris et traduit, et inversement, courses/tâches/contrôles. */
+    const nutellaShop = await req('/api/shopping', { method: 'POST', token: yairToken,
+      body: { name: 'nutella', quantity: '1 boite', store: 'other' } });
+    const cotonShop = await req('/api/shopping', { method: 'POST', token: yairToken,
+      body: { name: 'coton tige', quantity: '1', store: 'other' } });
+    const shopHeList = await req('/api/shopping', { token: yairToken });
+    const nutellaHe = shopHeList.json.items.find((i) => i.id === nutellaShop.json.item.id);
+    const cotonHe = shopHeList.json.items.find((i) => i.id === cotonShop.json.item.id);
+    const shopFrList = await req('/api/shopping', { token: adminToken });
+    const nutellaFr = shopFrList.json.items.find((i) => i.id === nutellaShop.json.item.id);
+    const cotonFr = shopFrList.json.items.find((i) => i.id === cotonShop.json.item.id);
+    check('courses Nutella/coton tige écrits en français en interface hébreu : noms HE + photos garanties fond blanc',
+      nutellaHe?.name === 'נוטלה' && nutellaHe?.quantity === '1 קופסה'
+      && /akinoncloudcdn/.test(nutellaHe?.imageUrl || '')
+      && cotonHe?.name === 'מקלוני אוזניים' && /akinoncloudcdn/.test(cotonHe?.imageUrl || '')
+      && nutellaFr?.name === 'Nutella' && cotonFr?.name === 'Coton-tiges',
+      JSON.stringify([nutellaHe, cotonHe]));
+    const { detectTextLang, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, productSearchHost } = require('./server');
+    check('langue écrite détectée, pas langue interface (FR en UI hébreu et inverse)',
+      detectTextLang('nutella', 'he') === 'fr' && detectTextLang('מקלוני אוזניים', 'fr') === 'he'
+      && detectTextLang('Récupérer לירוי du basket', 'he') === 'fr'
+      && detectTextLang('לאסוף את Liroy מהכדורסל', 'fr') === 'he'
+      && detectTextLang('123', 'he') === 'he');
+    check('catalogue audit : mots entiers, alias FR/HE, plus longue correspondance, pas de faux produits',
+      catalogProduct({ name: 'coton tige' })[0] === 'coton-tiges'
+      && catalogProduct({ name: 'coton' })[0] === 'coton'
+      && catalogProduct({ name: 'disques de coton' })[0] === 'disques de coton'
+      && catalogProduct({ name: 'veau' }) === null
+      && catalogProduct({ name: 'barbecue' }) === null
+      && catalogProduct({ name: 'pomme de terre' })[0] === 'pomme de terre'
+      && catalogProduct({ name: 'תפוחי אדמה' })[0] === 'pomme de terre'
+      && catalogProduct({ name: 'תותים' })[0] === 'fraise'
+      && catalogProduct({ name: 'עגבניות' })[0] === 'tomate'
+      && catalogProduct({ name: 'œuf' })[0] === 'œufs'
+      && catalogProduct({ name: 'lait démaquillant' })[0] === 'lait démaquillant'
+      && catalogExactNames({ name: 'Milky différentes saveurs' }) === null
+      && productSearchHost({ name: 'mascara' }) === 'world.openbeautyfacts.org'
+      && productSearchHost({ name: 'papier toilette' }) === 'world.openproductsfacts.org'
+      && productSearchHost({ name: 'tomate' }) === 'world.openfoodfacts.org');
+    const legacyLang = { shopping: [{ name: 'nutella', nameLang: 'he', names: { fr: 'nutella', he: 'nutella' }, imageUrl: null },
+        { name: 'coton tige', nameLang: 'he', names: { fr: 'coton tige', he: 'coton tige' }, imageUrl: 'https://images.openfoodfacts.org/mocca.jpg' }],
+      tasks: [{ title: 'Acheter du pain', titleLang: 'he', titles: { fr: 'Acheter du pain', he: 'Acheter du pain' } }],
+      exams: [{ subject: 'מתמטיקה', subjectLang: 'fr', subjects: { fr: 'מתמטיקה', he: 'מתמטיקה' } }] };
+    backfillShoppingCatalogNames(legacyLang); repairWrittenLanguage(legacyLang); backfillShoppingPhotos(legacyLang);
+    check('backfill anciens articles : Nutella נוטלה + cotons-tiges מקלוני אוזניים, photo Mocca remplacée, langue réparée',
+      legacyLang.shopping[0].names.he === 'נוטלה' && /akinoncloudcdn/.test(legacyLang.shopping[0].imageUrl)
+      && legacyLang.shopping[1].names.he === 'מקלוני אוזניים' && /akinoncloudcdn/.test(legacyLang.shopping[1].imageUrl)
+      && legacyLang.tasks[0].titleLang === 'fr' && legacyLang.tasks[0].translationPending.includes('he')
+      && legacyLang.exams[0].subjects.fr === 'Maths' && legacyLang.exams[0].subjects.he === 'מתמטיקה');
+    const frTaskByHe = await req('/api/tasks', { method: 'POST', token: yairToken,
+      body: { title: 'Acheter du pain demain', dueAt: Date.now() + 86400000, assigneeIds: [yairId] } });
+    const heTaskByFr = await req('/api/tasks', { method: 'POST', token: adminToken,
+      body: { title: 'לקנות לחם מחר', dueAt: Date.now() + 86400000, assigneeIds: [yairId] } });
+    check('tâches : titre français en UI hébreu traduit vers hébreu, titre hébreu en UI français vers français',
+      frTaskByHe.json.task.titleLang === 'fr' && frTaskByHe.json.task.titles.he === '[he] Acheter du pain demain'
+      && heTaskByFr.json.task.titleLang === 'he' && heTaskByFr.json.task.titles.fr === '[fr] לקנות לחם מחר',
+      JSON.stringify([frTaskByHe.json.task.titles, heTaskByFr.json.task.titles]));
+    for (const id of [nutellaShop.json.item.id, cotonShop.json.item.id]) {
+      await req('/api/shopping/' + id, { method: 'DELETE', token: adminToken });
+    }
     check('app.js/css : petite vignette produit 44px, lazy, onerror retire, rond 30px inchangé',
       appJs.text.includes('shop-product-photo') && appJs.text.includes('loading="lazy"')
       && appJs.text.includes('onerror="this.remove()"')

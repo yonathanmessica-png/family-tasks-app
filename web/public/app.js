@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-101';
+const APP_VERSION = '2026-12-26-102';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -812,10 +812,20 @@ async function loadAll() {
     else setTimeout(loadAll, 4000);
   }
 }
+/* Langue réellement écrite, pas celle de l'interface (יונתן 23:42) :
+   écrire en français en interface hébreu doit traduire vers l'hébreu,
+   et inversement. */
+function detectWrittenLang(text, fallback) {
+  const str = String(text || '');
+  const he = (str.match(/[\u0590-\u05FF]/g) || []).length;
+  const latin = (str.match(/[A-Za-z\u00C0-\u00FF]/g) || []).length;
+  if (!he && !latin) return fallback || lang;
+  return he > latin ? 'he' : 'fr';
+}
 let translatingTitles = false;
 async function translatePendingTitlesFromPhone() {
   if (translatingTitles || !tasks?.length) return;
-  const need = tasks.filter((task) => (task.translationPending || []).includes(lang) && task.titleLang !== lang);
+  const need = tasks.filter((task) => (task.translationPending || []).includes(lang) && detectWrittenLang(task.titleOriginal || task.title, task.titleLang) !== lang);
   if (!need.length) return;
   translatingTitles = true;
   try {
@@ -823,7 +833,7 @@ async function translatePendingTitlesFromPhone() {
     for (const task of need) {
       try {
         const q = encodeURIComponent(task.titleOriginal || task.title);
-        const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${task.titleLang}&tl=${lang}&dt=t&q=${q}`);
+        const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${detectWrittenLang(task.titleOriginal || task.title, task.titleLang)}&tl=${lang}&dt=t&q=${q}`);
         if (!r.ok) continue;
         const g = await r.json().catch(() => null);
         let out = Array.isArray(g?.[0]) ? g[0].map((s) => s?.[0] || '').join('').trim() : '';
@@ -865,7 +875,7 @@ async function translatePendingTitlesFromPhone() {
 let translatingShopping = false;
 async function translatePendingShoppingFromPhone() {
   if (translatingShopping || !shopping?.length) return;
-  const need = shopping.filter((i) => (i.translationPending || []).includes(lang) && i.nameLang !== lang);
+  const need = shopping.filter((i) => (i.translationPending || []).includes(lang) && detectWrittenLang(i.nameOriginal || i.name, i.nameLang) !== lang);
   if (!need.length) return;
   translatingShopping = true;
   try {
@@ -873,7 +883,7 @@ async function translatePendingShoppingFromPhone() {
     for (const item of need) {
       try {
         const q = encodeURIComponent(item.nameOriginal || item.name);
-        const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${item.nameLang}&tl=${lang}&dt=t&q=${q}`);
+        const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${detectWrittenLang(item.nameOriginal || item.name, item.nameLang)}&tl=${lang}&dt=t&q=${q}`);
         if (!r.ok) continue;
         const g = await r.json().catch(() => null);
         let out = Array.isArray(g?.[0]) ? g[0].map((x) => x?.[0] || '').join('').trim() : '';
@@ -890,7 +900,7 @@ async function translatePendingShoppingFromPhone() {
 let translatingExams = false;
 async function translatePendingExamsFromPhone() {
   if (translatingExams || !exams?.length) return;
-  const need = exams.filter((e) => (e.translationPending || []).includes(lang) && e.subjectLang !== lang);
+  const need = exams.filter((e) => (e.translationPending || []).includes(lang) && detectWrittenLang(e.subjectOriginal || e.subject, e.subjectLang) !== lang);
   if (!need.length) return;
   translatingExams = true;
   try {
@@ -898,7 +908,7 @@ async function translatePendingExamsFromPhone() {
     for (const exam of need) {
       try {
         const q = encodeURIComponent(exam.subjectOriginal || exam.subject);
-        const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${exam.subjectLang}&tl=${lang}&dt=t&q=${q}`);
+        const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${detectWrittenLang(exam.subjectOriginal || exam.subject, exam.subjectLang)}&tl=${lang}&dt=t&q=${q}`);
         if (!r.ok) continue;
         const g = await r.json().catch(() => null);
         let out = Array.isArray(g?.[0]) ? g[0].map((x) => x?.[0] || '').join('').trim() : '';
