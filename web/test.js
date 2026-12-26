@@ -246,7 +246,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       appJsPush.includes('getLocalPushSubscription') && appJsPush.includes('getRegistrations()')
       && appJsPush.includes('pushOtherDevice') && appJsPush.includes('status?.devices > 0'));
     check('activation push : aucun spinner infini, timeouts permission/SW/abonnement + erreur claire FR/HE',
-      appJsPush.includes('function withTimeout') && appJsPush.includes("withTimeout(Notification.requestPermission(), 30000, 'permission')")
+      appJsPush.includes('function withTimeout') && appJsPush.includes('awaitPermission(permissionPromise') && appJsPush.includes('SYNCHRONEMENT dans le geste') && appJsPush.includes("navigator.permissions.query({ name: 'notifications' })")
       && appJsPush.includes("Notification.permission === 'granted'")
       && appJsPush.includes("withTimeout(navigator.serviceWorker.ready, 10000, 'service-worker')")
       && appJsPush.includes("pushManager.subscribe({ userVisibleOnly: true")

@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-80';
+const APP_VERSION = '2026-12-26-81';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -147,7 +147,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     hintInvalidState: 'Ancien abonnement incompatible. Réessaie : l’appli nettoie et refait l’abonnement.',
     hintGeneric: 'Réessaie, et si ça persiste envoie une capture de ce message complet.',
     hintTimeout: 'Le téléphone n’a pas répondu à temps. Ferme HomeFlow, rouvre-la depuis la même icône, puis appuie à nouveau sur « Activer / réparer les notifications ».',
-    hintPermissionTimeout: 'Le téléphone n’a pas affiché ou terminé la demande d’autorisation. Si la fenêtre d’autorisation est encore ouverte, appuie sur « Autoriser », puis appuie à nouveau sur « Activer / réparer les notifications ». S’il n’y a aucune fenêtre, ferme et rouvre HomeFlow depuis la même icône et réessaie.',
+    hintPermissionTimeout: 'Le téléphone n’a pas affiché la fenêtre d’autorisation. Active-la à la main : Réglages Android → Applications → HomeFlow → Notifications → Autoriser (et aussi Chrome → Notifications → Autoriser), puis reviens ici et appuie à nouveau sur « Activer / réparer les notifications ». Si HomeFlow vient d’un ancien fichier APK, installe la nouvelle version de l’appli, elle déclare l’autorisation notifications.',
     actScreenshot: '📸 Si ça bloque encore, envoie une capture de tout cet écran : l’étape et l’erreur y sont écrites.',
     familyTitle: 'La famille', you: '(toi)', remove: 'Retirer',
     addMemberTitle: 'Ajouter un membre',
@@ -324,7 +324,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     hintInvalidState: 'מנוי ישן לא תואם. נסה שוב: האפליקציה מנקה ומחדשת את המנוי.',
     hintGeneric: 'נסה שוב, ואם זה ממשיך שלח צילום מסך של ההודעה המלאה הזו.',
     hintTimeout: 'הטלפון לא ענה בזמן. סגור את HomeFlow, פתח אותה שוב מאותו סמל, ולחץ שוב על « הפעל / תקן התראות ».',
-    hintPermissionTimeout: 'הטלפון לא הציג או לא סיים את בקשת האישור. אם חלון האישור עדיין פתוח, לחץ « אפשר », ואז לחץ שוב על « הפעל / תקן התראות ». אם אין חלון, סגור ופתח את HomeFlow מאותו סמל ונסה שוב.',
+    hintPermissionTimeout: 'הטלפון לא הציג את חלון האישור. הפעל ידנית: הגדרות אנדרואיד ← אפליקציות ← HomeFlow ← התראות ← אפשר (וגם Chrome ← התראות ← אפשר), ואז חזור לכאן ולחץ שוב על « הפעל / תקן התראות ». אם HomeFlow הגיע מקובץ APK ישן, התקן את הגרסה החדשה של האפליקציה, היא מצהירה על הרשאת ההתראות.',
     actScreenshot: 'אם זה עדיין תקוע, שלח צילום מסך של כל המסך הזה: השלב והשגיאה כתובים בו.',
     familyTitle: 'המשפחה', you: '(אתה)', remove: 'הסר',
     addMemberTitle: 'הוסף חבר',
@@ -2138,12 +2138,46 @@ function reportActivation(step, status, err) {
       step, status,
       errorName: err?.name || null,
       errorMessage: err?.message || null,
-      permission: 'Notification' in window ? Notification.permission : null,
+      permission: ('Notification' in window ? Notification.permission : null) + (permissionStateCache ? '/' + permissionStateCache : ''),
       standalone: isStandalone,
     },
   }).catch(() => {});
 }
 function tagged(step, err) { err.step = step; return err; }
+/* État d'autorisation via Permissions API (diagnostic + surveillance) :
+   'granted' / 'denied' / 'prompt' / null si non supporté. */
+let permissionStateCache = null;
+async function queryPermissionState() {
+  try {
+    const st = await navigator.permissions.query({ name: 'notifications' });
+    permissionStateCache = st.state;
+    st.onchange = () => { permissionStateCache = st.state; updatePushStatus(); };
+    return st.state;
+  } catch (_) { return null; }
+}
+/* Attend la réponse d'autorisation en surveillant aussi l'état réel :
+   sur Xiaomi/TWA, la promesse requestPermission peut ne jamais se
+   terminer alors que l'état a changé (ou pas). On conclut dès que
+   Notification.permission n'est plus 'default', sinon erreur claire
+   après 15 s au lieu de 30 s de blocage. */
+function awaitPermission(promise, ms = 15000) {
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const finish = (fn, v) => { if (!done) { done = true; clearInterval(poll); clearTimeout(timer); fn(v); } };
+    const poll = setInterval(() => {
+      if (Notification.permission !== 'default') finish(resolve, Notification.permission);
+    }, 500);
+    const timer = setTimeout(() => {
+      if (Notification.permission !== 'default') return finish(resolve, Notification.permission);
+      const err = new Error('Délai dépassé (' + Math.round(ms / 1000) + ' s)');
+      err.name = 'TimeoutError';
+      finish(reject, tagged('permission', err));
+    }, ms);
+    Promise.resolve(promise).then(
+      (v) => finish(resolve, v || Notification.permission),
+      () => finish(resolve, Notification.permission));
+  });
+}
 /* Aucune étape d'activation ne doit tourner indéfiniment : sur Xiaomi,
    Notification.requestPermission() peut ne jamais se terminer si la
    fenêtre système ne s'affiche pas. Chaque attente a donc une limite,
@@ -2297,6 +2331,16 @@ async function updatePushStatus() {
 }
 async function enablePush(e) {
   const btn = e?.currentTarget;
+  /* CRITIQUE : demander l'autorisation SYNCHRONEMENT dans le geste du
+     clic, avant tout await. Après des appels réseau, Chrome/Xiaomi
+     considère qu'il n'y a plus de geste utilisateur et la fenêtre
+     d'autorisation ne s'affiche jamais : la promesse pendait 30 s.
+     C'est la régression du 26/12 21h13. */
+  let permissionPromise = null;
+  if (pushSupported() && Notification.permission === 'default') {
+    try { permissionPromise = Notification.requestPermission(); } catch (_) { permissionPromise = null; }
+  }
+  queryPermissionState();
   clearPushSteps();
   setBusy(btn, true, t('activating'));
   let step = 'unsupported';
@@ -2323,7 +2367,7 @@ async function enablePush(e) {
     if (localSub) permission = 'granted';
     else if (permission === 'default') {
       try {
-        permission = await withTimeout(Notification.requestPermission(), 30000, 'permission');
+        permission = await awaitPermission(permissionPromise || Notification.requestPermission(), 15000);
       } catch (err) {
         if (existing?.devices > 0) {
           /* Pas de fenêtre dans cette appli, mais le compte reçoit déjà :
