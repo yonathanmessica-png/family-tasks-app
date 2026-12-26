@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-35';
+const APP_VERSION = '2026-12-26-36';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -379,6 +379,7 @@ function correctTranslation(translated, source, from, to) {
       .replace(/מקרא/g, 'Mikra')
       .replace(/מזכירות/g, 'secrétariat')
       .replace(/אישור/g, 'autorisation')
+      .replace(/מדעי המחשב|מדעי מחשב/g, 'Informatique')
       .replace(/מבחן/g, 'contrôle');
   }
   if (from === 'fr' && to === 'he' && /[\u0590-\u05FF]/.test(out)) {
@@ -386,6 +387,7 @@ function correctTranslation(translated, source, from, to) {
       .replace(/\bMikra\b/g, 'מקרא')
       .replace(/\bsecrétariat\b/gi, 'מזכירות')
       .replace(/\bautorisation\b/gi, 'אישור')
+      .replace(/\bInformatique\b/gi, 'מדעי המחשב')
       .replace(/\bcontrôle\b/gi, 'מבחן')
       .replace(/\bdevoirs\b/gi, 'שיעורי בית');
   }
@@ -873,6 +875,7 @@ const SUBJECT_DICT = [
   { fr: 'Géographie', he: 'גאוגרפיה', aliases: ['géographie','geographie','גאוגרפיה','גיאוגרפיה'] },
   { fr: 'Mikra', he: 'מקרא', aliases: ['mikra','מקרא','bible','tanakh','תנ"ך','תנך'] },
   { fr: 'Géométrie', he: 'גאומטריה', aliases: ['géométrie','geometrie','גאומטריה','הנדסה'] },
+  { fr: 'Informatique', he: 'מדעי המחשב', aliases: ['informatique','מדעי המחשב','מדעי מחשב','מחשבים'] },
 ];
 function subjectDictLookup(subject) {
   const n = normName(subject);

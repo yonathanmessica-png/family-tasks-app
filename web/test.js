@@ -801,11 +801,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && normalizeExamReminderSpecs(['matin', 'd5', 'bogus']).join(',') === 'd5'
       && normalizeExamReminderSpecs(undefined).length === 0,
       allSpecs.map((r) => r.kind).join(','));
-    check('contrôles : dictionnaire matières FR/HE (Maths, מקרא, גאומטריה)',
+    check('contrôles : dictionnaire matières FR/HE (Maths, מקרא, גאומטריה, מדעי המחשב)',
       subjectDictLookup('Maths')?.he === 'מתמטיקה'
       && subjectDictLookup('מקרא')?.fr === 'Mikra' && subjectDictLookup('Mikra')?.he === 'מקרא'
       && subjectDictLookup('גאומטריה')?.fr === 'Géométrie'
-      && subjectDictLookup('Histoire')?.he === 'היסטוריה');
+      && subjectDictLookup('Histoire')?.he === 'היסטוריה'
+      && subjectDictLookup('Informatique')?.he === 'מדעי המחשב'
+      && subjectDictLookup('מדעי המחשב')?.fr === 'Informatique'
+      && subjectDictLookup('מדעי מחשב')?.fr === 'Informatique');
     const exam1 = await req('/api/exams', { method: 'POST', token: adminToken,
       body: { type: 'exam', childId: ellaId, subject: 'Maths', date: '2026-12-28', reminderSpecs: ['d7','d3','d2','veille'] } });
     check('contrôles : admin ajoute contrôle Ella, matière traduite מתמטיקה, 4 rappels',

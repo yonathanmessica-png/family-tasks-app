@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-35';
+const APP_VERSION = '2026-12-26-36';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) pour que
@@ -704,6 +704,7 @@ async function translatePendingTitlesFromPhone() {
         if (lang === 'fr') {
           out = out.replace(/שיעורי בית/g, 'devoirs').replace(/מקרא/g, 'Mikra')
             .replace(/מזכירות/g, 'secrétariat').replace(/אישור/g, 'autorisation')
+            .replace(/מדעי המחשב|מדעי מחשב/g, 'Informatique')
             .replace(/מבחן/g, 'contrôle');
         }
         if (out && out !== (task.titleOriginal || task.title)) {
@@ -1187,6 +1188,7 @@ function renderShopping() {
 const EXAM_SUBJECT_CHIPS = [
   ['Maths','מתמטיקה'], ['Hébreu','עברית'], ['Anglais','אנגלית'], ['Histoire','היסטוריה'],
   ['Sciences','מדעים'], ['Géographie','גאוגרפיה'], ['Mikra','מקרא'], ['Géométrie','גאומטריה'],
+  ['Informatique','מדעי המחשב'],
 ];
 function examDayDiff(exam) {
   const startOf = (ts) => { const d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
