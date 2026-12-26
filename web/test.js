@@ -1145,6 +1145,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       check('seed semaine : dates Jérusalem (dim. 27 08:00 = 06:00Z, jeu. 31 12:15 = 10:15Z)',
         state.tasks.some((t) => new Date(t.dueAt).toISOString() === '2026-12-27T06:00:00.000Z')
         && state.tasks.some((t) => new Date(t.dueAt).toISOString() === '2026-12-31T10:15:00.000Z'));
+      {
+        const { seedYairDoctor, SEED_YAIR_DOCTOR_KEY } = require('./server');
+        const docState = { users: [
+          { id: 'u-yon', username: 'yonathan', name: 'Yonathan', nameFr: 'Yonathan', nameHe: 'יונתן' },
+          { id: 'u-yair', username: 'yair', name: 'Yair', nameFr: 'Yair', nameHe: 'יאיר' },
+          { id: 'u-deb', username: 'deborah', name: 'Deborah', nameFr: 'Deborah', nameHe: 'דבורה' },
+        ], tasks: [] };
+        const dFirst = seedYairDoctor(docState, Date.UTC(2026, 11, 26, 17, 52));
+        const dSecond = seedYairDoctor(docState, Date.UTC(2026, 11, 26, 18, 0));
+        const doc = docState.tasks[0];
+        check('seed docteur Yair : 1 tâche idempotente, Yonathan/Yair/Deborah, 3 janv. 18:10 Jérusalem',
+          dFirst === true && dSecond === false && docState.tasks.length === 1
+          && !!docState.seeds[SEED_YAIR_DOCTOR_KEY]
+          && doc.assigneeIds.join(',') === 'u-yon,u-yair,u-deb'
+          && new Date(doc.dueAt).toISOString() === '2027-01-03T16:10:00.000Z',
+          JSON.stringify(doc));
+        check('seed docteur Yair : titres FR sans hébreu / HE sans latin, rappels 2j et 1j avant 20h',
+          !/[\u0590-\u05FF]/.test(doc.titles.fr) && !/[A-Za-zÀ-ÿ]/.test(doc.titles.he)
+          && doc.reminderSpecs.join(',') === 'd2,veille'
+          && doc.reminders.map((r) => new Date(r.at).toISOString()).join(',')
+            === '2027-01-01T18:00:00.000Z,2027-01-02T18:00:00.000Z',
+          JSON.stringify(doc.reminders));
+      }
       const { fixSeededBidiTitles } = require('./server');
       const garbled = { tasks: [{ title: 'Devoirs de 5 : מקרא questions dans le cahier',
         titles: { fr: 'Devoirs de 5 : מקרא questions dans le cahier', he: 'שיעורי בית במקרא: 5 שאלות במחברת' } }] };

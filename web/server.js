@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-63';
+const APP_VERSION = '2026-12-26-64';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -50,6 +50,7 @@ async function loadDb() {
   restoreOwnerAdmin(db);
   ensureAdminExists(db);
   seedWeekEllaYair(db);
+  seedYairDoctor(db);
   fixSeededBidiTitles(db);
   fixMilkyShopping(db);
   for (const [k, v] of Object.entries(db.translations || {})) {
@@ -605,7 +606,7 @@ const FAMILY_TZ = 'Asia/Jerusalem';
    1 h avant, veille 20 h, matin 7 h. Multi-sélection possible.
    Aucune notification n'est envoyée à la création de la tâche :
    seuls ces rappels (et test / tâche faite) partent. */
-const REMINDER_KINDS = ['exact', 'm10', 'm15', 'm20', 'm30', 'heure', 'veille', 'matin'];
+const REMINDER_KINDS = ['exact', 'm10', 'm15', 'm20', 'm30', 'heure', 'd2', 'veille', 'matin'];
 const REMINDER_OFFSET_MIN = { exact: 0, m10: 10, m15: 15, m20: 20, m30: 30, heure: 60 };
 const tzFmt = new Intl.DateTimeFormat('en-CA', {
   timeZone: FAMILY_TZ, year: 'numeric', month: '2-digit', day: '2-digit',
@@ -663,8 +664,9 @@ function reminderInstant(dueAt, kind) {
     const at = jerusalemInstant(p.year, p.month, p.day, 7, 0);
     return at < Number(dueAt) ? at : null; // pas de « matin 7 h » après l'heure de la tâche
   }
-  if (kind === 'veille') {
-    const prev = new Date(Date.UTC(p.year, p.month - 1, p.day) - 86400000);
+  if (kind === 'veille' || kind === 'd2') {
+    const days = kind === 'd2' ? 2 : 1;
+    const prev = new Date(Date.UTC(p.year, p.month - 1, p.day) - days * 86400000);
     return jerusalemInstant(prev.getUTCFullYear(), prev.getUTCMonth() + 1, prev.getUTCDate(), 20, 0);
   }
   return null;
@@ -1069,6 +1071,49 @@ function seedWeekEllaYair(state, now = Date.now()) {
   return true;
 }
 
+
+/* Seed ponctuel approuvé par יונתן le 2026-12-26 19:52 : rendez-vous
+   médecin de Yair le 2027-01-03 18:10, pour Yonathan, Yair et Deborah,
+   rappels 2 jours et 1 jour avant (20:00 Asia/Jerusalem). Idempotent :
+   marqueur persistant + déduplication titre/date, aucun doublon. */
+const SEED_YAIR_DOCTOR_KEY = 'yair-docteur-2027-01-03-v1';
+function seedYairDoctor(state, now = Date.now()) {
+  if (!state?.users?.length) return false;
+  state.tasks ||= []; state.seeds ||= {};
+  if (state.seeds[SEED_YAIR_DOCTOR_KEY]) return false;
+  const find = (...names) => state.users.find((u) =>
+    names.includes(normName(u.username)) || names.includes(normName(u.name))
+    || names.includes(normName(u.nameFr)) || names.includes(u.nameHe));
+  const yonathan = find('yonathan', 'yonatan', 'jonathan', 'יונתן');
+  const yair = find('yair', 'יאיר');
+  const deborah = find('deborah', 'דבורה');
+  if (!yonathan || !yair || !deborah) return false;
+  const fr = 'Rendez-vous de Yair chez le docteur Bar, 3 rue Hanetzah, Ramat Hasharon';
+  const he = 'תור ליאיר אצל ד״ר באר, הנצח 3, רמת השרון';
+  const dueAt = jerusalemInstant(2027, 1, 3, 18, 10);
+  const specs = ['d2', 'veille'];
+  const exists = state.tasks.some((t) => t.dueAt === dueAt
+    && (t.title === fr || t.titles?.fr === fr || t.titles?.he === he));
+  const created = [];
+  if (!exists) {
+    const task = {
+      id: uid(), title: fr, titleLang: 'fr',
+      titles: { fr, he },
+      translationPending: [], translationStatus: { fr: 'ok', he: 'ok' },
+      manualTitles: { fr: true, he: true },
+      dueAt, startAt: dueAt, recurrence: null,
+      reminderSpecs: [...specs], reminders: buildReminders(specs, dueAt),
+      done: false, doneBy: null, claim: null,
+      assigneeIds: [yonathan.id, yair.id, deborah.id],
+      createdBy: yonathan.id, createdAt: now,
+      seedKey: SEED_YAIR_DOCTOR_KEY,
+    };
+    state.tasks.push(task); created.push(task.id);
+  }
+  state.seeds[SEED_YAIR_DOCTOR_KEY] = { at: now, tasks: created };
+  console.log(`[seed] rendez-vous docteur Yair : ${created.length} tâche ajoutée.`);
+  return true;
+}
 
 /* Titres seedés : pas de mélange français/hébreu (demande יונתן
    2026-12-26). En français tout en français (Mikra, secrétariat,
@@ -1953,4 +1998,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, fixSeededBidiTitles };
+module.exports = { lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles };

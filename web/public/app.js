@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-63';
+const APP_VERSION = '2026-12-26-64';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -82,7 +82,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     secWhat: 'La tâche', secWho: 'Pour qui ?', secWhen: 'Quand, et à quel rythme ?', secReminders: 'Les rappels',
     reminderExact: 'À l’heure même', reminderM10: '10 min avant', reminderM15: '15 min avant',
     reminderM20: '20 min avant', reminderM30: '30 min avant', reminderHeure: '1h avant',
-    reminderVeille: 'Veille 20h', reminderMatin: 'Matin 7h',
+    reminderD2: '2 jours avant 20h', reminderVeille: '1 jour avant 20h', reminderMatin: 'Matin 7h',
     tasksTitle: 'Les tâches', todoCount: '{n} à faire',
     emptyTitle: 'Tout est fait, bravo !',
     markDone: 'Marquer fait', doneBtn: 'Fait', notDoneBtn: 'Annuler', delete: 'Supprimer', doneBy: 'Fait par {name}',
@@ -95,7 +95,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     remindersLabel: 'Rappels',
     checkExact: 'À l’heure même', checkM10: '10 min avant', checkM15: '15 min avant',
     checkM20: '20 min avant', checkM30: '30 min avant', checkHeure: '1 heure avant',
-    checkVeille: 'Veille 20h', checkMatin: 'Matin 7h',
+    checkD2: '2 jours avant 20h', checkVeille: '1 jour avant 20h', checkMatin: 'Matin 7h',
     recurrenceLabel: 'Répétition', recurrenceNone: 'Une seule fois', recurrenceDaily: 'Tous les jours',
     recurrenceWeekly: 'Chaque semaine', recurrenceMonthly: 'Chaque mois',
     recurrenceDaysLabel: 'Quels jours ?', recurrenceDayOfMonth: 'Quel jour du mois ? (1 à 31)',
@@ -241,7 +241,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     secWhat: 'המשימה', secWho: 'עבור מי?', secWhen: 'מתי, ובאיזה קצב?', secReminders: 'התזכורות',
     reminderExact: 'בדיוק בזמן', reminderM10: '10 דקות לפני', reminderM15: '15 דקות לפני',
     reminderM20: '20 דקות לפני', reminderM30: '30 דקות לפני', reminderHeure: 'שעה לפני',
-    reminderVeille: 'ערב לפני 20:00', reminderMatin: 'בבוקר 7:00',
+    reminderD2: 'יומיים לפני 20:00', reminderVeille: 'יום לפני 20:00', reminderMatin: 'בבוקר 7:00',
     tasksTitle: 'המשימות', todoCount: '{n} לביצוע',
     emptyTitle: 'הכול בוצע, כל הכבוד!',
     markDone: 'סמן כבוצע', doneBtn: 'בוצע', notDoneBtn: 'בטל ביצוע', delete: 'מחק', doneBy: 'בוצע על ידי {name}',
@@ -254,7 +254,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     remindersLabel: 'תזכורות',
     checkExact: 'בדיוק בזמן', checkM10: '10 דקות לפני', checkM15: '15 דקות לפני',
     checkM20: '20 דקות לפני', checkM30: '30 דקות לפני', checkHeure: 'שעה לפני',
-    checkVeille: 'ערב לפני 20:00', checkMatin: 'בבוקר 7:00',
+    checkD2: 'יומיים לפני 20:00', checkVeille: 'יום לפני 20:00', checkMatin: 'בבוקר 7:00',
     recurrenceLabel: 'חזרה', recurrenceNone: 'פעם אחת בלבד', recurrenceDaily: 'כל יום',
     recurrenceWeekly: 'כל שבוע', recurrenceMonthly: 'כל חודש',
     recurrenceDaysLabel: 'באילו ימים?', recurrenceDayOfMonth: 'באיזה יום בחודש? (1 עד 31)',
@@ -859,7 +859,7 @@ function dayLabel(ts) {
 }
 const REMINDER_LABEL_KEYS = {
   exact: 'reminderExact', m10: 'reminderM10', m15: 'reminderM15', m20: 'reminderM20',
-  m30: 'reminderM30', heure: 'reminderHeure', veille: 'reminderVeille', matin: 'reminderMatin',
+  m30: 'reminderM30', heure: 'reminderHeure', d2: 'reminderD2', veille: 'reminderVeille', matin: 'reminderMatin',
 };
 const reminderLabel = (kind) => t(REMINDER_LABEL_KEYS[kind] || 'reminderExact');
 function recurrenceLabel(task) {
@@ -1592,7 +1592,7 @@ function renderAdd() {
       <label>${t('remindersLabel')}</label>
       <div class="chips" id="reminder-chips">
         ${[['exact', 'checkExact'], ['m10', 'checkM10'], ['m15', 'checkM15'], ['m20', 'checkM20'],
-           ['m30', 'checkM30'], ['heure', 'checkHeure'], ['veille', 'checkVeille'], ['matin', 'checkMatin']]
+           ['m30', 'checkM30'], ['heure', 'checkHeure'], ['d2', 'checkD2'], ['veille', 'checkVeille'], ['matin', 'checkMatin']]
           .map(([kind, key]) => `<button type="button" class="chip ${(editing ? (editing.reminderSpecs || []) : ['m15']).includes(kind) ? 'on' : ''}" data-reminder="${kind}">${t(key)}</button>`).join('')}
       </div>
     </div>
