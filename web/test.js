@@ -958,29 +958,35 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const photoCases = [
       ['בננה', ellaShopToken], ['תותים', ellaShopToken], ['לחם המבורגר', yairToken],
       ['מילקי בטעמים שונים', ellaShopToken], ['קוטג׳', ellaShopToken],
+      ['couscous', adminToken], ['קוסקוס', ellaShopToken],
     ];
     const photoItems = [];
     for (const [name, token] of photoCases) {
       const r = await req('/api/shopping', { method: 'POST', token, body: { name, store: 'rami' } });
       photoItems.push(r.json.item);
     }
-    check('courses photos : les 5 produits actuels ont une vignette URL https, pas d’image en base',
+    check('courses photos : produits actuels + couscous FR/HE ont une vignette URL https, pas d’image en base',
       photoItems.every((i) => i && /^https:\/\//.test(i.imageUrl || '') && !/^data:/.test(i.imageUrl)),
       photoItems.map((i) => i?.name + '=' + i?.imageUrl).join(' | '));
     const unknownPhoto = await req('/api/shopping', { method: 'POST', token: ellaShopToken,
       body: { name: 'Produit inconnu xyzqq', store: 'other' } });
     check('courses photos : produit inconnu = repli sans photo, ajout quand même réussi',
       unknownPhoto.status === 201 && !unknownPhoto.json.item.imageUrl);
-    const { dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl } = require('./server');
+    const { dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, productSearchQueries } = require('./server');
     const legacy = { shopping: [{ name: 'בננה', names: { fr: 'Banane', he: 'בננה' } },
+      { name: 'couscous', names: { fr: 'couscous', he: 'קוסקוס' }, imageUrl: null },
       { name: 'xyzqq', imageUrl: 'data:image/png;base64,AAAA' }] };
     check('courses photos : backfill anciens articles + data: rejeté',
-      backfillShoppingPhotos(legacy) === 1 && /^https:/.test(legacy.shopping[0].imageUrl)
-      && legacy.shopping[1].imageUrl === null && validProductImageUrl('data:image/png;base64,AAAA') === null
+      backfillShoppingPhotos(legacy) === 2 && /^https:/.test(legacy.shopping[0].imageUrl)
+      && legacy.shopping[1].imageUrl.includes('71WNIz-B0LL')
+      && legacy.shopping[2].imageUrl === null && validProductImageUrl('data:image/png;base64,AAAA') === null
       && !!dictionaryProductPhoto({ name: 'Milky différentes saveurs' })
       && dictionaryProductPhoto({ name: 'תותים' }).includes('Three_Strawberries_on_White')
       && dictionaryProductPhoto({ name: 'לחם המבורגר' }).includes('hamburgerbrodje-sesam')
-      && !dictionaryProductPhoto({ name: 'תותים' }).includes('Strawberries.jpg/1280px'));
+      && !dictionaryProductPhoto({ name: 'תותים' }).includes('Strawberries.jpg/1280px')
+      && dictionaryProductPhoto({ name: 'couscous' }) === dictionaryProductPhoto({ name: 'קוסקוס' })
+      && productSearchQueries({ name: 'couscous', names: { fr: 'couscous', he: 'קוסקוס' } })[0] === 'קוסקוס'
+      && productSearchQueries({ name: 'קינואה' }).includes('quinoa'));
     check('app.js/css : petite vignette produit 44px, lazy, onerror retire, rond 30px inchangé',
       appJs.text.includes('shop-product-photo') && appJs.text.includes('loading="lazy"')
       && appJs.text.includes('onerror="this.remove()"')

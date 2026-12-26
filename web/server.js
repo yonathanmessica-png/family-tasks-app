@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-98';
+const APP_VERSION = '2026-12-26-99';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -663,7 +663,7 @@ const SHOP_KEYWORDS = [
   ['produce', /pomme|banane|orange|clémentine|clementine|fraise|tomate|concombre|poivron|oignon|pomme de terre|patate|carotte|salade|menthe|citron|avocat|raisin|poire|pêche|peche|melon|pastèque|pasteque|תפוח|בננה|תפוז|קלמנטינה|תות|עגבני|מלפפון|פלפל|בצל|תפוח אדמה|גזר|חסה|נענע|לימון|אבוקדו|ענב|אגס|אפרסק|מלון|אבטיח|ירק|פרי|פירות/],
   ['snacks', /chips|cacahu|peanut|noix|amande|biscuit|gâteau|gateau|chocolat|bonbon|popcorn|apéro|apero|חטיף|בוטנ|אגוז|שקד|עוגי|עוגה|שוקולד|ממתק|פופקורן|במבה|ביסלי/],
   ['meat', /poulet|viande|boeuf|bœuf|steak|escalope|חזה עוף|עוף|בשר|סטייק|שניצל|הודו/],
-  ['dry', /thon|pâte|pate|riz|farine|sucre|sel|huile|conserve|céréale|cereale|pain|baguette|טונה|פסטה|אורז|קמח|סוכר|מלח|שמן|שימורים|דגני|לחם|בגט|שום/],
+  ['dry', /thon|pâte|pate|riz|couscous|semoule|boulgour|quinoa|lentille|pois chiche|haricot|farine|sucre|sel|huile|conserve|céréale|cereale|pain|baguette|טונה|פסטה|אורז|קוסקוס|סולת|בורגול|קינואה|עדשים|חומוס|שעועית|קמח|סוכר|מלח|שמן|שימורים|דגני|לחם|בגט|שום/],
   ['household', /papier|savon|lessive|détergent|detergent|shampoing|dentifrice|sac poubelle|נייר|סבון|כביסה|שמפו|משחת שיניים|שקיות אשפה|ניקוי/],
 ];
 function shopCategory(name, requested) {
@@ -683,6 +683,7 @@ function shopCategory(name, requested) {
    liste blanche, correspondance de nom exigée), cache borné d'URL,
    repli sans photo si rien de fiable. */
 const PRODUCT_PHOTO_DICT = [
+  [/קוסקוס|couscous/, 'https://www.cafe-pascal.fr/media-af5d-x/71WNIz-B0LL.jpg'],
   [/לחם\s*(ה)?מבורגר|hamburger\s*bun|pain\s*(à|a)?\s*hamburger|burger\s*bun/, 'https://cdn.prod.website-files.com/64ba6d1f4b0c2ac2a461ce84/653f708d45452251b58bc15c_hamburgerbrodje-sesam.webp'],
   [/milky|מילקי/, 'https://d25t2285lxl5rf.cloudfront.net/images/dishes/a435e12d-08c9-40af-91a6-ea07bf9cf8c5.jpg'],
   [/קוטג|cottage/, 'https://m.pricez.co.il/ProductPictures/7290004127077.jpg'],
@@ -703,6 +704,15 @@ const PRODUCT_SEARCH_TERMS = [
   [/מים|\beau\b|water/, 'mineral water'], [/מיץ|\bjus\b|juice/, 'juice'],
   [/קפה|cafe|coffee/, 'coffee'], [/סוכר|sucre|sugar/, 'sugar'],
   [/קמח|farine|flour/, 'flour'], [/שמן|huile|\boil\b/, 'oil'],
+  [/קוסקוס|couscous/, ['קוסקוס', 'couscous']],
+  [/פתיתים|ptitim/, ['פתיתים', 'ptitim']],
+  [/סולת|semoule|semolina/, ['סולת', 'semoule']],
+  [/בורגול|boulgour|bulgur/, ['בורגול', 'boulgour']],
+  [/קינואה|quinoa/, ['קינואה', 'quinoa']],
+  [/עדשים|lentille|lentil/, ['עדשים', 'lentilles']],
+  [/חומוס|pois chiche|chickpea/, ['חומוס', 'pois chiches']],
+  [/שעועית|haricot|beans/, ['שעועית', 'haricots']],
+  [/במבה|bamba/, ['במבה', 'bamba']], [/ביסלי|bissli/, ['ביסלי', 'bissli']],
 ];
 function normalizeProductName(text) {
   return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -710,6 +720,25 @@ function normalizeProductName(text) {
 }
 function productNamesText(item) {
   return normalizeProductName([item?.name, item?.names?.fr, item?.names?.he].filter(Boolean).join(' '));
+}
+const PRODUCT_SYNONYMS = {
+  couscous: ['couscous', 'קוסקוס'], 'קוסקוס': ['קוסקוס', 'couscous'],
+  ptitim: ['ptitim', 'פתיתים'], 'פתיתים': ['פתיתים', 'ptitim'],
+  semoule: ['semoule', 'סולת', 'semolina'], 'סולת': ['סולת', 'semoule'],
+  boulgour: ['boulgour', 'בורגול', 'bulgur'], 'בורגול': ['בורגול', 'boulgour'],
+  quinoa: ['quinoa', 'קינואה'], 'קינואה': ['קינואה', 'quinoa'],
+  lentilles: ['lentilles', 'lentille', 'עדשים'], 'עדשים': ['עדשים', 'lentilles'],
+  bamba: ['bamba', 'במבה'], 'במבה': ['במבה', 'bamba'],
+  bissli: ['bissli', 'ביסלי'], 'ביסלי': ['ביסלי', 'bissli'],
+};
+function productSearchQueries(item) {
+  const text = productNamesText(item);
+  const queries = [];
+  for (const [re, q] of PRODUCT_SEARCH_TERMS) if (re.test(text)) { queries.push(...[].concat(q)); break; }
+  if (item?.names?.he) queries.push(item.names.he);
+  if (item?.names?.fr) queries.push(item.names.fr);
+  if (item?.name) queries.push(item.name);
+  return [...new Set(queries.map((q) => String(q).trim()).filter(Boolean))].slice(0, 4);
 }
 function validProductImageUrl(url) {
   if (typeof url !== 'string' || url.length > 500 || /^data:/i.test(url)) return null;
@@ -731,16 +760,12 @@ function backfillShoppingPhotos(database) {
 }
 async function searchProductPhoto(item) {
   if (process.env.FAMILY_PRODUCT_SEARCH_MOCK === 'off') return null;
-  const text = productNamesText(item);
-  const queries = [];
-  for (const [re, q] of PRODUCT_SEARCH_TERMS) if (re.test(text)) { queries.push(q); break; }
-  if (item?.names?.fr) queries.push(item.names.fr);
-  if (item?.name) queries.push(item.name);
-  for (const query of [...new Set(queries.map((q) => String(q).trim()).filter(Boolean))].slice(0, 2)) {
+  for (const query of productSearchQueries(item)) {
     const url = 'https://world.openfoodfacts.org/cgi/search.pl?search_terms=' + encodeURIComponent(query.slice(0, 80))
       + '&search_simple=1&action=process&json=1&page_size=10'
       + '&fields=product_name,generic_name,image_front_small_url,image_url,countries_tags';
-    const data = await fetchJson(url, 2200);
+    let data = await fetchJson(url, 2200);
+    if (!data) data = await fetchJson(url, 2200); // Open Food Facts renvoie parfois 503, un retry suffit souvent
     const products = Array.isArray(data?.products) ? data.products : [];
     const tokens = normalizeProductName(query).split(' ').filter((w) => w.length > 2);
     let best = null;
@@ -749,7 +774,7 @@ async function searchProductPhoto(item) {
       if (!img) continue;
       try { if (new URL(img).hostname !== 'images.openfoodfacts.org') continue; } catch (_) { continue; }
       const label = normalizeProductName([prod.product_name, prod.generic_name].filter(Boolean).join(' '));
-      const hits = tokens.filter((tok) => label.includes(tok)).length;
+      const hits = tokens.filter((tok) => (PRODUCT_SYNONYMS[tok] || [tok]).some((syn) => label.includes(syn))).length;
       if (!tokens.length || hits < tokens.length) continue; // correspondance exigée, pas de photo au hasard
       const score = hits * 10 + (Array.isArray(prod.countries_tags) && prod.countries_tags.includes('en:israel') ? 5 : 0)
         + (prod.image_front_small_url ? 1 : 0);
@@ -767,7 +792,7 @@ async function findProductPhoto(item) {
   const key = productNamesText(item).slice(0, 120);
   if (!key) return null;
   const cached = db.productPhotoCache[key];
-  const ttl = cached?.url ? 30 * 86400000 : 86400000;
+  const ttl = cached?.url ? 30 * 86400000 : 3600000; // échec réseau : réessayer dans 1 h, pas demain
   if (cached && Date.now() - Number(cached.at || 0) < ttl) return validProductImageUrl(cached.url);
   const url = await searchProductPhoto(item).catch(() => null);
   db.productPhotoCache[key] = { url: validProductImageUrl(url), at: Date.now() };
@@ -782,7 +807,7 @@ const productPhotoInFlight = new Set();
 function backfillMissingShoppingPhotosAsync() {
   for (const item of db.shopping || []) {
     if (validProductImageUrl(item.imageUrl) || productPhotoInFlight.has(item.id)) continue;
-    if (item.photoLookupAt && Date.now() - item.photoLookupAt < 6 * 3600000) continue;
+    if (item.photoLookupAt && Date.now() - item.photoLookupAt < 3600000) continue;
     productPhotoInFlight.add(item.id);
     findProductPhoto(item).then(async (url) => {
       item.imageUrl = validProductImageUrl(url);
@@ -2575,4 +2600,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName };
+module.exports = { isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries };
