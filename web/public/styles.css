@@ -1,21 +1,18 @@
 /* ============================================================
-   HomeFlow — palette validée par יונתן : mélange A + C
-   A (Monday/Salesforce) : blanc, bleu marine, accents vifs du logo
-   en petites touches. C (Facebook) : blanc/gris très clair, bleu riche.
-   Jamais de dégradé Instagram. Fond gris-bleu très clair, cartes
-   blanches, primaire bleu riche, marine pour titres/texte fort.
-   Rouge = retard/supprimer, jaune doux = badge Admin, vert = Fait.
-   Avatars : teintes pastel claires assorties, lettres foncées.
+   HomeFlow — Template 3 validé par יונתן le 2026-12-26 :
+   bleu cloud Salesforce, fond bleu très clair, cartes blanches,
+   primaire bleu profond, petits accents colorés esprit Monday
+   (numéros de sections, avatars). Jamais de dégradé Instagram.
    ============================================================ */
 :root{
-  --bg:#eef2f7;--surface:#fff;--ink:#16283c;--navy:#1b3a5c;--soft:#3d4f63;--muted:#65768a;
-  --line:#e1e8f0;--line-strong:#c9d4e2;
-  --accent:#1668d8;--accent-dark:#0f4fa8;--accent-soft:#e7f0fd;
+  --bg:#edf5fc;--surface:#fff;--ink:#0b2a4a;--navy:#032d60;--soft:#33536f;--muted:#5f7a92;
+  --line:#dbe9f5;--line-strong:#bcd6ec;
+  --accent:#0176d3;--accent-dark:#014486;--accent-soft:#e1f0fb;
   --danger:#d93025;--danger-ink:#b3261e;--danger-soft:#fce8e6;
   --warn-bg:#fef7e0;--warn-line:#f5e2a0;--warn-ink:#7a5c00;
   --ok:#2e7d5b;--ok-soft:#e7f1ec;
-  --radius:16px;
-  --shadow:0 1px 2px rgba(27,58,92,.07),0 4px 14px rgba(27,58,92,.05);
+  --radius:20px;
+  --shadow:0 1px 2px rgba(3,45,96,.07),0 6px 18px rgba(3,45,96,.06);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
@@ -30,7 +27,7 @@ h2{color:var(--navy);font-size:20px;margin:20px 2px 12px;letter-spacing:-.01em;f
   display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 h3{font-size:16.5px;margin:0;font-weight:700}
 .sub{color:var(--muted);margin:4px 0 0;font-size:14.5px;line-height:1.5}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;
   padding:16px;margin:10px 0;box-shadow:var(--shadow)}
 label{display:block;font-weight:600;font-size:13.5px;margin:18px 0 7px;color:var(--soft)}
 label:first-child{margin-top:0}
@@ -39,7 +36,7 @@ input[type=text],input[type=password],input[type=datetime-local],input[type=numb
   font-size:16.5px;background:#fff;color:var(--ink);transition:border-color .15s,box-shadow .15s;
   appearance:none;-webkit-appearance:none}
 input::placeholder{color:#8696a0}
-input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(22,104,216,.18)}
+input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(1,118,211,.20)}
 input.invalid{border-color:var(--danger);box-shadow:0 0 0 3px rgba(217,48,37,.14)}
 .field-error{display:none;color:var(--danger-ink);font-size:14px;font-weight:600;margin:7px 2px 0;line-height:1.4}
 .field-error.show{display:block}
@@ -52,7 +49,7 @@ input.invalid{border-color:var(--danger);box-shadow:0 0 0 3px rgba(217,48,37,.14
 .pw-eye svg{width:22px;height:22px}
 .pw-eye:active{background:var(--bg)}
 .btn{
-  display:inline-flex;align-items:center;justify-content:center;gap:9px;background:var(--accent);color:#fff;border:0;
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;background:linear-gradient(180deg,#0a84d6,#0450b8);color:#fff;border:0;
   border-radius:12px;min-height:52px;padding:14px 20px;font-size:16.5px;font-weight:700;cursor:pointer;width:100%;
   transition:background .15s,transform .08s,opacity .15s}
 .btn:active{transform:scale(.99);background:var(--accent-dark)}
@@ -90,7 +87,7 @@ main>*{animation:rise .25s ease both}
 .auth-foot{text-align:center;color:var(--muted);font-size:14.5px;line-height:1.55;margin:16px 6px 0}
 .auth-foot button{background:none;border:0;color:var(--accent-dark);font-weight:700;font-size:14.5px;cursor:pointer;padding:2px}
 .loading{text-align:center;padding:90px 20px;color:var(--muted);font-size:16px;font-weight:600}
-.loading .spinner{border-color:rgba(22,104,216,.25);border-top-color:var(--accent);
+.loading .spinner{border-color:rgba(1,118,211,.25);border-top-color:var(--accent);
   width:34px;height:34px;margin:0 auto 16px}
 
 /* ---------- En-tête minimal ---------- */
@@ -100,7 +97,7 @@ header.top{display:flex;justify-content:space-between;align-items:center;gap:12p
 .me-chip{display:flex;align-items:center;gap:9px;background:#fff;border:1px solid var(--line);
   border-radius:999px;padding:4px;padding-inline-end:13px;box-shadow:var(--shadow)}
 .me-chip .me-name{font-weight:700;font-size:14.5px;line-height:1.15}
-.avatar{width:38px;height:38px;border-radius:50%;color:#2f3a45;box-shadow:inset 0 0 0 1px rgba(47,58,69,.08);font-weight:700;display:inline-flex;
+.avatar{width:38px;height:38px;border-radius:50%;color:#032d60;box-shadow:inset 0 0 0 1px rgba(47,58,69,.08);font-weight:700;display:inline-flex;
   align-items:center;justify-content:center;font-size:16px;flex:0 0 auto}
 .avatar.sm{width:24px;height:24px;font-size:12px}
 .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;
@@ -117,7 +114,7 @@ nav.tabs button{flex:1;background:transparent;border:0;padding:8px 4px 7px;min-h
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 nav.tabs button .ico{display:flex}
 nav.tabs button .ico svg{width:25px;height:25px}
-nav.tabs button.on{color:var(--accent-dark)}
+nav.tabs button.on{color:var(--accent-dark);background:var(--accent-soft);border-radius:14px;margin:6px 4px}
 nav.tabs button:active{background:var(--bg)}
 
 /* ---------- Chips de sélection (formulaire uniquement) ---------- */
@@ -168,20 +165,23 @@ nav.tabs button:active{background:var(--bg)}
   background:#fff;border:1px solid var(--line);border-radius:11px;cursor:pointer;color:var(--muted)}
 .iconbtn svg{width:20px;height:20px}
 .empty{text-align:center;color:var(--muted);padding:44px 22px;font-size:15.5px;line-height:1.6;
-  background:#fff;border:1px solid var(--line);border-radius:var(--radius);margin:12px 0;box-shadow:var(--shadow)}
+  background:#fff;border:1px solid var(--line);border-radius:20px;margin:12px 0;box-shadow:var(--shadow)}
 .empty .art{width:84px;height:84px;margin:0 auto 12px;display:block}
 .empty .empty-title{font-size:18px;font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
 
 /* ---------- Ajouter : sections calmes ---------- */
 .form-section{padding:18px 16px}
 .section-head{display:flex;align-items:center;gap:10px;margin-bottom:2px}
-.section-num{width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent-dark);
-  font-weight:700;font-size:14px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.section-num{width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;
+  font-weight:700;font-size:15px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.form-section:nth-of-type(2) .section-num{background:#8b3dff}
+.form-section:nth-of-type(3) .section-num{background:#00a37a}
+.form-section:nth-of-type(4) .section-num{background:#f28c13}
 /* Bouton d'ajout NON flottant : en flux normal après les sections, il ne
    recouvre jamais la date/heure ni les rappels pendant le défilement.
    Le padding bas de #app dégage la barre d'onglets fixe. */
 .sticky-submit{margin-top:16px;padding-bottom:8px}
-.sticky-submit .btn{box-shadow:0 6px 18px rgba(22,104,216,.30)}
+.sticky-submit .btn{box-shadow:0 8px 20px rgba(1,84,180,.32)}
 .mic{flex:0 0 auto;width:52px;min-height:52px;border-radius:12px;border:1.5px solid var(--line-strong);
   background:#fff;color:var(--soft);cursor:pointer;
   display:inline-flex;align-items:center;justify-content:center}
@@ -228,7 +228,7 @@ input[dir="ltr"]{text-align:left}
 /* Sélecteur date/heure : grand libellé lisible, natif au toucher */
 .due-picker{position:relative;display:flex;align-items:center;gap:13px;background:#fff;
   border:1.5px solid var(--line-strong);border-radius:14px;padding:14px 16px;min-height:64px;cursor:pointer}
-.due-picker:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(22,104,216,.18)}
+.due-picker:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(1,118,211,.20)}
 .due-ico{width:44px;height:44px;border-radius:50%;background:var(--accent-soft);color:var(--accent-dark);
   display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
 .due-ico svg{width:23px;height:23px}

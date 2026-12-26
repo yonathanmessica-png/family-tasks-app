@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-10';
+const APP_VERSION = '2026-12-26-11';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -108,15 +108,15 @@ const uid = () => crypto.randomUUID();
 /* Avatars : teintes pastel claires, même famille de saturation/luminosité
    (dérivées des couleurs du logo + bleu), lettres foncées lisibles,
    façon contacts Google. Jamais de fond saturé. */
-const COLORS = ['#d9ede3', '#f9dcd6', '#f7e8c3', '#dbe7f7', '#e6ddf5', '#d7ecec', '#f7dbe8', '#e2ecd4'];
+const COLORS = ['#cfe8fa', '#ffd6dd', '#ffe0b8', '#c8ece7', '#e6ddf5', '#d7ecec', '#f7dbe8', '#e2ecd4'];
 /* Ordre famille explicite demandé par יונתן : Yonathan, Deborah, Yair, Ella.
    sortOrder persistant par membre (pas le rôle : Deborah n'est pas forcément
    admin). Les autres membres passent après, par ancienneté du compte. */
 const FAMILY_ORDER = { yonathan: 0, yonatan: 0, jonathan: 0, deborah: 1, yair: 2, ella: 3 };
 /* Couleurs stables par personne (celles déjà vues à l'écran), jamais
    recalculées selon la position : réordonner ne mélange pas les couleurs. */
-const FAMILY_COLORS = { yonathan: '#d9ede3', yonatan: '#d9ede3', jonathan: '#d9ede3',
-  deborah: '#f7e8c3', yair: '#f9dcd6', ella: '#dbe7f7' };
+const FAMILY_COLORS = { yonathan: '#cfe8fa', yonatan: '#cfe8fa', jonathan: '#cfe8fa',
+  deborah: '#ffe0b8', yair: '#ffd6dd', ella: '#c8ece7' };
 function normName(name) {
   return String(name || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }

@@ -90,7 +90,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('ordre famille : parents (admins) puis enfants, par ancienneté',
       ordered.map((u) => u.name).join(',') === 'Papa,Maman,Yair,Ella', ordered.map((u) => u.name).join(','));
     check('avatars : couleurs stables par personne (Yair rouge, Ella bleu)',
-      ordered.map((u) => u.color).join(',') === '#d9ede3,#f9dcd6,#f9dcd6,#dbe7f7',
+      ordered.map((u) => u.color).join(',') === '#cfe8fa,#ffd6dd,#ffd6dd,#c8ece7',
       ordered.map((u) => u.color).join(','));
     /* Deborah NON admin, créée en dernier : sortOrder explicite la place
        avant Yair et Ella (Yonathan, Deborah, Yair, Ella chez יונתן),
@@ -106,9 +106,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && names2.indexOf('Déborah') < names2.indexOf('Yair')
       && names2.indexOf('Yair') < names2.indexOf('Ella'), names2.join(','));
     check('couleur Deborah stable (ambre), Yair/Ella inchangés après réordre',
-      deborah.json.user.color === '#f7e8c3'
-      && ordered2.find((u) => u.name === 'Yair').color === '#f9dcd6'
-      && ordered2.find((u) => u.name === 'Ella').color === '#dbe7f7');
+      deborah.json.user.color === '#ffe0b8'
+      && ordered2.find((u) => u.name === 'Yair').color === '#ffd6dd'
+      && ordered2.find((u) => u.name === 'Ella').color === '#c8ece7');
     await req('/api/users/' + deborah.json.user.id, { method: 'DELETE', token: adminToken });
 
     const login = await req('/api/login', { method: 'POST', body: { username: 'yair', password: 'secret2' } });
