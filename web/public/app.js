@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-6';
+const APP_VERSION = '2026-12-26-7';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -45,12 +45,10 @@ const STR = {
     reminderExact: 'À l’heure même', reminderM10: '10 min avant', reminderM15: '15 min avant',
     reminderM20: '20 min avant', reminderM30: '30 min avant', reminderHeure: '1h avant',
     reminderVeille: 'Veille 20h', reminderMatin: 'Matin 7h',
-    tasksTitle: 'Les tâches', todoCount: '{n} à faire', all: 'Tout le monde',
+    tasksTitle: 'Les tâches', todoCount: '{n} à faire',
     emptyTitle: 'Tout est fait, bravo !',
     emptyTasks: 'Rien à faire ici pour le moment.<br>Une nouvelle tâche ? Onglet <b>Ajouter</b> en bas.',
     markDone: 'Marquer fait', doneBtn: 'Fait', notDoneBtn: 'Pas fait', delete: 'Supprimer', doneBy: 'Fait par {name}',
-    originalText: 'Texte original : {text}',
-    normalTasksNote: 'Appuie sur le bouton « Fait » quand ta tâche est terminée. Seuls les admins (Papa et Maman) peuvent supprimer une tâche.',
     confirmDeleteTask: 'Supprimer cette tâche ?', taskDeleted: 'Tâche supprimée.',
     newTask: 'Nouvelle tâche', editTask: 'Modifier la tâche', saveChanges: 'Enregistrer les changements',
     cancel: 'Annuler', edit: 'Modifier', taskUpdated: 'Changements enregistrés. Aucune notification envoyée',
@@ -71,7 +69,6 @@ const STR = {
     weekdaysLong: ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
     recurDaily: 'Tous les jours', recurWeekly: 'Chaque {days}', recurMonthly: 'Le {day} de chaque mois',
     nextOccurrence: 'Prochaine : {when}', confirmDeleteSeries: 'Supprimer toute la série récurrente ?',
-    translationPending: '⚠️ Traduction en attente ({langs}) : nouvel essai automatique, le titre peut encore s’afficher dans la langue d’origine.',
     diagLastPayload: 'Dernière notification : {title} — {body}',
     taskDoneNext: 'Fait, bravo ! Prochaine fois : {when}',
     addTask: 'Ajouter la tâche',
@@ -187,12 +184,10 @@ const STR = {
     reminderExact: 'בדיוק בזמן', reminderM10: '10 דקות לפני', reminderM15: '15 דקות לפני',
     reminderM20: '20 דקות לפני', reminderM30: '30 דקות לפני', reminderHeure: 'שעה לפני',
     reminderVeille: 'ערב לפני 20:00', reminderMatin: 'בבוקר 7:00',
-    tasksTitle: 'המשימות', todoCount: '{n} לביצוע', all: 'כולם',
+    tasksTitle: 'המשימות', todoCount: '{n} לביצוע',
     emptyTitle: 'הכול בוצע, כל הכבוד!',
     emptyTasks: 'אין כאן מה לעשות בינתיים.<br>משימה חדשה? לשונית <b>הוסף</b> למטה.',
     markDone: 'סמן כבוצע', doneBtn: 'בוצע', notDoneBtn: 'לא בוצע', delete: 'מחק', doneBy: 'בוצע על ידי {name}',
-    originalText: 'טקסט מקורי: {text}',
-    normalTasksNote: 'לחץ על כפתור « בוצע » כשהמשימה שלך הסתיימה. רק מנהלים (אבא ואמא) יכולים למחוק משימה.',
     confirmDeleteTask: 'למחוק את המשימה הזו?', taskDeleted: 'המשימה נמחקה.',
     newTask: 'משימה חדשה', editTask: 'עריכת משימה', saveChanges: 'שמור שינויים',
     cancel: 'ביטול', edit: 'ערוך', taskUpdated: 'השינויים נשמרו. לא נשלחה התראה',
@@ -213,7 +208,6 @@ const STR = {
     weekdaysLong: ['יום ראשון', 'יום שני', 'יום שלישי', 'יום רביעי', 'יום חמישי', 'יום שישי', 'שבת'],
     recurDaily: 'כל יום', recurWeekly: 'כל {days}', recurMonthly: 'ב-{day} בכל חודש',
     nextOccurrence: 'הבא: {when}', confirmDeleteSeries: 'למחוק את כל הסדרה החוזרת?',
-    translationPending: '⚠️ התרגום ממתין ({langs}): ניסיון חוזר אוטומטי, הכותרת עוד עלולה להופיע בשפת המקור.',
     diagLastPayload: 'התראה אחרונה: {title} — {body}',
     taskDoneNext: 'בוצע, כל הכבוד! הפעם הבאה: {when}',
     addTask: 'הוסף את המשימה',
@@ -327,7 +321,7 @@ function bindLangToggle(rerender) {
 
 let token = localStorage.getItem('famille-token') || '';
 let me = null, users = [], tasks = [], inviteCode = null;
-let tab = 'taches', filterUser = 'all', message = null, editingTask = null;
+let tab = 'taches', message = null, editingTask = null;
 let authMode = 'login';
 let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; if (me) render(); });
@@ -660,14 +654,10 @@ function recurrenceLabel(task) {
 
 function renderTasks() {
   const el = document.getElementById('tab-content');
-  const visible = tasks.filter((task) => filterUser === 'all' || task.assigneeIds.includes(filterUser));
+  const visible = tasks;
   const todo = visible.filter((task) => !task.done).length;
   el.innerHTML = `
     <h2>${t('tasksTitle')} ${visible.length ? `<span class="badge">${t('todoCount', { n: todo })}</span>` : ''}</h2>
-    <div class="chips">
-      <button class="chip ${filterUser === 'all' ? 'on' : ''}" data-filter="all">${t('all')}</button>
-      ${users.map((u) => `<button class="chip ${filterUser === u.id ? 'on' : ''}" data-filter="${u.id}">${avatar(u, true)} ${esc(u.name)}</button>`).join('')}
-    </div>
     ${visible.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('emptyTitle')}</span>${t('emptyTasks')}</div>` : ''}
     ${visible.map((task) => {
       const assignees = task.assigneeIds.map(userById).filter(Boolean);
@@ -676,12 +666,9 @@ function renderTasks() {
       const reminderKinds = task.reminderSpecs?.length ? task.reminderSpecs : [...new Set((task.reminders || []).map((r) => r.kind))];
       const reminders = reminderKinds.map(reminderLabel).join(' · ');
       const recur = recurrenceLabel(task);
-      const showOriginal = task.titleOriginal && task.titleOriginal !== task.title;
       return `<div class="card task ${task.done ? 'done' : ''} ${overdue ? 'overdue' : ''}">
         <div class="task-main">
           <div class="title">${esc(task.title)}</div>
-          ${showOriginal ? `<div class="original" dir="${task.titleLang === 'he' ? 'rtl' : 'ltr'}">${esc(t('originalText', { text: task.titleOriginal }))}</div>` : ''}
-          ${isAdmin() && task.translationPending?.length ? `<div class="original">${esc(t('translationPending', { langs: task.translationPending.map((l) => l === 'he' ? 'עברית' : 'Français').join(', ') }))}</div>` : ''}
           <div class="task-meta">
             <span class="pill"><span class="avatar-stack">${assignees.map((u) => avatar(u, true)).join('')}</span>${esc(names)}</span>
             <span class="pill ${overdue ? 'overdue' : 'when'}">${icon('cal')}${esc(recur ? t('nextOccurrence', { when: dayLabel(task.dueAt) }) : dayLabel(task.dueAt))}${overdue ? ' · ' + esc(t('overdue')) : ''}</span>
@@ -696,9 +683,7 @@ function renderTasks() {
           ${isAdmin() ? `<button class="action-btn danger" data-delete="${task.id}">${icon('trash')}${esc(t('delete'))}</button>` : ''}
         </div>
       </div>`;
-    }).join('')}
-    ${!isAdmin() ? `<div class="msg info">${t('normalTasksNote')}</div>` : ''}`;
-  el.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => { filterUser = b.dataset.filter; render(); }));
+    }).join('')}`;
   el.querySelectorAll('[data-done]').forEach((b) => b.addEventListener('click', async () => {
     const task = tasks.find((x) => x.id === b.dataset.done);
     b.disabled = true;
