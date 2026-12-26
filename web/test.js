@@ -732,6 +732,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('vocal UI : dictée continue + Stop + relance auto',
       appJs.text.includes('rec.continuous = true') && appJs.text.includes('voice-stop-btn')
       && appJs.text.includes('setTimeout(startRec') && (appJs.text.match(/voiceStop:/g) || []).length === 2);
+    check('vocal UI : alternatives Chrome scorées prénoms + grammaire contexte',
+      appJs.text.includes('rec.maxAlternatives = 5') && appJs.text.includes('scoreAlt')
+      && appJs.text.includes('SpeechGrammarList') && appJs.text.includes("lang === 'he' ? 'he-IL' : 'fr-FR'"));
+    const vMulti = parseVoiceTask && parseVoiceTask('Pour qui ? Pour moi, Ella et Liroy et Yair. Allez chercher Liroy à 18h.', voiceUsers, voiceNow, 'y');
+    check('vocal FR : pour moi + Ella + Yair, Liroy dans le titre, 18h',
+      !!vMulti && vMulti.assigneeIds.join() === 'y,ya,e' && vMulti.title === 'Aller chercher Liroy'
+      && new Date(vMulti.dueAt).getHours() === 18, JSON.stringify(vMulti));
+    const vMulti2 = parseVoiceTask && parseVoiceTask('Pour Ella, Yair et Deborah, récupérer Leroy à 18h', voiceUsers, voiceNow, 'y');
+    check('vocal FR : Ella+Yair+Deborah, Leroy -> Liroy',
+      !!vMulti2 && vMulti2.assigneeIds.join() === 'd,ya,e' && /Liroy/.test(vMulti2.title)
+      && new Date(vMulti2.dueAt).getHours() === 18, JSON.stringify(vMulti2));
+    const vMultiHe = parseVoiceTask && parseVoiceTask('בשבילי, אלה ויאיר לאסוף את לירוי בשעה 18', voiceUsers, voiceNow, 'y');
+    check('vocal HE : בשבילי + אלה + יאיר',
+      !!vMultiHe && vMultiHe.assigneeIds.join() === 'y,ya,e'
+      && new Date(vMultiHe.dueAt).getHours() === 18, JSON.stringify(vMultiHe));
+    const vMishear = parseVoiceTask && parseVoiceTask('Pour moi, elle a et hier, aller chercher Leroy à 18h', voiceUsers, voiceNow, 'y');
+    check('vocal FR : mauvaises auditions elle a/hier dans liste pour',
+      !!vMishear && vMishear.assigneeIds.join() === 'y,ya,e' && vMishear.title === 'Aller chercher Liroy',
+      JSON.stringify(vMishear));
     const vMonthly = parseVoiceTask && parseVoiceTask('Le 15 de chaque mois Yonathan paie les factures à 9h', voiceUsers, voiceNow);
     check('vocal FR : mensuel le 15 Yonathan',
       !!vMonthly && vMonthly.recurrence?.type === 'monthly' && vMonthly.recurrence.day === 15

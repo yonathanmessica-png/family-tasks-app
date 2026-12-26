@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-19';
+const APP_VERSION = '2026-12-26-20';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -906,7 +906,7 @@ function nextSensibleDue(now = new Date()) {
    « מחר בשעה 17 יאיר אוסף את לירוי, תזכורת 30 דקות לפני »
    Le parseur remplit le formulaire pour relecture : il n'enregistre
    JAMAIS tout seul. Fonction pure, testée en FR et en HE. */
-function parseVoiceTask(rawText, usersList, nowDate) {
+function parseVoiceTask(rawText, usersList, nowDate, currentUserId) {
   const now = nowDate ? new Date(nowDate) : new Date();
   let text = ' ' + String(rawText || '').trim() + ' ';
   const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -920,27 +920,66 @@ function parseVoiceTask(rawText, usersList, nowDate) {
     result.allFamily = true;
     cut(/toute la famille|tout le monde|כל המשפחה|כולם/gi);
   }
-  /* Destinataires : prénoms FR/HE + variantes connues */
+  /* Destinataires : TOUS les prénoms cités, FR/HE + variantes et
+     mauvaises auditions fréquentes de la reconnaissance vocale.
+     « Pour qui ? Pour moi, Ella et Liroy et Yair. Allez chercher
+     Liroy à 18h » -> moi + Ella + Yair (Liroy n'est pas membre,
+     il reste dans le titre). */
   const variants = {
-    yonathan: ['yonathan', 'yonatan', 'jonathan', 'יונתן'],
-    deborah: ['deborah', 'דבורה'],
-    yair: ['yair', 'יאיר'],
-    ella: ['ella', 'אלה'],
+    yonathan: ['yonathan', 'yonatan', 'jonathan', 'yonatane', 'יונתן'],
+    deborah: ['deborah', 'debora', 'devorah', 'דבורה', 'ודבורה'],
+    yair: ['yair', 'yaïr', 'yaire', 'יאיר', 'ויאיר'],
+    ella: ['ella', 'ela', 'אלה', 'ואלה'],
   };
+  /* « pour moi » / « בשבילי » = la personne connectée */
+  if (currentUserId && /\bpour moi\b|\bmoi aussi\b|בשבילי|עבורי/.test(norm(work) + ' ' + work)) {
+    if (!result.assigneeIds.includes(currentUserId)) result.assigneeIds.push(currentUserId);
+    cut(/\bpour moi\b|\bmoi aussi\b|בשבילי|עבורי/gi);
+  }
   for (const u of (usersList || [])) {
     const names = new Set([u.name, u.nameFr, u.nameHe,
       ...(variants[norm(u.name)] || []), ...(variants[norm(u.nameFr)] || [])].filter(Boolean));
     let found = false;
     for (const name of names) {
       const escRe = String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const re = new RegExp('(^|[\\s,;:])' + escRe + '(?=$|[\\s,;:])', 'i');
-      if (re.test(work) || norm(work).includes(' ' + norm(name) + ' ') || norm(work).includes(' ' + norm(name) + ',')) {
+      /* Frontières larges : point, point d'interrogation, etc.
+         (« …et Yair. » doit matcher Yair). Comparaison sans accents
+         pour Yaïr/Débora, en gardant le texte original pour le titre. */
+      const re = new RegExp('(^|[\\s,;:!?\\.])' + escRe + '(?=$|[\\s,;:!?\\.])', 'i');
+      const normRe = new RegExp('(^|[\\s,;:!?\\.])' + norm(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[\\s,;:!?\\.])', 'i');
+      if (re.test(work) || normRe.test(norm(work))) {
         found = true;
-        work = work.replace(new RegExp(escRe, 'gi'), ' ');
+        work = work.replace(new RegExp('(^|[\\s,;:!?\\.])' + escRe + '(?=$|[\\s,;:!?\\.])', 'gi'), '$1 ');
+        /* Variante accentuée dans le texte : retirer par position normalisée */
+        if (normRe.test(norm(work))) {
+          const words = work.split(/(\s+)/);
+          for (let i = 0; i < words.length; i++) {
+            if (norm(words[i]).replace(/[^a-z\u0590-\u05ff]/g, '') === norm(name)) words[i] = ' ';
+          }
+          work = words.join('');
+        }
       }
     }
     if (found && !result.assigneeIds.includes(u.id)) result.assigneeIds.push(u.id);
   }
+  /* Mauvaises auditions dans une liste « pour … » : « elle a » pour
+     Ella, « hier » pour Yair — seulement après pour/et, pour ne pas
+     voler ces mots au titre dans les autres phrases. */
+  const ellaUser = (usersList || []).find((u) => norm(u.nameFr || u.name) === 'ella');
+  if (ellaUser && !result.assigneeIds.includes(ellaUser.id)
+      && (/\bpour\b[^.]*\belle a\b|\bet elle a\b|(^|[\s,])elle a(?=\s+(?:et|aller|chercher|recuperer))/.test(norm(work)))) {
+    result.assigneeIds.push(ellaUser.id);
+    cut(/\belle a\b/gi);
+  }
+  const yairUser = (usersList || []).find((u) => norm(u.nameFr || u.name) === 'yair');
+  if (yairUser && !result.assigneeIds.includes(yairUser.id)
+      && /\bpour\b[^.]*\bhier\b|\bet hier\b/.test(norm(work))) {
+    result.assigneeIds.push(yairUser.id);
+    cut(/\bhier\b/gi);
+  }
+  /* Ordre famille stable (ordre de usersList) dans le résumé */
+  result.assigneeIds.sort((a, b) =>
+    (usersList || []).findIndex((u) => u.id === a) - (usersList || []).findIndex((u) => u.id === b));
 
   /* Rappels anticipés */
   const reminders = [];
@@ -1101,11 +1140,24 @@ function parseVoiceTask(rawText, usersList, nowDate) {
 
   /* Titre : ce qui reste, nettoyé */
   let title = work
-    .replace(/[,;:]+/g, ' ')
+    .replace(/\bpour qui\b/gi, ' ')
+    .replace(/[,;:!?\.]+/g, ' ')
     .replace(/\s+/g, ' ')
+    .replace(/\b(?:leroy|liroi|liroy)\b/gi, 'Liroy')
     .replace(/^\s*(?:pour|à|a|de|le|la|les|et|בבקשה|צריך)\s+/i, '')
+    .replace(/^\s*(?:pour|et)\s+/i, '')
     .replace(/\s+(?:pour|et|à|a)\s*$/i, '')
+    .replace(/^(?:allez|va)\s+(?=chercher|récupérer|recuperer)/i, 'Aller ')
     .trim();
+  /* Connecteurs orphelins de la liste des destinataires en tête :
+     « et et Aller chercher Liroy » -> « Aller chercher Liroy » */
+  title = title.replace(/^(?:et\s+)+/i, '').replace(/\s+et\s+(?=(?:Aller|Récupérer|Recuperer|Chercher)\b)/i, ' ');
+  /* Préfixe = reste de la liste « pour qui » (pour/et/Liroy) avant le
+     vrai verbe de la tâche : on garde à partir du verbe. */
+  const verbAt = title.search(/\b(?:Aller chercher|Allez chercher|Récupérer|Recuperer|Chercher)\b/i);
+  if (verbAt > 0 && /^(?:pour|et|liroy|\s)+$/i.test(title.slice(0, verbAt))) {
+    title = title.slice(verbAt).replace(/^Allez\b/i, 'Aller');
+  }
   if (title) title = title.charAt(0).toUpperCase() + title.slice(1);
   result.title = title || String(rawText || '').trim();
   return result;
@@ -1299,7 +1351,7 @@ function renderAdd() {
      Jamais d'enregistrement automatique : l'utilisateur vérifie puis
      appuie lui-même sur « Ajouter la tâche ». */
   const applyVoice = (spoken) => {
-    const parsed = parseVoiceTask(spoken, users, new Date());
+    const parsed = parseVoiceTask(spoken, users, new Date(), me?.id);
     if (parsed.title) document.getElementById('t-title').value = parsed.title;
     if (parsed.allFamily) { allFamily = true; }
     else if (parsed.assigneeIds.length) {
@@ -1373,11 +1425,32 @@ function renderAdd() {
       if (!voiceWant) return;
       const rec = new SR(); voiceRec = rec;
       rec.lang = lang === 'he' ? 'he-IL' : 'fr-FR';
-      rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+      rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 5;
+      /* Indices de contexte si le navigateur les accepte : prénoms de
+         la famille + mots-clés tâches. Chrome peut les ignorer. */
+      try {
+        const GrammarList = window.SpeechGrammarList || window.webkitSpeechGrammarList;
+        if (GrammarList) {
+          const grammar = '#JSGF V1.0; grammar famille; public <mot> = Yonathan | Deborah | Yair | Ella | Liroy | demain | rappel | récupérer | chercher ;';
+          const list = new GrammarList(); list.addFromString(grammar, 1); rec.grammars = list;
+        }
+      } catch (_) { /* non supporté : on continue sans */ }
       rec.onresult = (e) => {
         let interim = '';
         for (let i = e.resultIndex; i < e.results.length; i++) {
-          const txt = e.results[i][0].transcript;
+          /* Chrome propose plusieurs transcriptions : on garde celle
+             qui ressemble le plus à une tâche de la famille (prénoms,
+             Liroy, demain, heure, rappel), pas forcément la 1re. */
+          const alts = Array.from(e.results[i], (a) => a.transcript);
+          const scoreAlt = (txt) => {
+            const low = txt.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            let score = 0;
+            for (const w of ['yonathan','yonatan','deborah','yair','ella','liroy','leroy','demain','aujourd','rappel','heure','chercher','recuperer','pour moi','toute la famille','יאיר','אלה','דבורה','יונתן','לירוי','מחר','תזכורת']) {
+              if (low.includes(w) || txt.includes(w)) score += 2;
+            }
+            return score;
+          };
+          const txt = alts.sort((a, b) => scoreAlt(b) - scoreAlt(a))[0] || '';
           if (e.results[i].isFinal) voiceFinal = (voiceFinal + ' ' + txt).replace(/\s+/g, ' ').trim();
           else interim += txt;
         }
