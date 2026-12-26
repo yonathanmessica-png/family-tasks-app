@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-40';
+const APP_VERSION = '2026-12-26-41';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -390,6 +390,7 @@ function correctTranslation(translated, source, from, to) {
       .replace(/מזכירות/g, 'secrétariat')
       .replace(/אישור/g, 'autorisation')
       .replace(/מדעי המחשב|מדעי מחשב/g, 'Informatique')
+      .replace(/פיזיקה/g, 'Physique')
       .replace(/כישורי שפה/g, 'Compétences de langue')
       .replace(/כישורי חיים/g, 'Compétences de vie')
       .replace(/חנ"ג|חנ״ג|חינוך גופני/g, 'Sport')
@@ -411,6 +412,7 @@ function correctTranslation(translated, source, from, to) {
       .replace(/\bsecrétariat\b/gi, 'מזכירות')
       .replace(/\bautorisation\b/gi, 'אישור')
       .replace(/\bInformatique\b/gi, 'מדעי המחשב')
+      .replace(/\bPhysique\b/gi, 'פיזיקה')
       .replace(/Compétences de langue/gi, 'כישורי שפה')
       .replace(/Compétences de vie/gi, 'כישורי חיים')
       .replace(/\bSport\b/gi, 'חנ"ג')
@@ -906,6 +908,7 @@ const SUBJECT_DICT = [
   { fr: 'Géographie', he: 'גאוגרפיה', aliases: ['géographie','geographie','גאוגרפיה','גיאוגרפיה'] },
   { fr: 'Géométrie', he: 'גאומטריה', aliases: ['géométrie','geometrie','גאומטריה','הנדסה'] },
   { fr: 'Informatique', he: 'מדעי המחשב', aliases: ['informatique','מדעי המחשב','מדעי מחשב','מחשבים'] },
+  { fr: 'Physique', he: 'פיזיקה', aliases: ['physique','פיזיקה','פיסיקה'] },
   { fr: 'Compétences de langue', he: 'כישורי שפה', aliases: ['compétences de langue','competences de langue','כישורי שפה'] },
   { fr: 'Sport', he: 'חנ"ג', aliases: ['sport','éducation physique','education physique','חנ"ג','חנ״ג','חינוך גופני'] },
   { fr: 'Théâtre', he: 'תיאטרון', aliases: ['théâtre','theatre','תיאטרון'] },

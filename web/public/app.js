@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-40';
+const APP_VERSION = '2026-12-26-41';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) pour que
@@ -705,6 +705,7 @@ async function translatePendingTitlesFromPhone() {
           out = out.replace(/שיעורי בית/g, 'devoirs').replace(/מקרא/g, 'Mikra')
             .replace(/מזכירות/g, 'secrétariat').replace(/אישור/g, 'autorisation')
             .replace(/מדעי המחשב|מדעי מחשב/g, 'Informatique')
+            .replace(/פיזיקה/g, 'Physique')
             .replace(/כישורי שפה/g, 'Compétences de langue')
             .replace(/כישורי חיים/g, 'Compétences de vie')
             .replace(/חנ"ג|חנ״ג|חינוך גופני/g, 'Sport')
@@ -1198,7 +1199,7 @@ function renderShopping() {
 const EXAM_SUBJECT_CHIPS = [
   ['Maths','מתמטיקה'], ['Hébreu','עברית'], ['Anglais','אנגלית'], ['Mikra','מקרא'],
   ['Sciences','מדעים'], ['Histoire','היסטוריה'], ['Géographie','גאוגרפיה'], ['Géométrie','גאומטריה'],
-  ['Informatique','מדעי המחשב'], ['Théâtre','תיאטרון'], ['Compétences de vie','כישורי חיים'],
+  ['Informatique','מדעי המחשב'], ['Physique','פיזיקה'], ['Théâtre','תיאטרון'], ['Compétences de vie','כישורי חיים'],
   ['Moledet','מולדת'],
 ];
 function examDayDiff(exam) {
