@@ -1,11 +1,20 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-41';
+const APP_VERSION = '2026-12-26-42';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-/* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) pour que
-   « Devoirs de Mikra : 5 questions » ne se réordonne pas à l'écran. */
-const bidiText = (v) => esc(v).replace(/[\u0590-\u05FF]+(?:[ \u0590-\u05FF]*[\u0590-\u05FF])?/g, (w) => `<bdi>${w}</bdi>`);
+/* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
+   titre qui commence en latin, pour que « Devoirs de מקרא : 5 questions »
+   ne se réordonne pas. Un titre qui commence en hébreu reste en texte
+   brut : le découper en <bdi> inverse les segments autour des chiffres
+   et des deux-points (« שיעורי בית במקרא: 5 שאלות » s'affichait à
+   l'envers). dir="auto" sur le conteneur donne le sens RTL naturel. */
+const bidiText = (v) => {
+  const str = String(v ?? '');
+  const firstStrong = str.match(/[A-Za-zÀ-ÿ\u0590-\u05FF]/);
+  if (firstStrong && /[\u0590-\u05FF]/.test(firstStrong[0])) return esc(str);
+  return esc(str).replace(/[\u0590-\u05FF]+(?:[ \u0590-\u05FF]*[\u0590-\u05FF])?/g, (w) => `<bdi>${w}</bdi>`);
+};
 
 const STR = {
   fr: {
@@ -75,7 +84,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     reminderVeille: 'Veille 20h', reminderMatin: 'Matin 7h',
     tasksTitle: 'Les tâches', todoCount: '{n} à faire',
     emptyTitle: 'Tout est fait, bravo !',
-    markDone: 'Marquer fait', doneBtn: 'Fait', notDoneBtn: 'Pas fait', delete: 'Supprimer', doneBy: 'Fait par {name}',
+    markDone: 'Marquer fait', doneBtn: 'Fait', notDoneBtn: 'Annuler', delete: 'Supprimer', doneBy: 'Fait par {name}',
     confirmDeleteTask: 'Supprimer cette tâche ?', taskDeleted: 'Tâche supprimée.',
     newTask: 'Nouvelle tâche', editTask: 'Modifier la tâche', saveChanges: 'Enregistrer les changements',
     cancel: 'Annuler', edit: 'Modifier', taskUpdated: 'Changements enregistrés. Aucune notification envoyée',
@@ -233,7 +242,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     reminderVeille: 'ערב לפני 20:00', reminderMatin: 'בבוקר 7:00',
     tasksTitle: 'המשימות', todoCount: '{n} לביצוע',
     emptyTitle: 'הכול בוצע, כל הכבוד!',
-    markDone: 'סמן כבוצע', doneBtn: 'בוצע', notDoneBtn: 'לא בוצע', delete: 'מחק', doneBy: 'בוצע על ידי {name}',
+    markDone: 'סמן כבוצע', doneBtn: 'בוצע', notDoneBtn: 'בטל ביצוע', delete: 'מחק', doneBy: 'בוצע על ידי {name}',
     confirmDeleteTask: 'למחוק את המשימה הזו?', taskDeleted: 'המשימה נמחקה.',
     newTask: 'משימה חדשה', editTask: 'עריכת משימה', saveChanges: 'שמור שינויים',
     cancel: 'ביטול', edit: 'ערוך', taskUpdated: 'השינויים נשמרו. לא נשלחה התראה',
@@ -875,7 +884,7 @@ function taskCardHtml(task, occurrenceDueAt) {
       </div>
     </div>
     <div class="task-actions">
-      ${(isAdmin() || task.assigneeIds.includes(me.id)) ? `<button class="action-btn done-btn ${task.done ? 'on' : ''}" data-done="${task.id}">${icon('check')}${esc(task.done ? t('notDoneBtn') : t('doneBtn'))}</button>` : ''}
+      ${(isAdmin() || task.assigneeIds.includes(me.id)) ? `<button class="action-btn done-btn" data-done="${task.id}">${task.done ? '' : icon('check')}${esc(task.done ? t('notDoneBtn') : t('doneBtn'))}</button>` : ''}
       ${multi && !task.done && !claimer && task.assigneeIds.includes(me.id) ? `<button class="action-btn claim-btn" data-claim="${task.id}">🙋 ${esc(t('claimBtn'))}</button>` : ''}
       ${multi && !task.done && claimer && claimer.id === me.id ? `<button class="action-btn claim-btn on" disabled>✓ ${esc(t('claimBtn'))}</button>` : ''}
       ${multi && !task.done && claimer && claimer.id !== me.id ? `<button class="action-btn claim-btn muted" disabled>${avatar(claimer, true)}${esc(t('claimedBy', { name: displayName(claimer) }))}</button>` : ''}

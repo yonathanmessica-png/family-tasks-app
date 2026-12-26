@@ -1032,6 +1032,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         appJsBidi.includes('const bidiText') && appJsBidi.includes('<bdi>')
         && appJsBidi.includes('class="title" dir="auto">${bidiText(task.title)}')
         && appJsBidi.includes('claim-btn on') && appJsBidi.includes('claim-btn muted'));
+      /* Titre hébreu avec chiffre/deux-points : pas de découpe <bdi>
+         (segments inversés), texte brut + dir=auto. Bouton fait :
+         annulation neutre « Annuler / בטל ביצוע », sans coche ni vert. */
+      check('app.js : titre HE non découpé en bidi, annulation neutre',
+        appJsBidi.includes('firstStrong')
+        && appJsBidi.includes("notDoneBtn: 'Annuler'")
+        && appJsBidi.includes("notDoneBtn: 'בטל ביצוע'")
+        && !appJsBidi.includes("notDoneBtn: 'לא בוצע'")
+        && appJsBidi.includes('class="action-btn done-btn" data-done=')
+        && appJsBidi.includes("task.done ? '' : icon('check')"));
     }
 
     /* --- Persistance Postgres simulée (faux pool, aucun réseau) --- */

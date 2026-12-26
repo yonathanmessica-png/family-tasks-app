@@ -161,8 +161,6 @@ bdi{unicode-bidi:isolate}
 .action-btn.done-btn{background:#fff;border-color:var(--line-strong);color:var(--ink);
   flex:1;justify-content:center;min-width:120px}
 .action-btn.done-btn:active{background:var(--bg)}
-.action-btn.done-btn.on{background:var(--ok);border-color:var(--ok);color:#fff}
-.action-btn.done-btn.on:active{background:#256a4c}
 .action-btn.danger{color:var(--danger-ink)}
 .iconbtn{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;
   background:#fff;border:1px solid var(--line);border-radius:11px;cursor:pointer;color:var(--muted)}
