@@ -43,7 +43,7 @@ async function loadDb() {
   if (!db || typeof db !== 'object') {
     db = { users: [], tasks: [], sessions: [], pushSubs: [], inviteCode: null, vapid: null };
   }
-  db.users ||= []; db.tasks ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {};
+  db.users ||= []; db.tasks ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {}; db.activationLog ||= {};
   for (const u of db.users) u.language = normLang(u.language);
   if (!db.inviteCode) db.inviteCode = crypto.randomBytes(4).toString('hex').toUpperCase();
   if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
@@ -270,6 +270,13 @@ function recordPushAttempt(userId, context, entry) {
     console.log(`[push] ${when} ${context} -> ${user?.username || userId} : ${entry.status}, ${entry.sent}/${entry.devices} appareil(s)${entry.errors?.length ? ', erreurs ' + entry.errors.map((e) => e.statusCode || e.message).join(',') : ''}.`);
   }
 }
+function recordActivation(user, entry) {
+  db.activationLog[user.id] = { at: Date.now(), ...entry };
+  console.log(`[activation] ${new Date().toISOString()} ${user.username} étape=${entry.step} statut=${entry.status}` +
+    (entry.errorName ? ` erreur=${entry.errorName}: ${entry.errorMessage || ''}` : '') +
+    (entry.permission ? ` permission=${entry.permission}` : '') +
+    (entry.devices !== undefined ? ` appareils=${entry.devices}` : ''));
+}
 async function pushToUsers(userIds, payload, context = 'push') {
   const result = { sent: 0, failed: 0, devices: 0, removed: 0, errors: [], perUser: {} };
   for (const userId of [...new Set(userIds)]) {
@@ -425,6 +432,7 @@ async function api(req, res, url) {
         if (isAdmin(me) || u.id === me.id) {
           base.pushDevices = db.pushSubs.filter((sub) => sub.userId === u.id).length;
           base.lastPush = db.pushLog[u.id] || null;
+          base.lastActivation = db.activationLog[u.id] || null;
         }
         return base;
       }),
@@ -485,6 +493,7 @@ async function api(req, res, url) {
     db.sessions = db.sessions.filter((s) => s.userId !== target.id);
     db.pushSubs = db.pushSubs.filter((s) => s.userId !== target.id);
     delete db.pushLog[target.id];
+    delete db.activationLog[target.id];
     await saveDb(); return sendJson(res, 200, { ok: true });
   }
 
@@ -560,8 +569,26 @@ async function api(req, res, url) {
       vapidPublicKey: String(body.vapidPublicKey || ''),
       createdAt: Date.now(),
     });
+    const devices = db.pushSubs.filter((s) => s.userId === me.id).length;
+    recordActivation(me, { step: 'subscribe-server', status: 'ok', devices });
     await saveDb();
-    return sendJson(res, 200, { ok: true, devices: db.pushSubs.filter((s) => s.userId === me.id).length });
+    return sendJson(res, 200, { ok: true, devices });
+  }
+  /* Journal d'activation : le téléphone rapporte chaque étape de
+     « Activer / réparer les notifications » (succès ou échec + nom
+     d'erreur), visible par les admins dans l'onglet Famille. Sans ça,
+     un échec sur le téléphone d'Ella restait invisible côté serveur. */
+  if (p === '/api/push/activation-log' && method === 'POST') {
+    recordActivation(me, {
+      step: String(body.step || 'inconnu').slice(0, 40),
+      status: body.status === 'ok' ? 'ok' : 'error',
+      errorName: String(body.errorName || '').slice(0, 60) || null,
+      errorMessage: String(body.errorMessage || '').slice(0, 240) || null,
+      permission: String(body.permission || '').slice(0, 20) || null,
+      standalone: body.standalone === true,
+    });
+    await saveDb();
+    return sendJson(res, 200, { ok: true });
   }
   if (p === '/api/push/test' && method === 'POST') {
     const result = await pushToUsers([me.id], (recipient) => {

@@ -209,6 +209,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('diagnostic : dernier envoi Ella = rappel, aucun appareil',
       diag2.json.users.find((u) => u.id === ellaId).lastPush?.context === 'rappel-rappel');
 
+    /* --- Journal d'activation notifications --- */
+    const actFail = await req('/api/push/activation-log', {
+      method: 'POST', token: await (async () => (await req('/api/login', { method: 'POST', body: { username: 'ella', password: 'secret3' } })).json.token)(),
+      body: { step: 'subscribe', status: 'error', errorName: 'NotAllowedError', errorMessage: 'permission denied', permission: 'denied', standalone: false },
+    });
+    check('activation-log : échec accepté', actFail.status === 200 && actFail.json.ok === true);
+    const diagAct = await req('/api/users', { token: adminToken });
+    const ellaAct = diagAct.json.users.find((u) => u.id === ellaId).lastActivation;
+    check('diagnostic admin : dernière activation Ella = échec subscribe NotAllowedError',
+      ellaAct?.status === 'error' && ellaAct?.step === 'subscribe' && ellaAct?.errorName === 'NotAllowedError' && ellaAct?.at > 0,
+      JSON.stringify(ellaAct));
+    const actNoAuth = await req('/api/push/activation-log', { method: 'POST', body: { step: 'subscribe', status: 'error' } });
+    check('activation-log : refusé sans connexion', actNoAuth.status === 401);
+    const yairActView = await req('/api/users', { token: yairToken });
+    check('diagnostic activation : un normal ne voit pas celui des autres',
+      yairView.json.users.find((u) => u.id === ellaId).lastActivation === undefined);
+    check('abonnement réussi journalisé comme activation ok',
+      diagAct.json.users.find((u) => u.id === yairId).lastActivation?.status === 'ok' &&
+      diagAct.json.users.find((u) => u.id === yairId).lastActivation?.step === 'subscribe-server');
+
     const delAdmin = await req('/api/tasks/' + taskId, { method: 'DELETE', token: adminToken });
     check('admin peut supprimer', delAdmin.status === 200);
 

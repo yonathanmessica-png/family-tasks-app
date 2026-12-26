@@ -72,6 +72,28 @@ const STR = {
     diagLastNoDevice: 'Dernier envoi : ⚠️ aucun appareil le {when}',
     diagNever: 'Aucun envoi de notification pour le moment.',
     diagContext: '({context})',
+    diagActivationOk: 'הפעלה אחרונה: ✅ הצליחה ב-{when}',
+    diagActivationErr: 'הפעלה אחרונה: ❌ נכשלה ב-{when}, שלב « {step} »{detail}',
+    stepPermission: 'אישור', stepSw: 'הכנה (service worker)',
+    stepSubscribe: 'רישום הטלפון', stepServer: 'רישום בשרת',
+    stepTest: 'התראת בדיקה', stepUnsupported: 'דפדפן לא תומך',
+    actFail: '❌ נכשל בשלב « {step} »: {name} — {msg}',
+    hintNotAllowed: 'הטלפון סירב. בדוק את התראות Chrome לאתר הזה (מנעול 🔒 ← הרשאות ← התראות ← אפשר) ולילד גם את הגדרות Family Link של ההורה.',
+    hintAbort: 'שירות ההתראות של Google לא ענה (לרוב Family Link, סוללה או רשת). נסה שוב בעוד דקה, טלפון פתוח, אפליקציה פתוחה.',
+    hintInvalidState: 'מנוי ישן לא תואם. נסה שוב: האפליקציה מנקה ומחדשת את המנוי.',
+    hintGeneric: 'נסה שוב, ואם זה ממשיך שלח צילום מסך של ההודעה המלאה הזו.',
+    actScreenshot: '📸 אם זה עדיין תקוע, שלח צילום מסך של כל המסך הזה: השלב והשגיאה כתובים בו.',
+    diagActivationOk: 'Dernière activation : ✅ réussie le {when}',
+    diagActivationErr: 'Dernière activation : ❌ échec le {when}, étape « {step} »{detail}',
+    stepPermission: 'autorisation', stepSw: 'préparation (service worker)',
+    stepSubscribe: 'abonnement du téléphone', stepServer: 'enregistrement sur le serveur',
+    stepTest: 'notification de test', stepUnsupported: 'navigateur non compatible',
+    actFail: '❌ Échec à l’étape « {step} » : {name} — {msg}',
+    hintNotAllowed: 'Le téléphone a refusé. Vérifie les notifications de Chrome pour ce site (cadenas 🔒 → Autorisations → Notifications → Autoriser) et, pour un enfant, les réglages Family Link du parent.',
+    hintAbort: 'Le service de notifications de Google n’a pas répondu (souvent Family Link, batterie ou réseau). Réessaie dans une minute, téléphone déverrouillé, appli ouverte.',
+    hintInvalidState: 'Ancien abonnement incompatible. Réessaie : l’appli nettoie et refait l’abonnement.',
+    hintGeneric: 'Réessaie, et si ça persiste envoie une capture de ce message complet.',
+    actScreenshot: '📸 Si ça bloque encore, envoie une capture de tout cet écran : l’étape et l’erreur y sont écrites.',
     familyTitle: 'La famille', you: '(toi)', remove: 'Retirer',
     addMemberTitle: '➕ Ajouter un membre',
     addMemberNote: 'Crée le compte pour Maman, Yair ou Ella, choisis sa langue, puis donne-lui son identifiant et son mot de passe.',
@@ -743,16 +765,31 @@ function pushDiagHtml(u) {
     last = t('diagLastFailed', { when, detail: codes ? ' (' + codes + ')' : '' });
   } else if (u.lastPush?.status === 'no-device') last = t('diagLastNoDevice', { when });
   const devices = u.pushDevices > 0 ? t('diagDevices', { n: u.pushDevices }) : t('diagNoDevice');
-  return `<div class="meta">${esc(devices)}<br>${esc(last)}${u.lastPush?.context ? ' ' + esc(t('diagContext', { context: u.lastPush.context })) : ''}</div>`;
+  let activation = '';
+  if (u.lastActivation) {
+    const awhen = new Date(u.lastActivation.at).toLocaleString(locale(), {
+      day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem',
+    });
+    activation = u.lastActivation.status === 'ok'
+      ? '<br>' + esc(t('diagActivationOk', { when: awhen }))
+      : '<br>' + esc(t('diagActivationErr', {
+          when: awhen, step: stepLabel(u.lastActivation.step),
+          detail: u.lastActivation.errorName ? ' (' + u.lastActivation.errorName + ')' : '',
+        }));
+  }
+  return `<div class="meta">${esc(devices)}<br>${esc(last)}${u.lastPush?.context ? ' ' + esc(t('diagContext', { context: u.lastPush.context })) : ''}${activation}</div>`;
 }
 function renderFamily() {
   const el = document.getElementById('tab-content');
   el.innerHTML = `
     <h2>${t('familyTitle')}</h2>
     ${users.map((u) => `<div class="card member">
-      ${avatar(u)}
-      <div class="grow"><div class="name">${esc(u.name)} ${u.id === me.id ? t('you') : ''}</div>
-      <div class="user" dir="ltr">@${esc(u.username)}</div>${pushDiagHtml(u)}</div>
+      <div class="member-main">
+        ${avatar(u)}
+        <div class="grow"><div class="name">${esc(u.name)} ${u.id === me.id ? t('you') : ''}</div>
+        <div class="user" dir="ltr">@${esc(u.username)}</div>
+        <div data-diag="${u.id}">${pushDiagHtml(u)}</div></div>
+      </div>
       ${memberControls(u)}
     </div>`).join('')}
     <div class="card">
@@ -867,6 +904,46 @@ function keyMatches(sub, publicKey) {
 }
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const deniedHelp = () => t(isIOS ? 'deniedIos' : 'deniedAndroid');
+const STEP_KEYS = {
+  permission: 'stepPermission', 'service-worker': 'stepSw', subscribe: 'stepSubscribe',
+  'subscribe-server': 'stepServer', test: 'stepTest', unsupported: 'stepUnsupported',
+};
+const stepLabel = (step) => t(STEP_KEYS[step] || 'stepSubscribe');
+function errHint(err) {
+  if (!err) return t('hintGeneric');
+  if (err.name === 'NotAllowedError') return t('hintNotAllowed');
+  if (err.name === 'AbortError') return t('hintAbort');
+  if (err.name === 'InvalidStateError') return t('hintInvalidState');
+  return t('hintGeneric');
+}
+/* Chaque étape d'activation est rapportée au serveur (succès ou échec +
+   nom d'erreur) : visible par les admins dans le diagnostic Famille. */
+function reportActivation(step, status, err) {
+  if (!token) return;
+  api('/api/push/activation-log', {
+    method: 'POST',
+    body: {
+      step, status,
+      errorName: err?.name || null,
+      errorMessage: err?.message || null,
+      permission: 'Notification' in window ? Notification.permission : null,
+      standalone: isStandalone,
+    },
+  }).catch(() => {});
+}
+function tagged(step, err) { err.step = step; return err; }
+/* Après activation, rafraîchir les lignes de diagnostic sur place
+   (sans re-rendre la page, pour garder les étapes visibles). */
+async function refreshDiagnostics() {
+  try {
+    const u = await api('/api/users');
+    users = u.users; inviteCode = u.inviteCode;
+    document.querySelectorAll('[data-diag]').forEach((el) => {
+      const user = userById(el.dataset.diag);
+      if (user) el.innerHTML = pushDiagHtml(user);
+    });
+  } catch (_) {}
+}
 
 function pushStep(text, kind = 'info') {
   const box = document.getElementById('push-steps');
@@ -907,13 +984,18 @@ async function syncSubscription(reg, publicKey) {
       if (err.name === 'InvalidStateError') {
         const old = await reg.pushManager.getSubscription();
         if (old) await old.unsubscribe().catch(() => {});
-        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) });
-      } else throw err;
+        try {
+          sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) });
+        } catch (err2) { throw tagged('subscribe', err2); }
+      } else throw tagged('subscribe', err);
     }
   }
-  const data = await api('/api/push/subscribe', {
-    method: 'POST', body: { subscription: sub.toJSON(), vapidPublicKey: publicKey },
-  });
+  let data;
+  try {
+    data = await api('/api/push/subscribe', {
+      method: 'POST', body: { subscription: sub.toJSON(), vapidPublicKey: publicKey },
+    });
+  } catch (err) { throw tagged('subscribe-server', err); }
   return { sub, devices: data.devices };
 }
 function describePushResult(data) {
@@ -945,27 +1027,48 @@ async function enablePush(e) {
   const btn = e?.currentTarget;
   clearPushSteps();
   setBusy(btn, true, t('activating'));
+  let step = 'unsupported';
   try {
     if (!pushSupported()) {
+      reportActivation('unsupported', 'error', new Error(isIOS && !isStandalone ? 'iPhone non installé' : 'PushManager absent'));
       pushStep(isIOS && !isStandalone ? t('pushIosStep') : t('pushUnsupported'), 'warn');
       return;
     }
+    step = 'permission';
     pushStep(t('step1'));
     const permission = await Notification.requestPermission();
-    if (permission !== 'granted') { pushStep('🔕 ' + deniedHelp(), 'warn'); return; }
+    if (permission !== 'granted') {
+      reportActivation('permission', 'error', new Error('permission=' + permission));
+      pushStep('🔕 ' + deniedHelp(), 'warn');
+      return;
+    }
     pushStep(t('step1ok'), 'ok');
+    step = 'service-worker';
     pushStep(t('step2'));
-    const reg = await swReady();
+    let reg;
+    try { reg = await swReady(); } catch (err) { throw tagged('service-worker', err); }
     pushStep(t('step2ok'), 'ok');
+    step = 'subscribe';
     pushStep(t('step3'));
-    const { publicKey } = await api('/api/push/public-key');
+    let publicKey;
+    try { ({ publicKey } = await api('/api/push/public-key')); }
+    catch (err) { throw tagged('subscribe-server', err); }
     const { devices } = await syncSubscription(reg, publicKey);
     pushStep(t('step3ok', { n: devices }), 'ok');
+    await refreshDiagnostics();
+    step = 'test';
     pushStep(t('step4'));
     const data = await api('/api/push/test', { method: 'POST', body: {} });
+    if (!data.sent) reportActivation('test', 'error', new Error('sent=0 devices=' + data.devices));
     pushStep(describePushResult(data), data.sent ? 'ok' : 'warn');
+    await refreshDiagnostics();
   } catch (err) {
-    pushStep(t('pushEnableFailed', { msg: err.message }), 'err');
+    const failedStep = err.step || step;
+    reportActivation(failedStep, 'error', err);
+    pushStep(t('actFail', { step: stepLabel(failedStep), name: err.name || 'Error', msg: err.message || '' }), 'err');
+    pushStep(errHint(err), 'warn');
+    pushStep(t('actScreenshot'), 'info');
+    await refreshDiagnostics();
   } finally { setBusy(btn, false); updatePushStatus(); }
 }
 async function testPush(e) {
@@ -987,9 +1090,13 @@ async function testPush(e) {
       } else { pushStep(t('pushOutdatedTest'), 'warn'); return; }
     }
     const data = await api('/api/push/test', { method: 'POST', body: {} });
+    if (!data.sent) reportActivation('test', 'error', new Error('sent=0 devices=' + data.devices));
     pushStep(describePushResult(data), data.sent ? 'ok' : 'warn');
+    await refreshDiagnostics();
   } catch (err) {
-    pushStep(t('testImpossible', { msg: err.message }), 'err');
+    reportActivation(err.step || 'test', 'error', err);
+    pushStep(t('actFail', { step: stepLabel(err.step || 'test'), name: err.name || 'Error', msg: err.message || '' }), 'err');
+    pushStep(errHint(err), 'warn');
   } finally { setBusy(btn, false); updatePushStatus(); }
 }
 
