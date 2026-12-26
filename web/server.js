@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-72';
+const APP_VERSION = '2026-12-26-73';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -44,7 +44,7 @@ async function loadDb() {
   if (!db || typeof db !== 'object') {
     db = { users: [], tasks: [], sessions: [], pushSubs: [], inviteCode: null, vapid: null };
   }
-  db.users ||= []; db.tasks ||= []; db.shopping ||= []; db.exams ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {}; db.activationLog ||= {}; db.locations ||= {}; db.locationRequests ||= []; db.weatherAlerts ||= {};
+  db.users ||= []; db.tasks ||= []; db.shopping ||= []; db.exams ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {}; db.activationLog ||= {}; db.locations ||= {}; db.locationRequests ||= []; db.weatherAlerts ||= {}; db.homeworkLateAlerts ||= {};
   for (const u of db.users) u.language = normLang(u.language);
   migrateUserOrderAndColors();
   restoreOwnerAdmin(db);
@@ -341,6 +341,9 @@ const STR = {
     locSharedBody: (name) => `${name} a partagé sa position. Ouvre HomeFlow pour la voir sur la carte.`,
     weatherTitle: 'HomeFlow — Pluie aujourd’hui',
     weatherBody: 'Il va pleuvoir aujourd’hui à Tel Aviv. Prends un parapluie !',
+    lateHomeworkTitle: 'HomeFlow — Devoir urgent pas encore fait',
+    lateHomeworkBody: (name, subject, when) => `${name} n’a pas encore coché fait son devoir urgent de ${subject} pour ${when}.`,
+    lateHomeworkWhen: (days) => days === 0 ? 'aujourd’hui' : 'demain',
     forNames: (names) => `pour ${names || 'la famille'}`,
     doneBy: (name) => `fait par ${name}`,
   },
@@ -390,6 +393,9 @@ const STR = {
     locSharedBody: (name) => `${name} שיתף/ה את המיקום. פתח/י את HomeFlow כדי לראות אותו על המפה.`,
     weatherTitle: 'HomeFlow — גשם היום',
     weatherBody: 'היום צפוי גשם בתל אביב. קח/י מטרייה!',
+    lateHomeworkTitle: 'HomeFlow — עבודת בית דחופה עוד לא בוצעה',
+    lateHomeworkBody: (name, subject, when) => `${name} עוד לא סימן/ה שבוצעה עבודת הבית הדחופה ב${subject} ל${when}.`,
+    lateHomeworkWhen: (days) => days === 0 ? 'היום' : 'מחר',
     forNames: (names) => `עבור ${names || 'המשפחה'}`,
     doneBy: (name) => `בוצע על ידי ${name}`,
   },
@@ -1320,7 +1326,7 @@ async function fetchTelAvivWeather(dateKey) {
 let checkingWeather = false;
 async function checkWeatherAlert(now = Date.now()) {
   if (checkingWeather || !db || !isWeatherAlertDue(now)) return false;
-  db.weatherAlerts ||= {};
+  db.weatherAlerts ||= {}; db.homeworkLateAlerts ||= {};
   const dateKey = weatherDateKey(now);
   const state = db.weatherAlerts[dateKey] || {};
   if (state.done) return false;
@@ -1365,6 +1371,87 @@ async function checkWeatherAlert(now = Date.now()) {
   }
 }
 
+
+/* ---------------- Alerte retard devoirs urgents (demande יונתן 2026-12-26) ----------------
+   Aucun onglet : chaque jour à 19:00 Asia/Jerusalem, si un devoir
+   urgent à rendre (עבודת בית להגשה, type homework — jamais un
+   contrôle) pour aujourd'hui ou demain n'est pas coché « fait »,
+   les admins (Yonathan et Deborah) reçoivent une alerte push dans
+   leur langue. Dédoublonnage persistant par devoir et par jour dans
+   db.homeworkLateAlerts : une seule alerte par devoir par soir. */
+function isHomeworkLateAlertDue(now = Date.now()) {
+  const p = tzParts(now);
+  const mins = p.hour * 60 + p.minute;
+  /* Fenêtre 19:00–21:30 : rattrapage si le serveur dormait à 19:00,
+     mais jamais tard le soir / la nuit. */
+  return mins >= 19 * 60 && mins <= 21 * 60 + 30;
+}
+function homeworkLateRecipients(users) {
+  return (users || []).filter((u) => u && isAdmin(u));
+}
+/* Candidats : type homework seulement, pas fait, date = aujourd'hui
+   ou demain (heure d'Israël). Retourne {exam, days} (0 ou 1). */
+function lateHomeworkCandidates(exams, now = Date.now()) {
+  const p = tzParts(now);
+  const key = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const today = key(p.year, p.month, p.day);
+  const t = addDaysYmd(p.year, p.month, p.day, 1);
+  const tomorrow = key(t.year, t.month, t.day);
+  const out = [];
+  for (const exam of exams || []) {
+    if (!exam || exam.type !== 'homework' || exam.done) continue;
+    if (exam.date === today) out.push({ exam, days: 0 });
+    else if (exam.date === tomorrow) out.push({ exam, days: 1 });
+  }
+  return out;
+}
+let checkingHomeworkLate = false;
+async function checkHomeworkLateAlert(now = Date.now()) {
+  if (checkingHomeworkLate || !db || !isHomeworkLateAlertDue(now)) return false;
+  db.homeworkLateAlerts ||= {};
+  const dateKey = weatherDateKey(now);
+  const candidates = lateHomeworkCandidates(db.exams, now)
+    .filter(({ exam }) => !db.homeworkLateAlerts[`${exam.id}|${dateKey}`]?.done
+      && !(db.homeworkLateAlerts[`${exam.id}|${dateKey}`]?.nextRetryAt > now));
+  if (!candidates.length) return false;
+  checkingHomeworkLate = true;
+  let changed = false;
+  try {
+    const targets = homeworkLateRecipients(db.users).map((u) => u.id);
+    for (const { exam, days } of candidates) {
+      if (exam.translationPending?.length && await ensureExamTranslations(exam, { force: true })) changed = true;
+      const stateKey = `${exam.id}|${dateKey}`;
+      const state = db.homeworkLateAlerts[stateKey] || {};
+      const result = await pushToUsers(targets, (recipient) => {
+        const l = normLang(recipient?.language);
+        const child = db.users.find((u) => u.id === exam.childId);
+        const subject = (exam.subjects && exam.subjects[l]) || exam.subject;
+        return { title: t(l, 'lateHomeworkTitle'),
+          body: STR[l].lateHomeworkBody(displayName(child, l), subject, STR[l].lateHomeworkWhen(days)),
+          url: '/', tag: 'homework-late-' + exam.id + '-' + dateKey };
+      }, 'alerte-retard-devoir');
+      const attempts = (state.attempts || 0) + 1;
+      if (result.sent > 0 || attempts >= 3) {
+        db.homeworkLateAlerts[stateKey] = { done: true, checkedAt: now, days,
+          sent: result.sent, devices: result.devices, attempts };
+        console.log(`[alerte-retard] devoir urgent ${exam.id} pour ${days === 0 ? "aujourd'hui" : 'demain'} non fait : ` +
+          `alerte envoyée à ${result.sent}/${result.devices} appareil(s) admin(s).`);
+      } else {
+        db.homeworkLateAlerts[stateKey] = { ...state, days, attempts,
+          lastAttemptAt: now, nextRetryAt: now + 20 * 60000, sent: 0, devices: result.devices };
+        console.log(`[alerte-retard] devoir urgent ${exam.id} : aucun appareil admin joignable, nouvel essai dans 20 min.`);
+      }
+      changed = true;
+    }
+    return changed;
+  } catch (e) {
+    console.error('checkHomeworkLateAlert', e);
+    return changed;
+  } finally {
+    checkingHomeworkLate = false;
+  }
+}
+
 /* Rappels programmés : vérification périodique côté serveur.
    Un rappel n'est marqué envoyé que si au moins un appareil l'a reçu.
    Sans appareil abonné ou en cas d'échec, on réessaie avec un délai
@@ -1380,6 +1467,7 @@ async function checkReminders() {
     let changed = rollRecurringTasks(now);
     if (clearShoppingOnFriday(now)) changed = true;
     if (await checkWeatherAlert(now)) changed = true;
+    if (await checkHomeworkLateAlert(now)) changed = true;
     for (const task of db.tasks) {
       if (task.translationPending?.length && await ensureTaskTranslations(task)) changed = true;
     }
@@ -2230,4 +2318,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles };
+module.exports = { isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles };

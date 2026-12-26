@@ -1371,6 +1371,45 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         && serverSrc.includes('db.weatherAlerts[dateKey]') && serverSrc.includes('weather-umbrella-'));
     }
 
+
+    /* --- Alerte retard devoirs urgents 19:00 (simulée) --- */
+    {
+      const { isHomeworkLateAlertDue, homeworkLateRecipients,
+        lateHomeworkCandidates } = require('./server');
+      const atJerusalem = (iso) => Date.parse(iso);
+      check('alerte retard : pas avant 19:00 Israël', isHomeworkLateAlertDue(atJerusalem('2026-12-27T18:59:00+02:00')) === false);
+      check('alerte retard : due à 19:00 Israël', isHomeworkLateAlertDue(atJerusalem('2026-12-27T19:00:00+02:00')) === true);
+      check('alerte retard : rattrapage jusqu’à 21:30, pas la nuit',
+        isHomeworkLateAlertDue(atJerusalem('2026-12-27T21:30:00+02:00')) === true
+        && isHomeworkLateAlertDue(atJerusalem('2026-12-27T23:00:00+02:00')) === false);
+      const family = [
+        { id: '1', username: 'yonathan', nameFr: 'Yonathan', role: 'admin' },
+        { id: '2', username: 'deborah', nameFr: 'Deborah', role: 'admin' },
+        { id: '3', username: 'ella', nameFr: 'Ella', role: 'normal' },
+        { id: '4', username: 'yair', nameFr: 'Yair', role: 'normal' },
+      ];
+      check('alerte retard : admins seulement (Yonathan + Deborah)',
+        homeworkLateRecipients(family).map((u) => u.id).join(',') === '1,2');
+      const now = atJerusalem('2026-12-27T19:00:00+02:00');
+      const exams = [
+        { id: 'a', type: 'homework', date: '2026-12-27', done: false }, // aujourd'hui
+        { id: 'b', type: 'homework', date: '2026-12-28', done: false }, // demain
+        { id: 'c', type: 'exam', date: '2026-12-28', done: false },     // contrôle : exclu
+        { id: 'd', type: 'homework', date: '2026-12-28', done: true },  // fait : exclu
+        { id: 'e', type: 'homework', date: '2026-12-30', done: false }, // plus tard : exclu
+        { id: 'f', type: 'homework', date: '2026-12-26', done: false }, // passé : exclu
+      ];
+      const cands = lateHomeworkCandidates(exams, now);
+      check('alerte retard : devoirs urgents aujourd’hui/demain non faits seulement, contrôles exclus',
+        cands.map((c) => `${c.exam.id}:${c.days}`).join(',') === 'a:0,b:1');
+      const serverSrc = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+      check('alerte retard : textes FR/HE + dédoublonnage par devoir/jour',
+        serverSrc.includes('Devoir urgent pas encore fait')
+        && serverSrc.includes('עבודת בית דחופה עוד לא בוצעה')
+        && serverSrc.includes('db.homeworkLateAlerts[stateKey]')
+        && serverSrc.includes('homework-late-'));
+    }
+
     /* --- Persistance Postgres simulée (faux pool, aucun réseau) --- */
     const { createPostgresStore, createSaver } = require('./storage');
     const rows = new Map();
