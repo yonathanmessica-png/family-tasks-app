@@ -392,3 +392,11 @@ nav.tabs button{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ell
 .loc-request-from{font-weight:700;color:var(--navy);font-size:16.5px;margin:0 0 14px}
 nav.tabs button{font-size:10.5px}
 nav.tabs button .ico svg{width:21px;height:21px}
+
+/* Paramètres accordéon (proposition 8 validée) : un profil ouvert à la fois */
+.member-accordion{padding:0;overflow:hidden}
+.member-summary{width:100%;display:flex;align-items:center;gap:12px;padding:14px 16px;border:0;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.member-summary .grow{flex:1;min-width:0;display:flex;flex-direction:column}
+.member-chevron{flex:0 0 auto;width:34px;height:34px;border-radius:50%;background:#eef5fc;color:var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;line-height:1}
+.member-details{padding:0 16px 16px}
+.member-details .diag{margin-top:0}

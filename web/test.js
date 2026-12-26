@@ -891,6 +891,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && legacy.shopping[1].imageUrl === null && validProductImageUrl('data:image/png;base64,AAAA') === null
       && !!dictionaryProductPhoto({ name: 'Milky différentes saveurs' })
       && dictionaryProductPhoto({ name: 'תותים' }).includes('Three_Strawberries_on_White')
+      && dictionaryProductPhoto({ name: 'לחם המבורגר' }).includes('hamburgerbrodje-sesam')
       && !dictionaryProductPhoto({ name: 'תותים' }).includes('Strawberries.jpg/1280px'));
     check('app.js/css : petite vignette produit 44px, lazy, onerror retire, rond 30px inchangé',
       appJs.text.includes('shop-product-photo') && appJs.text.includes('loading="lazy"')
@@ -1221,7 +1222,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && (appJs.text.match(/membersPhotosTitle:/g) || []).length === 2
       && appJs.text.includes('photoControlsHtml(u)')
       && appJs.text.includes('id="add-member"')
-      && appJs.text.includes('data-remove='));
+      && appJs.text.includes('data-remove=')
+      && appJs.text.includes('data-member-toggle=')
+      && appJs.text.includes('openMemberId === b.dataset.memberToggle ? null : b.dataset.memberToggle')
+      && appJs.text.includes('aria-expanded="${open}"')
+      && stylesCss.text.includes('.member-accordion{padding:0'));
 
     /* Ordre barre du bas exact (יונתן 2026-12-26 20:20) :
        hébreu RTL de droite à gauche משימות, לוח שנה, מבחנים, הוסף,

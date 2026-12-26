@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-91';
+const APP_VERSION = '2026-12-26-92';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -658,7 +658,8 @@ function shopCategory(name, requested) {
   return 'other';
 }
 /* Photos produits (יונתן 2026-12-26 22:40, maquette petites vignettes
-   validée ; 22:44 fond blanc TOUJOURS, fraises catastrophiques remplacées) :
+   validée ; 22:44 fond blanc TOUJOURS, fraises catastrophiques remplacées ;
+   22:48 pain hamburger doré au sésame bien visible, pas blanc sur blanc) :
    uniquement des packshots / photos sur fond blanc, affichés en
    object-fit:contain sur fond blanc. On ne stocke JAMAIS l'image en base, seulement une petite
    URL https. Dictionnaire produits connus d'abord (dont les 5 articles
@@ -666,7 +667,7 @@ function shopCategory(name, requested) {
    liste blanche, correspondance de nom exigée), cache borné d'URL,
    repli sans photo si rien de fiable. */
 const PRODUCT_PHOTO_DICT = [
-  [/לחם\s*(ה)?מבורגר|hamburger\s*bun|pain\s*(à|a)?\s*hamburger|burger\s*bun/, 'https://bakkerijkamstra.nl/wp-content/uploads/2019/05/902-zak.jpg'],
+  [/לחם\s*(ה)?מבורגר|hamburger\s*bun|pain\s*(à|a)?\s*hamburger|burger\s*bun/, 'https://cdn.prod.website-files.com/64ba6d1f4b0c2ac2a461ce84/653f708d45452251b58bc15c_hamburgerbrodje-sesam.webp'],
   [/milky|מילקי/, 'https://d25t2285lxl5rf.cloudfront.net/images/dishes/a435e12d-08c9-40af-91a6-ea07bf9cf8c5.jpg'],
   [/קוטג|cottage/, 'https://m.pricez.co.il/ProductPictures/7290004127077.jpg'],
   [/בננה|banane|banana/, 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1c/Bananas_white_background.jpg/960px-Bananas_white_background.jpg'],

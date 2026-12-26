@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-91';
+const APP_VERSION = '2026-12-26-92';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -400,6 +400,7 @@ let tab = new URLSearchParams(location.search).get('tab') === 'localisation' ? '
 let calWeekOffset = 0, calSelected = null;
 let calView = 'week', calMonthOffset = 0, calSelectedDay = null;
 let authMode = 'login';
+let openMemberId = null; // Paramètres accordéon : un seul profil ouvert à la fois
 let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; if (me) render(); });
 
@@ -2032,15 +2033,15 @@ function renderFamily() {
   el.innerHTML = `
     <h2>${t('profileTitle')}</h2>
     <h3 class="shop-store-title">${esc(t('membersPhotosTitle'))}</h3>
-    ${users.map((u) => `<div class="card member">
-      <div class="member-main">
+    ${users.map((u) => { const open = openMemberId === u.id; return `<div class="card member member-accordion ${open ? 'open' : 'closed'}">
+      <button type="button" class="member-summary" data-member-toggle="${u.id}" aria-expanded="${open}">
         ${avatar(u, false, true, true)}
-        <div class="grow"><div class="name">${esc(realDisplayName(u))} ${u.id === me.id ? t('you') : ''}</div>
-        <div class="user" dir="ltr">@${esc(u.username)}</div>
-        <div data-diag="${u.id}">${pushDiagHtml(u)}</div></div>
-      </div>
-      ${memberControls(u)}
-    </div>`).join('')}
+        <span class="grow"><span class="name">${esc(realDisplayName(u))} ${u.id === me.id ? t('you') : ''}</span>
+        <span class="user" dir="ltr">@${esc(u.username)}</span></span>
+        <span class="member-chevron" aria-hidden="true">${open ? '⌃' : '⌄'}</span>
+      </button>
+      ${open ? `<div class="member-details"><div data-diag="${u.id}">${pushDiagHtml(u)}</div>${memberControls(u)}</div>` : ''}
+    </div>`; }).join('')}
     ${selfSettingsHtml()}
     ${isAdmin() ? `
     <div class="card">
@@ -2061,6 +2062,10 @@ function renderFamily() {
     ${installHelpHtml()}
     <button class="btn ghost" id="logout">${t('logout', { name: displayName(me) })}</button>`;
   bindEyes(); bindInstallBtn(); bindPhotoControls(el);
+  el.querySelectorAll('[data-member-toggle]').forEach((b) => b.addEventListener('click', () => {
+    openMemberId = openMemberId === b.dataset.memberToggle ? null : b.dataset.memberToggle;
+    renderFamily();
+  }));
   el.querySelectorAll('[data-role]').forEach((b) => b.addEventListener('click', async () => {
     const [id, role] = b.dataset.role.split(':');
     const target = userById(id);
