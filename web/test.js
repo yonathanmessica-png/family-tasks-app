@@ -845,6 +845,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('contrôles : jamais pour un parent/admin (modification refusée)', examPatchParent.status === 400);
     check('app.js : pour qui contrôles = enfants non-admin seulement (pas Yonathan/Deborah)',
       appJs.text.includes("users.filter((u) => u.role !== 'admin')"));
+    check('app.js : textes explicatifs inutiles supprimés FR/HE (courses, vides, formulaires)',
+      !appJs.text.includes('Tout le monde peut ajouter ce qui manque')
+      && !appJs.text.includes('Papa vérifiera')
+      && !appJs.text.includes('shopNote') && !appJs.text.includes('manualTitlesNote')
+      && !appJs.text.includes('addMemberNote') && !appJs.text.includes('myLanguageNote')
+      && appJs.text.includes('Rien ne manque, bravo !'));
     const examDelOther = await req('/api/exams/' + exam1.json.exam.id, { method: 'DELETE', token: ellaShopToken });
     check('contrôles : Ella ne peut pas supprimer celui créé par admin', examDelOther.status === 403);
     const examDelOwn = await req('/api/exams/' + examOwn.json.exam.id, { method: 'DELETE', token: yairToken });

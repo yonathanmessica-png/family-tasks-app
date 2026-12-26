@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-33';
+const APP_VERSION = '2026-12-26-34';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) pour que
@@ -17,7 +17,6 @@ const STR = {
     createAdminSub: 'C’est la première fois : tu deviens l’<b>admin</b> de la famille. Tu ajouteras ensuite Maman, Yair, Ella… depuis l’onglet Paramètres.',
     emptyDbWarning: '⚠️ Aucun compte n’existe encore sur le serveur, et la base persistante n’est pas configurée (DATABASE_URL manquant) : les comptes créés ici risquent de disparaître au prochain redéploiement. Configure d’abord la base gratuite Neon dans Render (voir README), puis reviens créer ton compte admin une dernière fois.',
     yourFirstName: 'Ton prénom', firstNameEx: 'Ex. Yonathan', username: 'Identifiant', usernameEx: 'Ex. papa',
-    usernameHint: 'Simple, sans espaces. C’est ce que tu taperas pour te connecter.',
     password: 'Mot de passe', passwordMin: '4 caractères minimum', yourPassword: 'Ton mot de passe',
     createAccount: 'Créer mon compte', login: 'Se connecter', register: 'S’inscrire',
     joinTitle: 'Rejoindre la famille', joinSub: 'Il te faut le <b>code famille</b> donné par un admin (Papa ou Maman).',
@@ -52,7 +51,6 @@ const STR = {
     examUpdated: 'Changements enregistrés.', examDeleted: 'Contrôle supprimé.',
     examConfirmDelete: 'Supprimer ce contrôle ?', examErrSubject: 'Écris la matière.',
     examErrDay: 'Choisis le jour.', examEmptyTitle: 'Aucun contrôle à venir, bravo !',
-    examEmpty: 'Rien de prévu pour le moment.<br>Un מבחן ou un devoir important ? Ajoute-le ici, juste le jour et la matière.',
     examPastTitle: 'Déjà passés', examInDays: 'dans {n} jours', examInOneDay: 'dans 1 jour',
 examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant', examRemD5: '5 jours avant', examRemD4: '4 jours avant', examRemD3: '3 jours avant', examRemD2: '2 jours avant', examRemVeille: '1 jour avant (veille 20h)',
     examUpcomingBadge: '{n} dans les 7 jours',
@@ -63,13 +61,11 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     catDrinks: 'Boissons', catProduce: 'Fruits et légumes', catSnacks: 'Apéro / snacks',
     catDry: 'Thon, pâtes et sec', catMeat: 'Viande', catHousehold: 'Maison', catOther: 'Autre', catDairy: 'Lait et fromage',
     shopEmptyTitle: 'Rien ne manque, bravo !',
-    shopEmpty: 'La liste est vide.<br>Quelque chose manque à la maison ? Ajoute-le ici, Papa vérifiera en faisant les courses.',
     shopAddedBy: 'Ajouté par {name}', shopBoughtBy: 'Acheté par {name}',
     shopAdded: 'Ajouté à la liste de courses.', shopErrName: 'Écris ce qui manque à la maison.',
     shopClearChecked: 'Vider les articles achetés', shopConfirmClear: 'Vider tous les articles déjà achetés ?',
     shopCleared: 'Articles achetés enlevés de la liste.', shopDeleted: 'Article enlevé de la liste.',
     shopConfirmDelete: 'Enlever cet article de la liste ?', shopToBuy: '{n} à acheter',
-    shopNote: 'Tout le monde peut ajouter ce qui manque. Au magasin, coche ce qui est acheté.',
     claimBtn: 'Je m’en occupe', claimedBy: '{name} s’en occupe', claimRelease: 'Je ne m’en occupe plus', claimAssign: 'Assigner à…', claimNobody: 'Personne', claimYou: 'Tu t’en occupes',
     calPrev: 'Semaine précédente', calNext: 'Semaine suivante', calThisWeek: 'Cette semaine', calEmptyDay: 'Rien', calDetail: 'Détail de la tâche', calViewMonth: 'Mois', calViewWeek: 'Semaine', calViewList: 'Liste', calPrevMonth: 'Mois précédent', calNextMonth: 'Mois suivant', calThisMonth: 'Ce mois', calListEmpty: 'Aucune tâche à venir.',
     today: 'Aujourd’hui', tomorrow: 'Demain', overdue: 'En retard', tapToChoose: 'Appuie pour changer',
@@ -79,15 +75,14 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     reminderVeille: 'Veille 20h', reminderMatin: 'Matin 7h',
     tasksTitle: 'Les tâches', todoCount: '{n} à faire',
     emptyTitle: 'Tout est fait, bravo !',
-    emptyTasks: 'Rien à faire ici pour le moment.<br>Une nouvelle tâche ? Onglet <b>Ajouter</b> en bas.',
     markDone: 'Marquer fait', doneBtn: 'Fait', notDoneBtn: 'Pas fait', delete: 'Supprimer', doneBy: 'Fait par {name}',
     confirmDeleteTask: 'Supprimer cette tâche ?', taskDeleted: 'Tâche supprimée.',
     newTask: 'Nouvelle tâche', editTask: 'Modifier la tâche', saveChanges: 'Enregistrer les changements',
     cancel: 'Annuler', edit: 'Modifier', taskUpdated: 'Changements enregistrés. Aucune notification envoyée',
-    whatToDo: 'Quoi faire ?', titleFr: 'Titre en français (corrigeable)', titleHe: 'Titre en hébreu (corrigeable)', manualTitlesNote: 'Admin : corrige les titres FR/HE si la traduction automatique se trompe. Ta correction ne sera jamais écrasée.',
+    whatToDo: 'Quoi faire ?', titleFr: 'Titre en français (corrigeable)', titleHe: 'Titre en hébreu (corrigeable)',
     taskPlaceholder: 'Ex. Devoirs de maths, sortir les poubelles…',
     forWho: 'Pour qui ?', allFamily: 'Toute la famille', when: 'Quand ?',
-    remindersLabel: 'Rappels (choisis-en plusieurs si tu veux)',
+    remindersLabel: 'Rappels',
     checkExact: 'À l’heure même', checkM10: '10 min avant', checkM15: '15 min avant',
     checkM20: '20 min avant', checkM30: '30 min avant', checkHeure: '1 heure avant',
     checkVeille: 'Veille 20h', checkMatin: 'Matin 7h',
@@ -129,12 +124,11 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     actScreenshot: '📸 Si ça bloque encore, envoie une capture de tout cet écran : l’étape et l’erreur y sont écrites.',
     familyTitle: 'La famille', you: '(toi)', remove: 'Retirer',
     addMemberTitle: 'Ajouter un membre',
-    addMemberNote: 'Crée le compte pour Maman, Yair ou Ella, choisis sa langue, puis donne-lui son identifiant et son mot de passe.',
     firstName: 'Prénom', memberUsernameEx: 'Ex. yair', memberPasswordPlaceholder: 'Simple à retenir pour lui/elle',
     role: 'Rôle', roleNormal: 'Normal (enfant)', roleAdmin: '★ Admin (parent)',
     addMember: 'Ajouter le membre', inviteFree: 'Ou inscription libre avec le code famille :',
     onlyAdminsMembers: 'Seuls les admins peuvent ajouter des membres ou changer les rôles.',
-    myLanguage: 'Ma langue', myLanguageNote: 'L’application et les notifications s’afficheront dans cette langue.',
+    myLanguage: 'Ma langue',
     errMemberName: 'Écris son prénom.', errMemberUsername: 'Écris un identifiant, ex. yair.',
     errNoSpace: 'Pas d’espace dans l’identifiant.',
     memberAdded: '{name} ajouté(e). Donne-lui son identifiant « {username} » et son mot de passe.',
@@ -181,7 +175,6 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     createAdminSub: 'זו הפעם הראשונה: אתה הופך ל<b>מנהל</b> של המשפחה. אחר כך תוסיף את אמא, יאיר, אלה… מלשונית ההגדרות.',
     emptyDbWarning: '⚠️ עדיין אין חשבונות בשרת, והמסד הקבוע לא הוגדר (חסר DATABASE_URL): חשבונות שייווצרו כאן עלולים להיעלם בפריסה הבאה. קודם הגדר את מסד Neon החינמי ב-Render (ראה README), ואז חזור ליצור את חשבון המנהל בפעם האחרונה.',
     yourFirstName: 'השם שלך', firstNameEx: 'לדוגמה יונתן', username: 'שם משתמש', usernameEx: 'לדוגמה papa',
-    usernameHint: 'פשוט, בלי רווחים. זה מה שתקליד כדי להתחבר.',
     password: 'סיסמה', passwordMin: 'לפחות 4 תווים', yourPassword: 'הסיסמה שלך',
     createAccount: 'צור את החשבון שלי', login: 'התחבר', register: 'הירשם',
     joinTitle: 'הצטרף למשפחה', joinSub: 'צריך את <b>קוד המשפחה</b> שמנהל נתן לך (אבא או אמא).',
@@ -216,7 +209,6 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     examUpdated: 'השינויים נשמרו.', examDeleted: 'המבחן נמחק.',
     examConfirmDelete: 'למחוק את המבחן הזה?', examErrSubject: 'כתוב את המקצוע.',
     examErrDay: 'בחר את היום.', examEmptyTitle: 'אין מבחנים קרובים, כל הכבוד!',
-    examEmpty: 'אין כלום מתוכנן בינתיים.<br>מבחן או שיעורי בית חשובים? הוסף כאן, רק היום והמקצוע.',
     examPastTitle: 'כבר עברו', examInDays: 'בעוד {n} ימים', examInOneDay: 'בעוד יום אחד',
 examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6 ימים לפני', examRemD5: '5 ימים לפני', examRemD4: '4 ימים לפני', examRemD3: '3 ימים לפני', examRemD2: 'יומיים לפני', examRemVeille: 'יום אחד לפני (ערב לפני 20:00)',
     examUpcomingBadge: '{n} ב-7 הימים הקרובים',
@@ -227,13 +219,11 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     catDrinks: 'שתייה', catProduce: 'פירות וירקות', catSnacks: 'חטיפים',
     catDry: 'טונה, פסטה ויבש', catMeat: 'בשר', catHousehold: 'בית', catOther: 'אחר', catDairy: 'חלב וגבינה',
     shopEmptyTitle: 'לא חסר כלום, כל הכבוד!',
-    shopEmpty: 'הרשימה ריקה.<br>משהו חסר בבית? הוסף אותו כאן, אבא יבדוק בקניות.',
     shopAddedBy: 'נוסף על ידי {name}', shopBoughtBy: 'נקנה על ידי {name}',
     shopAdded: 'נוסף לרשימת הקניות.', shopErrName: 'כתוב מה חסר בבית.',
     shopClearChecked: 'רוקן את מה שנקנה', shopConfirmClear: 'לרוקן את כל המוצרים שכבר נקנו?',
     shopCleared: 'המוצרים שנקנו הוסרו מהרשימה.', shopDeleted: 'המוצר הוסר מהרשימה.',
     shopConfirmDelete: 'להסיר את המוצר הזה מהרשימה?', shopToBuy: '{n} לקנות',
-    shopNote: 'כולם יכולים להוסיף מה שחסר. בחנות, סמן מה שנקנה.',
     claimBtn: 'אני מטפל/ת בזה', claimedBy: '{name} מטפל/ת בזה', claimRelease: 'אני כבר לא מטפל/ת בזה', claimAssign: 'להעביר אל…', claimNobody: 'אף אחד', claimYou: 'אתה מטפל/ת בזה',
     calPrev: 'שבוע קודם', calNext: 'שבוע הבא', calThisWeek: 'השבוע', calEmptyDay: 'אין כלום', calDetail: 'פרטי המשימה', calViewMonth: 'חודש', calViewWeek: 'שבוע', calViewList: 'רשימה', calPrevMonth: 'חודש קודם', calNextMonth: 'חודש הבא', calThisMonth: 'החודש', calListEmpty: 'אין משימות קרובות.',
     today: 'היום', tomorrow: 'מחר', overdue: 'באיחור', tapToChoose: 'לחץ כדי לשנות',
@@ -243,15 +233,14 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     reminderVeille: 'ערב לפני 20:00', reminderMatin: 'בבוקר 7:00',
     tasksTitle: 'המשימות', todoCount: '{n} לביצוע',
     emptyTitle: 'הכול בוצע, כל הכבוד!',
-    emptyTasks: 'אין כאן מה לעשות בינתיים.<br>משימה חדשה? לשונית <b>הוסף</b> למטה.',
     markDone: 'סמן כבוצע', doneBtn: 'בוצע', notDoneBtn: 'לא בוצע', delete: 'מחק', doneBy: 'בוצע על ידי {name}',
     confirmDeleteTask: 'למחוק את המשימה הזו?', taskDeleted: 'המשימה נמחקה.',
     newTask: 'משימה חדשה', editTask: 'עריכת משימה', saveChanges: 'שמור שינויים',
     cancel: 'ביטול', edit: 'ערוך', taskUpdated: 'השינויים נשמרו. לא נשלחה התראה',
-    whatToDo: 'מה צריך לעשות?', titleFr: 'כותרת בצרפתית (ניתן לתקן)', titleHe: 'כותרת בעברית (ניתן לתקן)', manualTitlesNote: 'מנהל: תקן את הכותרות בצרפתית/בעברית אם התרגום האוטומטי טועה. התיקון שלך לא יידרס לעולם.',
+    whatToDo: 'מה צריך לעשות?', titleFr: 'כותרת בצרפתית (ניתן לתקן)', titleHe: 'כותרת בעברית (ניתן לתקן)',
     taskPlaceholder: 'לדוגמה שיעורי בית במתמטיקה, להוציא את הפח…',
     forWho: 'עבור מי?', allFamily: 'כל המשפחה', when: 'מתי?',
-    remindersLabel: 'תזכורות (אפשר לבחור כמה)',
+    remindersLabel: 'תזכורות',
     checkExact: 'בדיוק בזמן', checkM10: '10 דקות לפני', checkM15: '15 דקות לפני',
     checkM20: '20 דקות לפני', checkM30: '30 דקות לפני', checkHeure: 'שעה לפני',
     checkVeille: 'ערב לפני 20:00', checkMatin: 'בבוקר 7:00',
@@ -293,12 +282,11 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     actScreenshot: 'אם זה עדיין תקוע, שלח צילום מסך של כל המסך הזה: השלב והשגיאה כתובים בו.',
     familyTitle: 'המשפחה', you: '(אתה)', remove: 'הסר',
     addMemberTitle: 'הוסף חבר',
-    addMemberNote: 'צור את החשבון לאמא, ליאיר או לאלה, בחר את השפה שלו, ואז תן לו את שם המשתמש והסיסמה.',
     firstName: 'שם', memberUsernameEx: 'לדוגמה yair', memberPasswordPlaceholder: 'קל לזכור עבורו/ה',
     role: 'תפקיד', roleNormal: 'רגיל (ילד)', roleAdmin: '★ מנהל (הורה)',
     addMember: 'הוסף את החבר', inviteFree: 'או הרשמה חופשית עם קוד המשפחה:',
     onlyAdminsMembers: 'רק מנהלים יכולים להוסיף חברים או לשנות תפקידים.',
-    myLanguage: 'השפה שלי', myLanguageNote: 'האפליקציה וההתראות יוצגו בשפה הזו.',
+    myLanguage: 'השפה שלי',
     errMemberName: 'כתוב את השם שלו.', errMemberUsername: 'כתוב שם משתמש, לדוגמה yair.',
     errNoSpace: 'בלי רווח בשם המשתמש.',
     memberAdded: '{name} נוסף/ה. תן לו/ה את שם המשתמש « {username} » ואת הסיסמה.',
@@ -532,7 +520,6 @@ async function renderAuth() {
           <p class="field-error" id="f-name-err"></p>
           <label for="f-username">${t('username')}</label>
           <input type="text" id="f-username" autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="${esc(t('usernameEx'))}" dir="ltr">
-          <p class="hint">${t('usernameHint')}</p>
           <p class="field-error" id="f-username-err"></p>
           <label for="f-password">${t('password')}</label>
           ${passwordFieldHtml('f-password', 'new-password', t('passwordMin'))}
@@ -934,7 +921,7 @@ function renderTasks() {
   const todo = visible.filter((task) => !task.done).length;
   el.innerHTML = `
     <h2>${t('tasksTitle')} ${visible.length ? `<span class="badge">${t('todoCount', { n: todo })}</span>` : ''}</h2>
-    ${visible.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('emptyTitle')}</span>${t('emptyTasks')}</div>` : ''}
+    ${visible.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('emptyTitle')}</span></div>` : ''}
     ${visible.map((task) => taskCardHtml(task)).join('')}`;
   bindTaskActions(el);
 }
@@ -1125,9 +1112,8 @@ function renderShopping() {
         ${SHOP_CATS.map((c) => `<option value="${c}">${esc(t(SHOP_CAT_KEYS[c]))}</option>`).join('')}</select>
       <div class="spacer"></div>
       <button type="button" class="btn" id="shop-add">${icon('cart')}${esc(t('shopAdd'))}</button>
-      <p class="small-note">${t('shopNote')}</p>
     </div>
-    ${shopping.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('shopEmptyTitle')}</span>${t('shopEmpty')}</div>` : ''}
+    ${shopping.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('shopEmptyTitle')}</span></div>` : ''}
     ${SHOP_STORES.map((store) => {
       const items = shopping.filter((i) => i.store === store);
       if (!items.length) return '';
@@ -1278,7 +1264,7 @@ function renderExams() {
       <button type="button" class="btn" id="exam-submit">${icon('book')}${esc(editing ? t('examSave') : t('examAdd'))}</button>
       ${editing ? `<button type="button" class="btn ghost" id="exam-cancel">${esc(t('cancel'))}</button>` : ''}
     </div>
-    ${upcoming.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('examEmptyTitle')}</span>${t('examEmpty')}</div>` : ''}
+    ${upcoming.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('examEmptyTitle')}</span></div>` : ''}
     ${upcoming.map(examCardHtml).join('')}
     ${past.length ? `<h3 class="shop-store-title">${esc(t('examPastTitle'))}</h3>${past.map(examCardHtml).join('')}` : ''}`;
   let examType = editing ? editing.type : 'exam';
@@ -1376,7 +1362,7 @@ function renderAdd() {
       <input type="text" id="t-title-fr" value="${esc(editing.titles?.fr || '')}">
       <label for="t-title-he">${t('titleHe')}</label>
       <input type="text" id="t-title-he" dir="rtl" value="${esc(editing.titles?.he || '')}">
-      <p class="small-note">${t('manualTitlesNote')}</p>` : ''}
+` : ''}
     </div>
     <div class="card form-section">
       <div class="section-head"><span class="section-num">2</span><h3>${t('secWho')}</h3></div>
@@ -1668,7 +1654,6 @@ function selfSettingsHtml() {
     </div>
     <div class="card">
       <h3 style="margin-top:0">${t('myLanguage')}</h3>
-      <p class="small-note">${t('myLanguageNote')}</p>
       <div class="seg-auth lang-toggle">
         <button type="button" data-my-lang="fr" class="${lang === 'fr' ? 'on' : ''}">Français</button>
         <button type="button" data-my-lang="he" class="${lang === 'he' ? 'on' : ''}">עברית</button>
@@ -1727,7 +1712,6 @@ function renderFamily() {
     ${isAdmin() ? `
     <div class="card">
       <h3 style="margin-top:0">${t('addMemberTitle')}</h3>
-      <p class="small-note">${t('addMemberNote')}</p>
       <label for="m-name">${t('firstName')}</label><input type="text" id="m-name" placeholder="${esc(t('firstNameExYair'))}">
       <p class="field-error" id="m-name-err"></p>
       <label for="m-username">${t('username')}</label><input type="text" id="m-username" autocapitalize="none" autocorrect="off" placeholder="${esc(t('memberUsernameEx'))}" dir="ltr">
