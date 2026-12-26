@@ -690,11 +690,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       claimed.status === 200 && claimed.json.task.claim?.userId === yairId
       && claimed.json.task.claim?.occurrenceDueAt === claimed.json.task.dueAt, JSON.stringify(claimed.json.task?.claim));
     const claimAgain = await req('/api/tasks/' + claimId, { method: 'PATCH', token: ellaToken, body: { claim: true } });
-    check('je m’en occupe : déjà prise -> 409 avec le prénom', claimAgain.status === 409 && /Yair|יאיר/.test(claimAgain.json.error || ''), claimAgain.json.error);
+    check('je m’en occupe : déjà prise par Yair -> invisible pour Ella (404)', claimAgain.status === 404, claimAgain.json.error);
     const releaseByOther = await req('/api/tasks/' + claimId, { method: 'PATCH', token: ellaToken, body: { claim: false } });
-    check('je m’en occupe : autre destinataire ne peut pas libérer', releaseByOther.status === 403);
+    check('je m’en occupe : autre destinataire ne voit pas / ne peut pas libérer (404)', releaseByOther.status === 404);
     const reassignByNormal = await req('/api/tasks/' + claimId, { method: 'PATCH', token: ellaToken, body: { claimUserId: ellaId } });
-    check('je m’en occupe : réassignation réservée admin', reassignByNormal.status === 403);
+    check('je m’en occupe : réassignation réservée admin, invisible pour Ella (404)', reassignByNormal.status === 404);
     const reassigned = await req('/api/tasks/' + claimId, { method: 'PATCH', token: adminToken, body: { claimUserId: ellaId } });
     check('je m’en occupe : admin réassigne à Ella', reassigned.status === 200 && reassigned.json.task.claim?.userId === ellaId);
     const released = await req('/api/tasks/' + claimId, { method: 'PATCH', token: ellaToken, body: { claim: false } });
@@ -863,7 +863,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('contrôles : Yair ne peut pas ajouter pour Ella', examForOther.status === 403);
     const examEditOther = await req('/api/exams/' + exam1.json.exam.id,
       { method: 'PATCH', token: yairToken, body: { subject: 'Sciences' } });
-    check('contrôles : Yair ne peut pas modifier le contrôle créé par admin', examEditOther.status === 403);
+    check('contrôles : Yair ne voit pas / ne peut pas modifier celui d’Ella (404)', examEditOther.status === 404);
     const examEditOwn = await req('/api/exams/' + examOwn.json.exam.id,
       { method: 'PATCH', token: yairToken, body: { date: '2027-01-04', reminderSpecs: ['d6', 'd5', 'd4', 'veille'] } });
     check('contrôles : Yair modifie le sien, rappels configurables 6/5/4/1 jours régénérés',
@@ -915,7 +915,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     /* Fait / Pas fait contrôles, comme les tâches. */
     const examDoneOther = await req('/api/exams/' + exam1.json.exam.id,
       { method: 'PATCH', token: yairToken, body: { done: true } });
-    check('contrôles fait : Yair ne peut pas cocher celui d’Ella', examDoneOther.status === 403);
+    check('contrôles fait : Yair ne voit pas / ne peut pas cocher celui d’Ella (404)', examDoneOther.status === 404);
     const examDoneElla = await req('/api/exams/' + exam1.json.exam.id,
       { method: 'PATCH', token: ellaShopToken, body: { done: true } });
     check('contrôles fait : Ella coche le sien, doneBy/doneAt enregistrés',
@@ -1113,6 +1113,63 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const adminSees = await req('/api/exams', { token: adminToken });
     check('contrôles visibilité : admin/parent voit tout le monde',
       adminSees.json.exams.length === 2);
+    /* Visibilité (יונתן 2026-12-26 19:59, clarifié 20:00) : admins
+       (Yonathan + Deborah mise admin) voient tout ; Ella/Yair seulement
+       ce qui les concerne + tâches à plusieurs pas encore prises.
+       Calendrier = mêmes listes filtrées serveur. Courses partagées. */
+    const debVis = await req('/api/users', { method: 'POST', token: adminToken,
+      body: { name: 'Deborah', username: 'deborah-vis', password: 'secret6', role: 'admin' } });
+    const debVisId = debVis.json.user.id;
+    const debVisToken = (await req('/api/login', { method: 'POST', body: { username: 'deborah-vis', password: 'secret6' } })).json.token;
+    const visDue = Date.now() + 3 * 86400000;
+    const mkVis = async (title, body) => (await req('/api/tasks', { method: 'POST', token: adminToken,
+      body: { title, dueAt: visDue, reminderSpecs: [], ...body } })).json.task;
+    const tEllaOnly = await mkVis('Visibilité Ella seulement', { assigneeIds: [ellaId] });
+    const tYairOnly = await mkVis('Visibilité Yair seulement', { assigneeIds: [yairId] });
+    const tFamily = await mkVis('Visibilité toute la famille', { allFamily: true });
+    const tParents = await mkVis('Visibilité récupérer Liroy pas encore pris', { assigneeIds: [admin.json.user.id, debVisId] });
+    const seenIds = async (token) => new Set(((await req('/api/tasks', { token })).json.tasks || []).map((t) => t.id));
+    const [ellaTaskIds, yairTaskIds, debTaskIds, adminTaskIds] = await Promise.all(
+      [ellaShopToken, yairToken, debVisToken, adminToken].map(seenIds));
+    check('tâches visibilité : Ella voit les siennes + famille + pas encore prises, pas celle de Yair',
+      ellaTaskIds.has(tEllaOnly.id) && ellaTaskIds.has(tFamily.id) && ellaTaskIds.has(tParents.id)
+      && !ellaTaskIds.has(tYairOnly.id));
+    check('tâches visibilité : Yair voit les siennes + famille + pas encore prises, pas celle d’Ella',
+      yairTaskIds.has(tYairOnly.id) && yairTaskIds.has(tFamily.id) && yairTaskIds.has(tParents.id)
+      && !yairTaskIds.has(tEllaOnly.id));
+    check('tâches visibilité : Deborah admin et Yonathan admin voient tout',
+      [tEllaOnly, tYairOnly, tFamily, tParents].every((t) => debTaskIds.has(t.id) && adminTaskIds.has(t.id)));
+    const debExams = await req('/api/exams', { token: debVisToken });
+    check('contrôles visibilité : Deborah admin voit Ella et Yair',
+      debExams.json.exams.length === 2
+      && debExams.json.exams.some((e) => e.childId === ellaId)
+      && debExams.json.exams.some((e) => e.childId === yairId));
+    const ellaPatchYair = await req('/api/tasks/' + tYairOnly.id,
+      { method: 'PATCH', token: ellaShopToken, body: { done: true } });
+    check('tâches visibilité : Ella ne peut pas agir sur la tâche de Yair (404)',
+      ellaPatchYair.status === 404);
+    /* Ella prend la tâche pas encore prise : elle reste chez elle,
+       disparaît de chez Yair, les admins la voient toujours. */
+    const ellaClaim = await req('/api/tasks/' + tParents.id,
+      { method: 'PATCH', token: ellaShopToken, body: { claim: true } });
+    const [ellaAfter, yairAfter, debAfter] = await Promise.all(
+      [ellaShopToken, yairToken, debVisToken].map(seenIds));
+    check('tâches visibilité : Ella prend la tâche libre, Yair ne la voit plus, admin oui',
+      ellaClaim.status === 200 && ellaAfter.has(tParents.id)
+      && !yairAfter.has(tParents.id) && debAfter.has(tParents.id));
+    const debDoneElla = await req('/api/tasks/' + tEllaOnly.id,
+      { method: 'PATCH', token: debVisToken, body: { done: true } });
+    check('tâches visibilité : Deborah admin peut cocher fait pour Ella', debDoneElla.status === 200);
+    const shopShared = await req('/api/shopping', { method: 'POST', token: ellaShopToken,
+      body: { name: 'Visibilité courses partagées', store: 'other' } });
+    const yairShop = await req('/api/shopping', { token: yairToken });
+    check('courses : toujours partagées en famille (Yair voit l’article d’Ella)',
+      shopShared.status === 201 && yairShop.json.items.some((i) => i.id === shopShared.json.item.id));
+    if (shopShared.json.item) await req('/api/shopping/' + shopShared.json.item.id, { method: 'DELETE', token: adminToken });
+    for (const t of [tEllaOnly, tYairOnly, tFamily, tParents]) {
+      await req('/api/tasks/' + t.id, { method: 'DELETE', token: adminToken });
+    }
+    await req('/api/users/' + debVisId, { method: 'DELETE', token: adminToken });
     await req('/api/exams/' + visExamElla.json.exam.id, { method: 'DELETE', token: adminToken });
     await req('/api/exams/' + visExamYair.json.exam.id, { method: 'DELETE', token: adminToken });
     const delAdmin = await req('/api/tasks/' + taskId, { method: 'DELETE', token: adminToken });

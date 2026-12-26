@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-64';
+const APP_VERSION = '2026-12-26-65';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -903,8 +903,8 @@ function taskCardHtml(task, occurrenceDueAt) {
       </div>
     </div>
     <div class="task-actions">
-      ${(isAdmin() || task.assigneeIds.includes(me.id)) ? `<button class="action-btn done-btn" data-done="${task.id}">${task.done ? '' : icon('check')}${esc(task.done ? t('notDoneBtn') : t('doneBtn'))}</button>` : ''}
-      ${multi && !task.done && !claimer && task.assigneeIds.includes(me.id) ? `<button class="action-btn claim-btn" data-claim="${task.id}">🙋 ${esc(t('claimBtn'))}</button>` : ''}
+      ${(isAdmin() || task.assigneeIds.includes(me.id) || (task.claim && task.claim.userId === me.id)) ? `<button class="action-btn done-btn" data-done="${task.id}">${task.done ? '' : icon('check')}${esc(task.done ? t('notDoneBtn') : t('doneBtn'))}</button>` : ''}
+      ${multi && !task.done && !claimer ? `<button class="action-btn claim-btn" data-claim="${task.id}">🙋 ${esc(t('claimBtn'))}</button>` : ''}
       ${multi && !task.done && claimer && claimer.id === me.id ? `<button class="action-btn claim-btn on" disabled>✓ ${esc(t('claimBtn'))}</button>` : ''}
       ${multi && !task.done && claimer && claimer.id !== me.id ? `<button class="action-btn claim-btn muted" disabled>${avatar(claimer, true)}${esc(t('claimedBy', { name: displayName(claimer) }))}</button>` : ''}
       ${multi && !task.done && claimer && (claimer.id === me.id || isAdmin()) ? `<button class="action-btn" data-claim-release="${task.id}">${esc(t('claimRelease'))}</button>` : ''}
@@ -1346,7 +1346,7 @@ function examCardHtml(exam) {
       </div>
     </div>
     <div class="task-actions">
-      ${(isParent() || exam.childId === me.id) ? `<button class="action-btn done-btn" data-exam-done="${exam.id}">${exam.done ? '' : icon('check')}${esc(exam.done ? t('notDoneBtn') : t('doneBtn'))}</button>` : ''}
+      ${(isAdmin() || exam.childId === me.id) ? `<button class="action-btn done-btn" data-exam-done="${exam.id}">${exam.done ? '' : icon('check')}${esc(exam.done ? t('notDoneBtn') : t('doneBtn'))}</button>` : ''}
       ${canEdit ? `<button class="action-btn" data-exam-edit="${exam.id}">${icon('pencil')}${esc(t('edit'))}</button>
       <button class="action-btn danger" data-exam-delete="${exam.id}">${icon('trash')}${esc(t('delete'))}</button>` : ''}
     </div>

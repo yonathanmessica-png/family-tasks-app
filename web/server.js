@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-64';
+const APP_VERSION = '2026-12-26-65';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -257,6 +257,31 @@ function isParent(u) {
   const names = [u.username, u.name, u.nameFr].map(normName);
   return names.some((n) => ['yonathan','yonatan','jonathan','deborah'].includes(n))
     || ['יונתן','דבורה'].includes(u.nameHe) || ['יונתן','דבורה'].includes(u.name);
+}
+/* Visibilité (demande יונתן 2026-12-26 19:59, clarifiée 20:00) :
+   les admins (Yonathan et Deborah, mis admins par יונתן) voient tout.
+   Un enfant ne voit que ce qui le concerne : ses contrôles/devoirs,
+   les tâches où il est destinataire ou créateur, PLUS les tâches à
+   plusieurs destinataires pas encore prises (« je m'en occupe » libre,
+   ex. récupérer לירוי) qu'il peut prendre. Dès qu'un autre l'a prise,
+   elle disparaît de chez lui : plus simple et plus propre pour eux.
+   Le calendrier utilise ces mêmes listes filtrées côté serveur.
+   Les courses restent partagées par toute la famille. */
+function taskClaimerId(task) {
+  return (task.claim && task.claim.occurrenceDueAt === task.dueAt) ? task.claim.userId : null;
+}
+function canSeeTask(task, u) {
+  if (!u) return false;
+  if (isAdmin(u)) return true;
+  const claimer = taskClaimerId(task);
+  if (claimer === u.id) return true;
+  if (task.createdBy === u.id) return true;
+  const assignees = task.assigneeIds || [];
+  if (assignees.length > 1) return !claimer; // libre : visible, à prendre
+  return assignees.includes(u.id);
+}
+function canSeeExam(exam, u) {
+  return !!u && (isAdmin(u) || exam.childId === u.id);
 }
 /* Contrôles : pour Yair et Ella seulement, jamais les parents.
    Deborah peut être non-admin : le rôle ne suffit pas, on exclut
@@ -1436,14 +1461,14 @@ async function api(req, res, url) {
     if (rollRecurringTasks()) await saveDb().catch((e) => console.error(e));
     /* Traductions en attente : réessai en arrière-plan (la liste répond
        tout de suite, le titre corrigé apparaîtra au prochain chargement). */
-    for (const task of db.tasks) {
+    for (const task of db.tasks.filter((task) => canSeeTask(task, me))) {
       if (task.translationPending?.length) {
         ensureTaskTranslations(task, { minIntervalMs: 60000 })
           .then((changed) => { if (changed) return saveDb(); })
           .catch((e) => console.error('[translation]', e.message));
       }
     }
-    const tasks = [...db.tasks].sort((a, b) => a.dueAt - b.dueAt).map((task) => taskForUser(task, lang));
+    const tasks = db.tasks.filter((task) => canSeeTask(task, me)).sort((a, b) => a.dueAt - b.dueAt).map((task) => taskForUser(task, lang));
     return sendJson(res, 200, { tasks });
   }
   if (p === '/api/tasks' && method === 'POST') {
@@ -1486,7 +1511,7 @@ async function api(req, res, url) {
   const transMatch = /^\/api\/tasks\/([^/]+)\/translation$/.exec(p);
   if (transMatch && method === 'POST') {
     const task = db.tasks.find((x) => x.id === transMatch[1]);
-    if (!task) return errJson(res, 404, lang, 'taskNotFound');
+    if (!task || !canSeeTask(task, me)) return errJson(res, 404, lang, 'taskNotFound');
     const to = normLang(body.lang);
     if (task.manualTitles?.[to]) return sendJson(res, 200, { ok: true, task: taskForUser(task, lang), manual: true });
     const text = correctTranslation(String(body.text || '').trim().slice(0,500), task.title, normLang(task.titleLang), to);
@@ -1504,7 +1529,7 @@ async function api(req, res, url) {
   const taskMatch = /^\/api\/tasks\/([^/]+)$/.exec(p);
   if (taskMatch && method === 'PATCH') {
     const task = db.tasks.find((t) => t.id === taskMatch[1]);
-    if (!task) return errJson(res, 404, lang, 'taskNotFound');
+    if (!task || !canSeeTask(task, me)) return errJson(res, 404, lang, 'taskNotFound');
     /* Édition complète d'une tâche (titre, destinataires, date/heure,
        récurrence, rappels). Droits : un admin peut tout modifier ;
        un membre normal ne peut modifier que les tâches qu'il a créées
@@ -1631,7 +1656,11 @@ async function api(req, res, url) {
         return sendJson(res, 200, { task: taskForUser(task, lang) });
       }
       if (body.claim === true) {
-        if (!task.assigneeIds.includes(me.id)) return errJson(res, 403, lang, 'cantClaimTask');
+        /* Tâche à plusieurs pas encore prise : un enfant qui la voit
+           peut la prendre même s'il n'était pas destinataire au départ
+           (ex. récupérer לירוי). Elle devient la sienne et disparaît
+           de chez les autres enfants. */
+        if (!task.assigneeIds.includes(me.id) && task.assigneeIds.length < 2) return errJson(res, 403, lang, 'cantClaimTask');
         if (task.assigneeIds.length < 2) return errJson(res, 400, lang, 'claimSingleTask');
         if (task.claim && task.claim.occurrenceDueAt === task.dueAt && task.claim.userId !== me.id) {
           const holder = db.users.find((u) => u.id === task.claim.userId);
@@ -1652,14 +1681,14 @@ async function api(req, res, url) {
     }
     let completedOccurrenceDueAt = null;
     if (typeof body.done === 'boolean') {
-      if (!isAdmin(me) && !task.assigneeIds.includes(me.id)) return errJson(res, 403, lang, 'cantDoneTask');
+      if (!isAdmin(me) && !task.assigneeIds.includes(me.id) && taskClaimerId(task) !== me.id) return errJson(res, 403, lang, 'cantDoneTask');
       if (body.done) {
         completedOccurrenceDueAt = task.dueAt;
         task.done = true;
         task.doneBy = me.id;
         task.doneAt = Date.now();
         const others = task.assigneeIds.filter((id) => id !== me.id);
-        const admins = db.users.filter((u) => u.role === 'admin' && u.id !== me.id).map((u) => u.id);
+        const admins = db.users.filter((u) => isAdmin(u) && u.id !== me.id).map((u) => u.id);
         pushToUsers([...new Set([...others, ...admins])],
           (recipient) => { const l = normLang(recipient?.language);
             return { title: t(l, 'doneTitle'), body: `${(task.titles && task.titles[l]) || task.title} — ${STR[l].doneBy(displayName(me,l))}`, url: '/', tag: 'task-' + task.id + '-' + completedOccurrenceDueAt }; }, 'tache-faite')
@@ -1773,8 +1802,9 @@ async function api(req, res, url) {
     await saveDb(); return sendJson(res, 200, { ok: true });
   }
 
-  /* --- Contrôles / מבחנים + devoirs importants : visible pour tous,
-     l'enfant peut ajouter le sien, admin ou créateur modifie/supprime. --- */
+  /* --- Contrôles / מבחנים + devoirs importants : admins voient tout,
+     chaque enfant ne voit que les siens ; l'enfant peut ajouter le sien,
+     admin ou créateur modifie/supprime. --- */
   if (p === '/api/exams' && method === 'GET') {
     for (const exam of db.exams) {
       if (exam.translationPending?.length) {
@@ -1785,7 +1815,7 @@ async function api(req, res, url) {
     /* Visibilité : admins/parents (Yonathan, Deborah) voient tout le
        monde ; un enfant ne voit que ses propres contrôles/devoirs
        (Yair -> Yair seulement, Ella -> Ella seulement). */
-    const visible = isAdmin(me) ? db.exams : db.exams.filter((e) => e.childId === me.id);
+    const visible = db.exams.filter((e) => canSeeExam(e, me));
     const exams = [...visible].sort((a, b) => a.dueAt - b.dueAt).map((e) => examForUser(e, lang));
     return sendJson(res, 200, { exams });
   }
@@ -1817,7 +1847,7 @@ async function api(req, res, url) {
   if (examTransMatch && method === 'POST') {
     const exam = db.exams.find((x) => x.id === examTransMatch[1]);
     if (!exam) return errJson(res, 404, lang, 'examNotFound');
-    if (!isAdmin(me) && exam.childId !== me.id) return errJson(res, 403, lang, 'cantEditExam');
+    if (!canSeeExam(exam, me)) return errJson(res, 404, lang, 'examNotFound');
     const to = normLang(body.lang);
     const text = String(body.text || '').trim().slice(0, 200);
     const scriptOk = to === 'he' ? /[\u0590-\u05FF]/.test(text) : /[A-Za-zÀ-ÿ]/.test(text);
@@ -1834,11 +1864,11 @@ async function api(req, res, url) {
   const examMatch = /^\/api\/exams\/([^/]+)$/.exec(p);
   if (examMatch && method === 'PATCH') {
     const exam = db.exams.find((x) => x.id === examMatch[1]);
-    if (!exam) return errJson(res, 404, lang, 'examNotFound');
+    if (!exam || !canSeeExam(exam, me)) return errJson(res, 404, lang, 'examNotFound');
     /* Fait / Pas fait, comme les tâches : l'enfant pour le sien,
        les parents pour tous. Fait -> section repliée, plus de rappels. */
     if (typeof body.done === 'boolean' && Object.keys(body).length === 1) {
-      if (!isParent(me) && exam.childId !== me.id) return errJson(res, 403, lang, 'cantEditExam');
+      if (!isAdmin(me) && exam.childId !== me.id) return errJson(res, 403, lang, 'cantEditExam');
       exam.done = body.done;
       exam.doneBy = body.done ? me.id : null;
       exam.doneAt = body.done ? Date.now() : null;
@@ -1846,7 +1876,7 @@ async function api(req, res, url) {
       await saveDb();
       if (body.done) {
         const targets = [...new Set([exam.childId,
-          ...db.users.filter((u) => isParent(u)).map((u) => u.id)])].filter((id) => id !== me.id);
+          ...db.users.filter((u) => isAdmin(u)).map((u) => u.id)])].filter((id) => id !== me.id);
         pushToUsers(targets, (recipient) => { const l = normLang(recipient?.language);
           const subject = (exam.subjects && exam.subjects[l]) || exam.subject;
           return { title: t(l, 'doneTitle'),
@@ -1894,7 +1924,7 @@ async function api(req, res, url) {
   }
   if (examMatch && method === 'DELETE') {
     const exam = db.exams.find((x) => x.id === examMatch[1]);
-    if (!exam) return errJson(res, 404, lang, 'examNotFound');
+    if (!exam || !canSeeExam(exam, me)) return errJson(res, 404, lang, 'examNotFound');
     if (!isAdmin(me) && exam.createdBy !== me.id) return errJson(res, 403, lang, 'cantEditExam');
     db.exams = db.exams.filter((x) => x.id !== exam.id);
     await saveDb(); return sendJson(res, 200, { ok: true });
@@ -1998,4 +2028,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles };
+module.exports = { canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles };
