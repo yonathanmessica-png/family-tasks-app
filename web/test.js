@@ -60,6 +60,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && stylesCss.text.includes('.action-btn.claim-btn.on{background:var(--accent)')
       && stylesCss.text.includes('.action-btn.claim-btn.muted{background:var(--bg)')
       && !stylesCss.text.includes('.action-btn.claim-btn{background:var(--accent-soft)'));
+    check('tâches : boutons moitié-moitié, Fait|Je m’en occupe puis Assigner|Modifier+Supprimer',
+      appJs.text.includes('task-actions task-card-actions')
+      && appJs.text.includes('task-actions-secondary')
+      && stylesCss.text.includes('.task-card-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}')
+      && stylesCss.text.includes('.task-actions-secondary{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px'));
     check('app.js : contrôles, aucun rappel pré-choisi + pas de texte explicatif rappels',
       !appJs.text.includes('examRemindersNote')
       && appJs.text.includes("(editing ? (editing.reminderSpecs || []) : [])")
@@ -190,7 +195,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const delNormal = await req('/api/tasks/' + taskId, { method: 'DELETE', token: yairToken });
     check('normal NE peut PAS supprimer la tâche d’un autre', delNormal.status === 403, delNormal.json.error);
     check('bouton supprimer tâches : admins seulement dans app.js',
-      appJs.text.includes("${isAdmin() ? `<button class=\"action-btn danger\" data-delete="));
+      appJs.text.includes('const canDelete = isAdmin();')
+      && appJs.text.includes("${canDelete ? `<button class=\"action-btn danger\" data-delete="));
 
     const editAdminTaskByNormal = await req('/api/tasks/' + taskId, { method: 'PATCH', token: yairToken, body: { title: 'Hack', dueAt: due, assigneeIds: [yairId] } });
     check('normal NE peut PAS modifier la tâche de l’admin', editAdminTaskByNormal.status === 403);
@@ -1437,7 +1443,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         && appJsBidi.includes("notDoneBtn: 'Annuler'")
         && appJsBidi.includes("notDoneBtn: 'בטל ביצוע'")
         && !appJsBidi.includes("notDoneBtn: 'לא בוצע'")
-        && appJsBidi.includes('class="action-btn done-btn" data-done=')
+        && appJsBidi.includes('class="action-btn done-btn${primaryWide ? \' action-wide\' : \'\'}" data-done=')
         && appJsBidi.includes("task.done ? '' : icon('check')"));
     }
 

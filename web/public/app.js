@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-84';
+const APP_VERSION = '2026-12-26-85';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -972,6 +972,19 @@ function taskCardHtml(task, occurrenceDueAt) {
   const claim = (task.claim && task.claim.occurrenceDueAt === task.dueAt) ? task.claim : null;
   const claimer = claim ? userById(claim.userId) : null;
   const multi = task.assigneeIds.length > 1;
+  const canDone = isAdmin() || task.assigneeIds.includes(me.id) || (task.claim && task.claim.userId === me.id);
+  const canClaim = multi && !task.done;
+  const canRelease = canClaim && claimer && (claimer.id === me.id || isAdmin());
+  const canAssign = canClaim && isAdmin();
+  const canEdit = isAdmin() || task.createdBy === me.id;
+  const canDelete = isAdmin();
+  const hasSecondary = canEdit || canDelete;
+  /* Moitié-moitié demandé par יונתן : Fait | Je m'en occupe, puis
+     Assigner à… | Modifier+Supprimer ensemble. Sans assignation, le
+     groupe Modifier/Supprimer prend la deuxième moitié de la 1re ligne
+     (tâche simple) ou toute la 2e ligne (avec Je m'en occupe). */
+  const secondaryWide = canClaim && !canAssign && hasSecondary;
+  const primaryWide = !canClaim && !hasSecondary && !canAssign;
   return `<div class="card task ${task.done ? 'done' : ''} ${overdue ? 'overdue' : ''}">${recurrenceBadge(task)}
     <div class="task-main">
       <div class="title" dir="auto">${bidiText(task.title)}</div>
@@ -984,19 +997,21 @@ function taskCardHtml(task, occurrenceDueAt) {
         ${task.done && task.doneBy ? `<span class="pill">${icon('check')}${esc(t('doneBy', { name: displayName(userById(task.doneBy)) }))}</span>` : ''}
       </div>
     </div>
-    <div class="task-actions">
-      ${(isAdmin() || task.assigneeIds.includes(me.id) || (task.claim && task.claim.userId === me.id)) ? `<button class="action-btn done-btn" data-done="${task.id}">${task.done ? '' : icon('check')}${esc(task.done ? t('notDoneBtn') : t('doneBtn'))}</button>` : ''}
-      ${multi && !task.done && !claimer ? `<button class="action-btn claim-btn" data-claim="${task.id}">🙋 ${esc(t('claimBtn'))}</button>` : ''}
-      ${multi && !task.done && claimer && claimer.id === me.id ? `<button class="action-btn claim-btn on" disabled>✓ ${esc(t('claimBtn'))}</button>` : ''}
-      ${multi && !task.done && claimer && claimer.id !== me.id ? `<button class="action-btn claim-btn muted" disabled>${avatar(claimer, true)}${esc(t('claimedBy', { name: displayName(claimer) }))}</button>` : ''}
-      ${multi && !task.done && claimer && (claimer.id === me.id || isAdmin()) ? `<button class="action-btn" data-claim-release="${task.id}">${esc(t('claimRelease'))}</button>` : ''}
-      ${multi && !task.done && isAdmin() ? `<select class="claim-assign" data-claim-assign="${task.id}" aria-label="${esc(t('claimAssign'))}">
+    <div class="task-actions task-card-actions">
+      ${canDone ? `<button class="action-btn done-btn${primaryWide ? ' action-wide' : ''}" data-done="${task.id}">${task.done ? '' : icon('check')}${esc(task.done ? t('notDoneBtn') : t('doneBtn'))}</button>` : ''}
+      ${canClaim && !claimer ? `<button class="action-btn claim-btn" data-claim="${task.id}">🙋 ${esc(t('claimBtn'))}</button>` : ''}
+      ${canClaim && claimer && claimer.id === me.id ? `<button class="action-btn claim-btn on" disabled>✓ ${esc(t('claimBtn'))}</button>` : ''}
+      ${canClaim && claimer && claimer.id !== me.id ? `<button class="action-btn claim-btn muted" disabled>${avatar(claimer, true)}${esc(t('claimedBy', { name: displayName(claimer) }))}</button>` : ''}
+      ${canAssign ? `<select class="claim-assign" data-claim-assign="${task.id}" aria-label="${esc(t('claimAssign'))}">
         <option value="">${esc(t('claimAssign'))}</option>
         <option value="none">${esc(t('claimNobody'))}</option>
         ${assignees.map((u) => `<option value="${u.id}" ${claimer && claimer.id === u.id ? 'selected' : ''}>${esc(displayName(u))}</option>`).join('')}
       </select>` : ''}
-      ${(isAdmin() || task.createdBy === me.id) ? `<button class="action-btn" data-edit="${task.id}">${icon('pencil')}${esc(t('edit'))}</button>` : ''}
-      ${isAdmin() ? `<button class="action-btn danger" data-delete="${task.id}">${icon('trash')}${esc(t('delete'))}</button>` : ''}
+      ${hasSecondary ? `<div class="task-actions-secondary${secondaryWide ? ' action-wide' : ''}">
+        ${canEdit ? `<button class="action-btn" data-edit="${task.id}">${icon('pencil')}${esc(t('edit'))}</button>` : ''}
+        ${canDelete ? `<button class="action-btn danger" data-delete="${task.id}">${icon('trash')}${esc(t('delete'))}</button>` : ''}
+      </div>` : ''}
+      ${canRelease ? `<button class="action-btn action-wide" data-claim-release="${task.id}">${esc(t('claimRelease'))}</button>` : ''}
     </div>
   </div>`;
 }

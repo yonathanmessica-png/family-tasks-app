@@ -184,6 +184,23 @@ bdi{unicode-bidi:isolate}
 .avatar-stack .avatar:first-child{margin-inline-start:0}
 .task-actions{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid var(--line);
   padding-top:12px;margin-top:13px}
+/* Cartes de tâches, moitié-moitié (יונתן, 2026-12-26) :
+   ligne 1 Fait | Je m'en occupe, ligne 2 Assigner à… | Modifier+Supprimer.
+   La grille 1fr/1fr donne exactement la même moitié aux deux colonnes,
+   en LTR comme en RTL ; Modifier et Supprimer se partagent leur moitié. */
+.task-card-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.task-card-actions>*{min-width:0;width:100%}
+.task-card-actions .action-btn{padding-inline:6px}
+.task-card-actions .done-btn{flex:none;min-width:0}
+.task-card-actions .claim-assign{flex:none;min-width:0;width:100%}
+.task-card-actions .action-wide{grid-column:1/-1}
+.task-actions-secondary{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;min-width:0}
+.task-actions-secondary .action-btn{min-width:0;padding-inline:4px;gap:3px;font-size:13px}
+.task-actions-secondary .action-btn svg{width:14px;height:14px}
+/* « Modifier » / « Supprimer » sont plus longs que ערוך / מחק : police
+   un peu plus petite en français pour tenir dans leur quart d'écran. */
+html[lang=fr] .task-actions-secondary .action-btn{font-size:12.5px;letter-spacing:-.01em}
+html[lang=fr] .task-actions-secondary .action-btn svg{width:13px;height:13px}
 .action-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:8px 10px;
   border-radius:11px;border:1.5px solid var(--line-strong);background:#fff;color:var(--soft);
   font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
