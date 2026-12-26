@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-82';
+const APP_VERSION = '2026-12-26-83';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -475,11 +475,13 @@ const icon = (name) => ICONS[name] || '';
 const emptyArt = `<svg class="art" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="#fffbe0"/><path d="M30 52 60 28l30 24" fill="none" stroke="#fd0000" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 72 60 48l30 24" fill="none" stroke="#fee400" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 92 60 68l30 24" fill="none" stroke="#00e147" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 const KNOWN_NAMES = { yonathan:['Yonathan','יונתן'], yonatan:['Yonathan','יונתן'], jonathan:['Yonathan','יונתן'], deborah:['Deborah','דבורה'], yair:['Yair','יאיר'], ella:['Ella','אלה'], liroy:['Liroy','לירוי'] };
-/* Noms selon le spectateur (יונתן 2026-12-26 21:21) : Ella et Yair
-   (et לירוי) voient אבא/אמא, Papa/Maman en français, partout dans
-   l'appli. Yonathan et Deborah voient leurs vrais prénoms. La gestion
-   admin des membres garde les vrais noms (realDisplayName + champs
-   d'édition inchangés). */
+/* Noms selon le spectateur (יונתן 2026-12-26 21:21 + 21:24) :
+   chacun voit אני / Moi à la place de son propre nom, partout
+   (Pour qui, tâches, calendrier, courses, contrôles, position…).
+   Ella et Yair (et לירוי) voient אבא/אמא, Papa/Maman en français,
+   pour leurs parents. Yonathan et Deborah voient les vrais prénoms
+   des autres. La gestion admin des membres garde les vrais noms
+   (realDisplayName + champs d'édition inchangés). */
 const normKey = (n) => String(n || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function isNamedUser(u, latin, hebrew) {
   if (!u) return false;
@@ -492,6 +494,7 @@ const isChildViewer = () => isNamedUser(me, ['yair','ella','liroy'], ['יאיר'
 function realDisplayName(u) { if (!u) return ''; const k = KNOWN_NAMES[normKey(u.name)] || KNOWN_NAMES[normKey(u.nameFr)]; return (lang==='he' ? (u.nameHe || k?.[1]) : (u.nameFr || k?.[0])) || u.name; }
 function displayName(u) {
   if (!u) return '';
+  if (me && u.id === me.id) return lang === 'he' ? 'אני' : 'Moi';
   if (isChildViewer()) {
     if (isFatherUser(u)) return lang === 'he' ? 'אבא' : 'Papa';
     if (isMotherUser(u)) return lang === 'he' ? 'אמא' : 'Maman';
@@ -2018,7 +2021,7 @@ function renderProfile() {
   el.innerHTML = `
     <h2>${t('profileTitle')}</h2>
     <div class="card member"><div class="member-main">${avatar(me)}
-      <div class="grow"><div class="name">${esc(displayName(me))} ${t('you')}</div>
+      <div class="grow"><div class="name">${esc(displayName(me))}</div>
       <div class="user" dir="ltr">@${esc(me.username || '')}</div></div></div>
       <div style="margin-top:10px">${photoControlsHtml(me)}</div></div>
     ${selfSettingsHtml()}

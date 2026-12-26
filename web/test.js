@@ -1282,6 +1282,55 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     for (const r of [nameByElla, nameByYair, nameByParent]) {
       if (r.json.task) await req('/api/tasks/' + r.json.task.id, { method: 'DELETE', token: adminToken });
     }
+    /* Soi-même = אני / Moi (יונתן 21:24), partout, y compris Pour qui :
+       Ella voit Moi+Papa+Maman, Yair אני+אבא+אמא, Yonathan Moi+Deborah. */
+    const selfTask = async (token, assigneeIds) => req('/api/tasks', { method: 'POST', token,
+      body: { title: 'Noms soi test', dueAt: visDue, reminderSpecs: [], assigneeIds } });
+    const selfByElla = await selfTask(ellaShopToken, [ellaId, yonVisId, debVisId]);
+    check('noms : Ella se voit Moi (pas Ella), parents Papa/Maman',
+      selfByElla.json.noDeviceAssignees.includes('Moi')
+      && selfByElla.json.noDeviceAssignees.includes('Papa')
+      && selfByElla.json.noDeviceAssignees.includes('Maman')
+      && !selfByElla.json.noDeviceAssignees.includes('Ella'),
+      JSON.stringify(selfByElla.json.noDeviceAssignees));
+    /* Yair du scénario a déjà un appareil abonné : compte Yair frais
+       en hébreu pour vérifier אני dans l'avertissement sans appareil. */
+    const yairFresh = await req('/api/users', { method: 'POST', token: adminToken,
+      body: { name: 'Yair', username: 'yair-vis', password: 'secret8', language: 'he' } });
+    const yairFreshLogin = await req('/api/login', { method: 'POST',
+      body: { username: 'yair-vis', password: 'secret8' } });
+    const selfByYair = await selfTask(yairFreshLogin.json.token,
+      [yairFresh.json.user.id, yonVisId, debVisId]);
+    check('noms : Yair se voit אני (pas יאיר), parents אבא/אמא',
+      selfByYair.json.noDeviceAssignees.includes('אני')
+      && selfByYair.json.noDeviceAssignees.includes('אבא')
+      && selfByYair.json.noDeviceAssignees.includes('אמא')
+      && !selfByYair.json.noDeviceAssignees.includes('יאיר'),
+      JSON.stringify(selfByYair.json.noDeviceAssignees));
+    const yonLogin = await req('/api/login', { method: 'POST',
+      body: { username: 'yonathan-vis', password: 'secret7' } });
+    const selfByYon = await selfTask(yonLogin.json.token, [yonVisId, debVisId]);
+    check('noms : Yonathan se voit Moi (pas Yonathan), Deborah normale',
+      selfByYon.json.noDeviceAssignees.includes('Moi')
+      && selfByYon.json.noDeviceAssignees.includes('Deborah')
+      && !selfByYon.json.noDeviceAssignees.includes('Yonathan'),
+      JSON.stringify(selfByYon.json.noDeviceAssignees));
+    const debLogin = await req('/api/login', { method: 'POST',
+      body: { username: 'deborah-vis', password: 'secret6' } });
+    const selfByDeb = debLogin.json.token
+      ? await selfTask(debLogin.json.token, [debVisId, yonVisId]) : { json: {} };
+    check('noms : Deborah se voit Moi (pas Deborah), Yonathan normal',
+      !debLogin.json.token || (selfByDeb.json.noDeviceAssignees.includes('Moi')
+      && selfByDeb.json.noDeviceAssignees.includes('Yonathan')
+      && !selfByDeb.json.noDeviceAssignees.includes('Deborah')),
+      JSON.stringify(selfByDeb.json.noDeviceAssignees));
+    for (const r of [selfByElla, selfByYair, selfByYon, selfByDeb]) {
+      if (r.json.task) await req('/api/tasks/' + r.json.task.id, { method: 'DELETE', token: adminToken });
+    }
+    await req('/api/users/' + yairFresh.json.user.id, { method: 'DELETE', token: adminToken });
+    check('noms client/serveur : soi-même אני / Moi dans displayName',
+      appJsPush.includes("if (me && u.id === me.id) return lang === 'he' ? 'אני' : 'Moi';")
+      && serverJsPush.includes("if (viewer && u.id === viewer.id) return lang === 'he' ? 'אני' : 'Moi';"));
     await req('/api/users/' + yonVisId, { method: 'DELETE', token: adminToken });
     check('noms client : displayName selon spectateur + vrais noms en gestion admin',
       appJsPush.includes('isChildViewer') && appJsPush.includes("lang === 'he' ? 'אבא' : 'Papa'")

@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-82';
+const APP_VERSION = '2026-12-26-83';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -160,12 +160,14 @@ function isNamedUser(u, latin, hebrew) {
 const isFatherUser = (u) => isNamedUser(u, ['yonathan','yonatan','jonathan'], ['יונתן']);
 const isMotherUser = (u) => isNamedUser(u, ['deborah'], ['דבורה']);
 const isChildViewer = (u) => isNamedUser(u, ['yair','ella','liroy'], ['יאיר','אלה','לירוי']);
-/* Noms selon le destinataire/spectateur (יונתן 2026-12-26 21:21) :
-   Ella/Yair voient אבא/אמא (Papa/Maman en français) dans les
-   notifications et avertissements ; Yonathan/Deborah voient les
-   vrais prénoms. Sans viewer, vrai prénom. */
+/* Noms selon le destinataire/spectateur (יונתן 2026-12-26 21:21 + 21:24) :
+   chacun voit אני / Moi à la place de son propre nom ; Ella/Yair
+   voient אבא/אמא (Papa/Maman en français) pour leurs parents dans
+   les notifications et avertissements ; Yonathan/Deborah voient les
+   vrais prénoms des autres. Sans viewer, vrai prénom. */
 function displayName(u, lang, viewer) {
   if (!u) return '';
+  if (viewer && u.id === viewer.id) return lang === 'he' ? 'אני' : 'Moi';
   if (isChildViewer(viewer)) {
     if (isFatherUser(u)) return lang === 'he' ? 'אבא' : 'Papa';
     if (isMotherUser(u)) return lang === 'he' ? 'אמא' : 'Maman';
