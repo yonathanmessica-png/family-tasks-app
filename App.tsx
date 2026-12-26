@@ -1,5 +1,6 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { StatusBar } from 'expo-status-bar';
+import * as Notifications from 'expo-notifications';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -127,7 +128,17 @@ export default function App() {
           .catch(() => undefined);
       }
     });
-    return () => subscription.remove();
+    // Proof on screen when a notification is actually delivered while the
+    // app is open: distinguishes "scheduled" from "shown".
+    const received = Notifications.addNotificationReceivedListener((notification) => {
+      setFeedback(
+        `📩 Notification reçue à l'instant : « ${notification.request.content.title ?? ''} » — ça marche !`,
+      );
+    });
+    return () => {
+      subscription.remove();
+      received.remove();
+    };
   }, []);
 
   const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
@@ -221,9 +232,18 @@ export default function App() {
       setFeedback(
         `✅ Tâche ajoutée pour ${names}. 🔕 Rappels non programmés : les notifications sont refusées. Autorise-les dans l’encadré ci-dessus.`,
       );
+    } else if (task.reminders.length > 0 && scheduled.errors.length > 0) {
+      setFeedback(
+        `✅ Tâche ajoutée pour ${names}. ⚠️ Rappels non programmés, erreur : ${scheduled.errors.join(' · ')}`,
+      );
     } else if (task.reminders.length > 0) {
       setFeedback(
         `✅ Tâche ajoutée pour ${names}. Rappels non programmés : l’heure du rappel est déjà passée.`,
+      );
+    }
+    if (scheduled.ids.length > 0 && scheduled.errors.length > 0) {
+      setFeedback(
+        (prev) => `${prev ?? ''} ⚠️ Certains rappels ont échoué : ${scheduled.errors.join(' · ')}`,
       );
     }
     setAdding(false);
@@ -547,7 +567,7 @@ export default function App() {
           <Text style={styles.testLinkText}>
             {testingNotification
               ? '⏳ Programmation du test…'
-              : 'Tester une notification (dans 10 secondes)'}
+              : '🔔 Tester les notifications (tout de suite + dans 10 secondes)'}
           </Text>
         </Pressable>
       </View>
