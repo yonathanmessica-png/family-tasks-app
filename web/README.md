@@ -23,9 +23,17 @@ Le premier compte créé devient **admin**. Ensuite, l’admin crée les
 comptes des autres membres dans l’onglet **Famille** (ou ils s’inscrivent
 avec le code famille affiché aux admins).
 
-Données : fichier JSON dans `web/data/db.json` (ou `$DATA_DIR`).
-Clés VAPID générées automatiquement et persistées ; on peut aussi les
-fournir par `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`.
+Données : si `DATABASE_URL` est défini, tout l'état (comptes, tâches,
+sessions, abonnements push, clés VAPID, code famille, traductions) est
+stocké dans Postgres (table `family_tasks_state`, une ligne JSONB,
+écritures sérialisées et atomiques) et survit aux redéploiements.
+Sans `DATABASE_URL`, fichier JSON local `web/data/db.json` (ou
+`$DATA_DIR`) : pratique en local/tests, mais **éphémère sur Render**.
+Si `DATABASE_URL` est défini mais injoignable, le serveur refuse de
+démarrer plutôt que de repartir sur le disque éphémère et de perdre
+les comptes en silence. Clés VAPID générées automatiquement et
+persistées dans la même base ; on peut aussi les fournir par
+`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`.
 
 ## Installer sur les téléphones
 
@@ -59,18 +67,55 @@ rappels programmés et le Web Push. Un fichier `render.yaml` est fourni
 4. L’URL publique s’affiche (du type `https://family-tasks-web.onrender.com`) :
    c’est le lien à ouvrir sur les téléphones de la famille.
 
-⚠️ Limites honnêtes du plan gratuit Render :
-- Le service **s’endort** après ~15 minutes sans visite : le premier
-  chargement peut prendre ~1 minute, et un rappel peut partir en retard
-  si le serveur dormait à l’heure dite. Une visite dans l’appli le réveille.
-- Le disque est **éphémère** : à chaque redéploiement, comptes et tâches
-  repartent de zéro. Pour une vraie persistance, passer au plan payant
-  avec disque, ou héberger avec le `Dockerfile` fourni sur un petit
-  serveur avec volume (par exemple Fly.io, quasi gratuit, mais demande
-  une carte bancaire).
+⚠️ Le disque Render gratuit est **éphémère** : sans base externe,
+comptes, tâches et clés VAPID repartent de zéro à chaque
+redéploiement, et l'écran « Crée ton compte admin » réapparaît. La
+solution gratuite retenue : **Neon Postgres** (plan Free permanent,
+sans carte bancaire, 1 Go de stockage, 100 CU-heures/mois — très
+largement assez pour une famille ; la base s'endort après 5 minutes
+sans requête et se réveille à la suivante, les données restent).
 
-Alternative quasi gratuite plus fiable : **Fly.io** avec le `Dockerfile`
-de ce dossier et un volume monté sur `/data` (`DATA_DIR=/data`).
+### À faire une seule fois par יונתן (~5 minutes, gratuit, sans carte)
+
+1. Aller sur https://neon.com → **Sign up** (avec GitHub ou Google),
+   plan **Free**, aucune carte demandée.
+2. **Create project** : nom `famille`, région Europe (Frankfurt) si
+   proposée, puis **Create**.
+3. Sur le tableau de bord du projet, bouton **Connect** : cocher
+   **Pooled connection** si l'option existe, puis copier la chaîne de
+   connexion complète (elle commence par `postgresql://` et contient
+   `sslmode=require`). C'est un secret : ne pas la partager, ne pas
+   la mettre dans GitHub.
+4. Aller sur https://dashboard.render.com → service
+   **family-tasks-web** → **Environment** → **Add Environment
+   Variable** : clé `DATABASE_URL`, valeur = la chaîne copiée →
+   **Save, rebuild, and deploy**.
+5. Attendre la fin du déploiement, ouvrir
+   https://family-tasks-web.onrender.com : l'écran « Crée ton compte
+   admin » apparaît **une dernière fois** (la base Neon est vide).
+   Créer le compte admin, puis les comptes de la famille dans
+   l'onglet Famille, chacun avec sa langue.
+6. Ensuite, c'est fini : les redéploiements et redémarrages Render ne
+   perdent plus rien. Sur le téléphone d'Ella ou de Yair, l'appli
+   affiche directement l'écran **« Se connecter »** (identifiant +
+   mot de passe), plus jamais la création de compte admin.
+
+Vérification possible : ouvrir
+https://family-tasks-web.onrender.com/api/health — la réponse doit
+contenir `"storage":"postgres"` et `"persistent":true`. Si le service
+ne démarre pas après l'ajout de `DATABASE_URL`, vérifier dans Render
+→ **Logs** : le message dit si la base est injoignable (chaîne mal
+copiée), et le serveur préfère ne pas démarrer plutôt que d'effacer
+les comptes en repartant sur le disque éphémère.
+
+Limite restante du gratuit Render : le service web s'endort après
+~15 minutes sans visite, donc premier chargement lent et rappel
+possiblement en retard si le serveur dormait à l'heure dite. Les
+données, elles, ne sont plus perdues.
+
+Alternative quasi gratuite plus fiable pour le serveur web : **Fly.io**
+avec le `Dockerfile` de ce dossier et un volume monté sur `/data`
+(`DATA_DIR=/data`), ou le même `DATABASE_URL` Neon.
 
 ## Langues français / hébreu et traduction des tâches
 

@@ -8,6 +8,7 @@ const path = require('path');
 const crypto = require('crypto');
 const webpush = require('web-push');
 const ICONS = require('./icons');
+const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -16,11 +17,29 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const normLang = (l) => (l === 'he' ? 'he' : 'fr');
 
-/* ---------------- Base de données (fichier JSON atomique) ---------------- */
-let db;
-function loadDb() {
-  try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); }
-  catch { db = null; }
+/* ---------------- Base de données persistante ----------------
+   DATABASE_URL (Postgres gratuit Neon) : comptes, tâches, sessions,
+   abonnements push et clés VAPID survivent aux redéploiements Render.
+   Sans DATABASE_URL : fichier JSON local (tests), éphémère sur Render. */
+const store = createStore({ databaseUrl: process.env.DATABASE_URL, dataDir: DATA_DIR });
+let db = null;
+const saver = createSaver(store, () => db);
+function saveDb() { return saver.save(); }
+async function loadDb() {
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    try { db = await store.load(); lastErr = null; break; }
+    catch (err) {
+      lastErr = err;
+      console.error(`Base ${store.kind} injoignable (tentative ${attempt}/5) :`, err.message);
+      await new Promise((r) => setTimeout(r, attempt * 2000));
+    }
+  }
+  if (lastErr) {
+    /* Jamais de repli silencieux sur le disque éphémère : ce serait
+       reperdre les comptes et réafficher « Crée ton compte admin ». */
+    throw new Error(`Impossible de joindre la base persistante (${store.kind}) : ${lastErr.message}`);
+  }
   if (!db || typeof db !== 'object') {
     db = { users: [], tasks: [], sessions: [], pushSubs: [], inviteCode: null, vapid: null };
   }
@@ -32,22 +51,13 @@ function loadDb() {
   } else if (!db.vapid) {
     db.vapid = webpush.generateVAPIDKeys();
   }
-  saveDb();
+  await saveDb();
+  webpush.setVapidDetails(
+    process.env.VAPID_SUBJECT || 'mailto:famille@example.com',
+    db.vapid.publicKey, db.vapid.privateKey
+  );
+  console.log(`Données : ${store.kind}${store.persistent ? ' (persistant)' : ' (fichier local, éphémère sur Render)'}, ${db.users.length} compte(s).`);
 }
-let saveTimer = null;
-function saveDb() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    const tmp = DB_FILE + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
-    fs.renameSync(tmp, DB_FILE);
-  }, 30);
-}
-loadDb();
-webpush.setVapidDetails(
-  process.env.VAPID_SUBJECT || 'mailto:famille@example.com',
-  db.vapid.publicKey, db.vapid.privateKey
-);
 
 /* ---------------- Utilitaires ---------------- */
 const uid = () => crypto.randomUUID();
@@ -162,7 +172,7 @@ async function translateText(text, from, to) {
   const key = `${from}|${to}|${text}`;
   if (db.translations[key]) return db.translations[key];
   const out = await translateViaApi(text, from, to);
-  if (out) { db.translations[key] = out; saveDb(); return out; }
+  if (out) { db.translations[key] = out; await saveDb(); return out; }
   return text; // repli propre : texte original
 }
 async function localizedTitles(title, authorLang) {
@@ -202,7 +212,7 @@ async function pushToUsers(userIds, payload) {
          réabonnement propre depuis l'appareil. */
       if ([400, 401, 403, 404, 410].includes(code)) {
         db.pushSubs = db.pushSubs.filter((x) => x !== sub);
-        result.removed++; saveDb();
+        result.removed++; await saveDb();
       } else {
         console.error('push error', code || err.message);
       }
@@ -240,10 +250,8 @@ function checkReminders() {
       }
     }
   }
-  if (changed) saveDb();
+  if (changed) saveDb().catch((e) => console.error(e));
 }
-setInterval(checkReminders, 30000);
-setTimeout(checkReminders, 3000);
 
 /* ---------------- API ---------------- */
 async function api(req, res, url) {
@@ -253,9 +261,9 @@ async function api(req, res, url) {
   const reqLang = normLang(body?.language);
   if (body === null) return errJson(res, 400, 'fr', 'invalidRequest');
 
-  if (p === '/api/health') return sendJson(res, 200, { ok: true, users: db.users.length });
+  if (p === '/api/health') return sendJson(res, 200, { ok: true, users: db.users.length, storage: store.kind, persistent: store.persistent });
   if (p === '/api/push/public-key') return sendJson(res, 200, { publicKey: db.vapid.publicKey });
-  if (p === '/api/bootstrap') return sendJson(res, 200, { hasUsers: db.users.length > 0 });
+  if (p === '/api/bootstrap') return sendJson(res, 200, { hasUsers: db.users.length > 0, storage: store.kind, persistent: store.persistent });
 
   if (p === '/api/register' && method === 'POST') {
     const name = String(body.name || '').trim();
@@ -278,8 +286,8 @@ async function api(req, res, url) {
       color: COLORS[db.users.length % COLORS.length],
       createdAt: Date.now(),
     };
-    db.users.push(user); saveDb();
-    return sendJson(res, 201, { token: makeSession(user), user: publicUser(user), first });
+    db.users.push(user); await saveDb();
+    return sendJson(res, 201, { token: await makeSession(user), user: publicUser(user), first });
   }
 
   if (p === '/api/login' && method === 'POST') {
@@ -288,7 +296,7 @@ async function api(req, res, url) {
     if (!user || !checkPassword(body.password || '', user)) {
       return errJson(res, 401, reqLang, 'badLogin');
     }
-    return sendJson(res, 200, { token: makeSession(user), user: publicUser(user) });
+    return sendJson(res, 200, { token: await makeSession(user), user: publicUser(user) });
   }
 
   const me = authUser(req);
@@ -299,7 +307,7 @@ async function api(req, res, url) {
   if (p === '/api/logout' && method === 'POST') {
     const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
     if (m) db.sessions = db.sessions.filter((s) => s.tokenHash !== tokenHash(m[1]));
-    saveDb(); return sendJson(res, 200, { ok: true });
+    await saveDb(); return sendJson(res, 200, { ok: true });
   }
   if (p === '/api/users' && method === 'GET') {
     return sendJson(res, 200, {
@@ -325,7 +333,7 @@ async function api(req, res, url) {
       role: body.role === 'admin' ? 'admin' : 'normal', language: normLang(body.language),
       color: COLORS[db.users.length % COLORS.length], createdAt: Date.now(),
     };
-    db.users.push(user); saveDb();
+    db.users.push(user); await saveDb();
     return sendJson(res, 201, { user: publicUser(user) });
   }
   const userMatch = /^\/api\/users\/([^/]+)$/.exec(p);
@@ -346,7 +354,7 @@ async function api(req, res, url) {
       target.role = body.role;
     }
     if (wantsLanguage) target.language = normLang(body.language);
-    saveDb();
+    await saveDb();
     return sendJson(res, 200, { user: publicUser(target) });
   }
   if (userMatch && method === 'DELETE') {
@@ -360,7 +368,7 @@ async function api(req, res, url) {
     db.users = db.users.filter((u) => u.id !== target.id);
     db.sessions = db.sessions.filter((s) => s.userId !== target.id);
     db.pushSubs = db.pushSubs.filter((s) => s.userId !== target.id);
-    saveDb(); return sendJson(res, 200, { ok: true });
+    await saveDb(); return sendJson(res, 200, { ok: true });
   }
 
   if (p === '/api/tasks' && method === 'GET') {
@@ -384,7 +392,7 @@ async function api(req, res, url) {
       id: uid(), title, titleLang, titles, dueAt, assigneeIds, reminders,
       done: false, doneBy: null, createdBy: me.id, createdAt: Date.now(),
     };
-    db.tasks.push(task); saveDb();
+    db.tasks.push(task); await saveDb();
     const recipients = assigneeIds.filter((id) => id !== me.id);
     const push = recipients.length
       ? await pushToUsers(recipients, taskPayload(task, 'newTaskTitle'))
@@ -407,7 +415,7 @@ async function api(req, res, url) {
           .catch((e) => console.error(e));
       }
     }
-    saveDb(); return sendJson(res, 200, { task: taskForUser(task, lang) });
+    await saveDb(); return sendJson(res, 200, { task: taskForUser(task, lang) });
   }
   if (taskMatch && method === 'DELETE') {
     if (!isAdmin(me)) {
@@ -416,7 +424,7 @@ async function api(req, res, url) {
     const before = db.tasks.length;
     db.tasks = db.tasks.filter((t) => t.id !== taskMatch[1]);
     if (db.tasks.length === before) return errJson(res, 404, lang, 'taskNotFound');
-    saveDb(); return sendJson(res, 200, { ok: true });
+    await saveDb(); return sendJson(res, 200, { ok: true });
   }
 
   if (p === '/api/push/status' && method === 'GET') {
@@ -437,7 +445,7 @@ async function api(req, res, url) {
       vapidPublicKey: String(body.vapidPublicKey || ''),
       createdAt: Date.now(),
     });
-    saveDb();
+    await saveDb();
     return sendJson(res, 200, { ok: true, devices: db.pushSubs.filter((s) => s.userId === me.id).length });
   }
   if (p === '/api/push/test' && method === 'POST') {
@@ -449,10 +457,10 @@ async function api(req, res, url) {
   }
   return errJson(res, 404, lang, 'notFound');
 }
-function makeSession(user) {
+async function makeSession(user) {
   const token = crypto.randomBytes(32).toString('hex');
   db.sessions.push({ tokenHash: tokenHash(token), userId: user.id, createdAt: Date.now() });
-  saveDb();
+  await saveDb();
   return token;
 }
 
@@ -487,4 +495,10 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) sendJson(res, 500, { error: 'Erreur serveur.' });
   }
 });
-server.listen(PORT, () => console.log(`Family Tasks PWA sur http://localhost:${PORT}`));
+loadDb()
+  .then(() => {
+    setInterval(checkReminders, 30000);
+    setTimeout(checkReminders, 3000);
+    server.listen(PORT, () => console.log(`Family Tasks PWA sur http://localhost:${PORT}`));
+  })
+  .catch((err) => { console.error(err.message); process.exit(1); });

@@ -11,7 +11,7 @@ const BASE = `http://localhost:${PORT}`;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'famille-test-'));
 const server = spawn('node', ['server.js'], {
   cwd: __dirname,
-  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, FAMILY_TRANSLATE_MOCK: '1' },
+  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, FAMILY_TRANSLATE_MOCK: '1', DATABASE_URL: '' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let failures = 0;
@@ -154,6 +154,38 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     const noInvite = await req('/api/register', { method: 'POST', body: { name: 'Intrus', username: 'intrus', password: 'secret1' } });
     check('inscription sans code famille refusée', noInvite.status === 403);
+
+    /* --- Persistance Postgres simulée (faux pool, aucun réseau) --- */
+    const { createPostgresStore, createSaver } = require('./storage');
+    const rows = new Map();
+    const fakePool = {
+      async query(sql, params = []) {
+        if (/CREATE TABLE/.test(sql)) return { rows: [] };
+        if (/^SELECT/.test(sql.trim())) {
+          const row = rows.get(params[0]);
+          return { rows: row ? [{ data: JSON.parse(JSON.stringify(row)) }] : [] };
+        }
+        if (/INSERT INTO/.test(sql)) { rows.set(params[0], JSON.parse(params[1])); return { rows: [] }; }
+        throw new Error('SQL inattendu: ' + sql);
+      },
+      async end() {},
+    };
+    const pgStore1 = createPostgresStore(fakePool);
+    check('postgres simulé : vide au départ', (await pgStore1.load()) === null);
+    let fakeState = { users: [{ id: 'u1', username: 'papa' }], vapid: { publicKey: 'PUB', privateKey: 'PRIV' } };
+    const saver = createSaver(pgStore1, () => fakeState);
+    await saver.save();
+    fakeState = { ...fakeState, users: [...fakeState.users, { id: 'u2', username: 'ella' }] };
+    await saver.save();
+    await saver.flush();
+    /* Nouveau store sur la même « base » = redémarrage du serveur. */
+    const reloaded = await createPostgresStore(fakePool).load();
+    check('postgres simulé : comptes + VAPID survivent au redémarrage',
+      reloaded.users.length === 2 && reloaded.users[1].username === 'ella' &&
+      reloaded.vapid.publicKey === 'PUB' && reloaded.vapid.privateKey === 'PRIV');
+    check('postgres simulé : marqué persistant', pgStore1.persistent === true && pgStore1.kind === 'postgres');
+    const bootStorage = await req('/api/bootstrap');
+    check('bootstrap expose le mode de stockage', bootStorage.json.storage === 'file' && bootStorage.json.persistent === false);
   } catch (err) {
     console.error(err); failures++;
   } finally {

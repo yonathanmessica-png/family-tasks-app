@@ -12,6 +12,7 @@ const STR = {
     language: 'Langue de l’application', french: 'Français', hebrew: 'עברית',
     createAdminTitle: 'Crée ton compte admin ⭐',
     createAdminSub: 'C’est la première fois : tu deviens l’<b>admin</b> de la famille. Tu ajouteras ensuite Maman, Yair, Ella… depuis l’onglet Famille.',
+    emptyDbWarning: '⚠️ Aucun compte n’existe encore sur le serveur, et la base persistante n’est pas configurée (DATABASE_URL manquant) : les comptes créés ici risquent de disparaître au prochain redéploiement. Configure d’abord la base gratuite Neon dans Render (voir README), puis reviens créer ton compte admin une dernière fois.',
     yourFirstName: 'Ton prénom', firstNameEx: 'Ex. Yonathan', username: 'Identifiant', usernameEx: 'Ex. papa',
     usernameHint: 'Simple, sans espaces. C’est ce que tu taperas pour te connecter.',
     password: 'Mot de passe', passwordMin: '4 caractères minimum', yourPassword: 'Ton mot de passe',
@@ -115,6 +116,7 @@ const STR = {
     language: 'שפת האפליקציה', french: 'Français', hebrew: 'עברית',
     createAdminTitle: 'צור את חשבון המנהל שלך ⭐',
     createAdminSub: 'זו הפעם הראשונה: אתה הופך ל<b>מנהל</b> של המשפחה. אחר כך תוסיף את אמא, יאיר, אלה… מלשונית המשפחה.',
+    emptyDbWarning: '⚠️ עדיין אין חשבונות בשרת, והמסד הקבוע לא הוגדר (חסר DATABASE_URL): חשבונות שייווצרו כאן עלולים להיעלם בפריסה הבאה. קודם הגדר את מסד Neon החינמי ב-Render (ראה README), ואז חזור ליצור את חשבון המנהל בפעם האחרונה.',
     yourFirstName: 'השם שלך', firstNameEx: 'לדוגמה יונתן', username: 'שם משתמש', usernameEx: 'לדוגמה papa',
     usernameHint: 'פשוט, בלי רווחים. זה מה שתקליד כדי להתחבר.',
     password: 'סיסמה', passwordMin: 'לפחות 4 תווים', yourPassword: 'הסיסמה שלך',
@@ -325,8 +327,8 @@ function bindEyes() {
 
 async function renderAuth() {
   $app.innerHTML = `<div class="loading"><div class="spinner"></div>${t('loading')}</div>`;
-  let hasUsers = true, bootstrapOk = true;
-  try { hasUsers = (await api('/api/bootstrap')).hasUsers; }
+  let hasUsers = true, bootstrapOk = true, persistent = true;
+  try { const boot = await api('/api/bootstrap'); hasUsers = boot.hasUsers; persistent = boot.persistent !== false; }
   catch (_) { bootstrapOk = false; }
 
   if (bootstrapOk && !hasUsers) {
@@ -337,6 +339,7 @@ async function renderAuth() {
         ${langToggleHtml()}
         <div class="auth-title">${t('createAdminTitle')}</div>
         <p class="auth-sub">${t('createAdminSub')}</p>
+        ${persistent ? '' : `<p class="auth-sub">${t('emptyDbWarning')}</p>`}
         <form id="auth-form" novalidate>
           <label for="f-name">${t('yourFirstName')}</label>
           <input type="text" id="f-name" autocomplete="name" placeholder="${esc(t('firstNameEx'))}">
