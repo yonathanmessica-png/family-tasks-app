@@ -1143,13 +1143,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes('id="add-member"')
       && appJs.text.includes('data-remove='));
 
-    /* Ordre barre du bas (יונתן 2026-12-26 20:17, correction) :
-       Contrôles/מבחנים entre + et Calendrier/לוח שנה, pas Courses.
-       Ordre logique DOM : en hébreu RTL, flex l'affiche de droite à
-       gauche dans le même ordre logique. */
-    const navOrder = ['taches','ajouter','controles','calendrier','courses','localisation','profil']
+    /* Ordre barre du bas exact (יונתן 2026-12-26 20:20) :
+       hébreu RTL de droite à gauche משימות, לוח שנה, מבחנים, הוסף,
+       קניות, מיקום, הגדרות. Ordre logique DOM identique : flex RTL
+       l'affiche de droite à gauche, flex FR de gauche à droite. */
+    const navOrder = ['taches','calendrier','controles','ajouter','courses','localisation','profil']
       .map((name) => appJs.text.indexOf('data-tab="' + name + '"'));
-    check('app.js : ordre onglets Tâches, +, Contrôles, Calendrier, Courses, Position, Paramètres',
+    check('app.js : ordre onglets Tâches, Calendrier, Contrôles, +, Courses, Position, Paramètres',
       navOrder.every((pos, i) => pos >= 0 && (i === 0 || pos > navOrder[i - 1])));
 
     check('app.js : onglet Paramètres / הגדרות (plus Profil / פרופיל en onglet)',
