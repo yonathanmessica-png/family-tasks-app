@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-29';
+const APP_VERSION = '2026-12-26-30';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -47,6 +47,7 @@ async function loadDb() {
   db.users ||= []; db.tasks ||= []; db.shopping ||= []; db.exams ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {}; db.activationLog ||= {};
   for (const u of db.users) u.language = normLang(u.language);
   migrateUserOrderAndColors();
+  restoreOwnerAdmin(db);
   ensureAdminExists(db);
   for (const [k, v] of Object.entries(db.translations || {})) {
     const parts = k.split('|');
@@ -153,6 +154,23 @@ function displayName(u, lang) { if (!u) return ''; const k=knownNames(u); return
    Famille (membres, photos, rôles). On promeut le compte le plus
    ancien. Si un admin existe (ex. Deborah), on ne touche à rien :
    c'est à cet admin de promouvoir les autres. */
+/* Migration demandée explicitement par יונתן (propriétaire de l'appli,
+   2026-12-26) : son compte était repassé Normal, il ne voyait plus les
+   membres dans Paramètres pour gérer photos/ajouts/suppressions.
+   On le restaure admin. Deborah garde son rôle, Yair/Ella restent
+   normaux : on ne touche qu'au compte Yonathan/יונתן. */
+function restoreOwnerAdmin(state) {
+  if (!state?.users?.length) return false;
+  const owner = state.users.find((u) =>
+    ['yonathan', 'yonatan', 'jonathan'].includes(normName(u.username))
+    || ['yonathan', 'yonatan', 'jonathan'].includes(normName(u.name))
+    || ['yonathan', 'yonatan', 'jonathan'].includes(normName(u.nameFr))
+    || u.nameHe === 'יונתן' || u.name === 'יונתן');
+  if (!owner || owner.role === 'admin') return false;
+  owner.role = 'admin';
+  console.log(`[admin] migration propriétaire : ${owner.username} restauré admin (demande explicite de יונתן).`);
+  return true;
+}
 function ensureAdminExists(state) {
   if (!state?.users?.length) return false;
   if (state.users.some((u) => u.role === 'admin')) return false;
@@ -812,7 +830,18 @@ function taskPayload(task, kind, occurrenceDueAt = task.dueAt) {
    3 jours, 2 jours et veille, toujours à 20:00 Asia/Jerusalem,
    dans la langue de chacun. */
 const EXAM_TYPES = ['exam', 'homework'];
+/* Rappels configurables par contrôle (demande יונתן) :
+   7 / 6 / 5 / 4 / 3 / 2 / 1 jour avant, toujours à 20h ;
+   « veille » = 1 jour avant 20h (pas de doublon, pas de matin même).
+   Défaut : 7, 3, 2, veille. */
+const EXAM_REMINDER_SPECS = ['d7', 'd6', 'd5', 'd4', 'd3', 'd2', 'veille'];
+const EXAM_REMINDER_DEFAULT = ['d7', 'd3', 'd2', 'veille'];
 const EXAM_REMINDER_DAYS = [7, 3, 2, 1];
+function normalizeExamReminderSpecs(specs) {
+  if (!Array.isArray(specs)) return [...EXAM_REMINDER_DEFAULT];
+  const clean = EXAM_REMINDER_SPECS.filter((s) => specs.includes(s));
+  return clean;
+}
 const SUBJECT_DICT = [
   { fr: 'Maths', he: 'מתמטיקה', aliases: ['maths','math','mathématiques','mathematiques','מתמטיקה','חשבון'] },
   { fr: 'Hébreu', he: 'עברית', aliases: ['hébreu','hebreu','עברית','לשון'] },
@@ -845,20 +874,24 @@ function parseExamDate(dateStr, timeStr) {
   return { date: `${m[1]}-${m[2]}-${m[3]}`, time: tm ? `${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}` : null,
     dueAt: jerusalemInstant(y, mo, d, hour, minute), y, mo, d };
 }
-/* Instants de rappel : 20:00 Asia/Jerusalem, 7 / 3 / 2 jours avant
-   et la veille (1 jour avant). DST géré par jerusalemInstant. */
-function examReminderInstants(dueAt) {
+/* Instants de rappel selon les specs choisies : jours avant à 20:00
+   Asia/Jerusalem, veille = 1 jour avant 20:00. DST géré. */
+function examReminderInstants(dueAt, specs) {
   const p = tzParts(Number(dueAt));
-  return EXAM_REMINDER_DAYS.map((days) => {
+  const chosen = normalizeExamReminderSpecs(specs);
+  return chosen.map((spec) => {
+    const days = spec === 'veille' ? 1 : Number(spec.slice(1));
     const d = addDaysYmd(p.year, p.month, p.day, -days);
-    return { kind: `exam-d${days}`, days, at: jerusalemInstant(d.year, d.month, d.day, 20, 0),
+    return { kind: `exam-d${days}`, spec, days,
+      at: jerusalemInstant(d.year, d.month, d.day, 20, 0),
       sent: false, attempts: 0, occurrenceDueAt: Number(dueAt) };
   }).filter((r) => r.at < Number(dueAt)).sort((a, b) => a.at - b.at);
 }
 function examForUser(exam, lang) {
   const subjects = exam.subjects || { fr: exam.subject, he: exam.subject };
   return { ...exam, subject: subjects[normLang(lang)] || exam.subject,
-    subjectOriginal: exam.subject, subjects };
+    subjectOriginal: exam.subject, subjects,
+    reminderSpecs: normalizeExamReminderSpecs(exam.reminderSpecs) };
 }
 async function ensureExamTranslations(exam, { force = false } = {}) {
   const pending = Array.isArray(exam.translationPending) ? exam.translationPending : [];
@@ -1494,7 +1527,8 @@ async function api(req, res, url) {
       id: uid(), type, childId, subject, subjectLang, subjects: localized.subjects,
       translationPending: localized.pending, translationLastAttemptAt: Date.now(),
       date: parsed.date, time: parsed.time, dueAt: parsed.dueAt,
-      reminders: examReminderInstants(parsed.dueAt),
+      reminderSpecs: normalizeExamReminderSpecs(body.reminderSpecs),
+      reminders: examReminderInstants(parsed.dueAt, body.reminderSpecs),
       createdBy: me.id, createdAt: Date.now(),
     };
     db.exams.push(exam); await saveDb();
@@ -1542,12 +1576,16 @@ async function api(req, res, url) {
       exam.translationLastAttemptAt = Date.now();
     }
     const dateChanged = parsed.dueAt !== exam.dueAt;
+    const specsChanged = 'reminderSpecs' in body
+      && JSON.stringify(normalizeExamReminderSpecs(body.reminderSpecs))
+        !== JSON.stringify(normalizeExamReminderSpecs(exam.reminderSpecs));
+    if ('reminderSpecs' in body) exam.reminderSpecs = normalizeExamReminderSpecs(body.reminderSpecs);
     exam.type = type; exam.childId = childId;
     exam.date = parsed.date; exam.time = parsed.time; exam.dueAt = parsed.dueAt;
-    if (dateChanged) {
+    if (dateChanged || specsChanged) {
       /* Rappels régénérés ; ceux déjà passés et déjà envoyés ne repartent pas. */
       const sentKinds = new Set((exam.reminders || []).filter((r) => r.sent).map((r) => r.kind));
-      exam.reminders = examReminderInstants(parsed.dueAt).map((r) =>
+      exam.reminders = examReminderInstants(parsed.dueAt, exam.reminderSpecs).map((r) =>
         (sentKinds.has(r.kind) && r.at <= Date.now()) ? { ...r, sent: true, sentAt: Date.now() } : r);
     }
     exam.updatedAt = Date.now(); exam.updatedBy = me.id;
@@ -1655,4 +1693,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, parseExamDate, subjectDictLookup, ensureAdminExists };
+module.exports = { lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, ensureAdminExists, restoreOwnerAdmin };

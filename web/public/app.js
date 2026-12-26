@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-29';
+const APP_VERSION = '2026-12-26-30';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -11,7 +11,7 @@ const STR = {
     error: 'Erreur', moment: 'Un instant…', showPassword: 'Voir le mot de passe',
     language: 'Langue de l’application', french: 'Français', hebrew: 'עברית',
     createAdminTitle: 'Bienvenue à la maison',
-    createAdminSub: 'C’est la première fois : tu deviens l’<b>admin</b> de la famille. Tu ajouteras ensuite Maman, Yair, Ella… depuis l’onglet Famille.',
+    createAdminSub: 'C’est la première fois : tu deviens l’<b>admin</b> de la famille. Tu ajouteras ensuite Maman, Yair, Ella… depuis l’onglet Paramètres.',
     emptyDbWarning: '⚠️ Aucun compte n’existe encore sur le serveur, et la base persistante n’est pas configurée (DATABASE_URL manquant) : les comptes créés ici risquent de disparaître au prochain redéploiement. Configure d’abord la base gratuite Neon dans Render (voir README), puis reviens créer ton compte admin une dernière fois.',
     yourFirstName: 'Ton prénom', firstNameEx: 'Ex. Yonathan', username: 'Identifiant', usernameEx: 'Ex. papa',
     usernameHint: 'Simple, sans espaces. C’est ce que tu taperas pour te connecter.',
@@ -27,7 +27,7 @@ const STR = {
     errPassword: 'Écris ton mot de passe.', errPasswordShort: 'Mot de passe trop court : 4 caractères minimum.',
     errInvite: 'Écris le code famille donné par un admin.',
     creatingAccount: 'Création du compte…', loggingIn: 'Connexion…',
-    accountCreated: 'Compte créé, bienvenue {name} !', adminHint: ' Tu es admin : ajoute la famille dans l’onglet Famille.',
+    accountCreated: 'Compte créé, bienvenue {name} !', adminHint: ' Tu es admin : ajoute la famille dans l’onglet Paramètres.',
     welcome: 'Bienvenue {name} !',
     badLogin: 'Identifiant ou mot de passe incorrect. Vérifie-les, ou si tu n’as pas encore de compte, appuie sur « S’inscrire » en haut.',
     badInvite: 'Code famille incorrect. Demande le bon code à un admin (Papa ou Maman).',
@@ -35,23 +35,23 @@ const STR = {
     installIosTitle: 'Installer sur iPhone',
     installIos1: 'Ouvre ce lien dans <b>Safari</b>.', installIos2: 'Appuie sur <b>Partager</b> ⬆️ en bas.',
     installIos3: 'Choisis <b>« Sur l’écran d’accueil »</b>, puis <b>Ajouter</b>.',
-    installIos4: 'Ouvre l’appli depuis la nouvelle icône, connecte-toi, puis active les notifications dans l’onglet Famille.',
+    installIos4: 'Ouvre l’appli depuis la nouvelle icône, connecte-toi, puis active les notifications dans l’onglet Paramètres.',
     installIosNote: 'Sur iPhone, les notifications ne marchent que depuis l’icône ajoutée à l’écran d’accueil (iOS 16.4 ou plus récent).',
     installTitle: 'Installer sur le téléphone', installApp: 'Installer l’appli',
-    installAndroidNote: 'Sur Android : menu <b>⋮</b> de Chrome → <b>« Installer l’application »</b> ou « Ajouter à l’écran d’accueil ». Ensuite ouvre l’appli depuis son icône et active les notifications dans l’onglet Famille.',
+    installAndroidNote: 'Sur Android : menu <b>⋮</b> de Chrome → <b>« Installer l’application »</b> ou « Ajouter à l’écran d’accueil ». Ensuite ouvre l’appli depuis son icône et active les notifications dans l’onglet Paramètres.',
     admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille', tabProfile: 'Paramètres', profileTitle: 'Paramètres', photoAdd: '📷 Ajouter une photo', photoChange: '📷 Changer la photo', photoRemove: 'Retirer la photo', photoSaved: 'Photo de profil enregistrée.', photoRemoved: 'Photo retirée.', photoError: 'Impossible de lire cette image.', tabCalendar: 'Calendrier', calendarTitle: 'Calendrier',
     tabShopping: 'Courses', shoppingTitle: 'Liste de courses', shopAdd: 'Ajouter à la liste',
     tabExams: 'Contrôles', examsTitle: 'Contrôles et devoirs importants',
     examTypeExam: 'Contrôle', examTypeHomework: 'Devoir important',
     examChild: 'Pour qui ?', examSubject: 'Matière', examSubjectEx: 'Ex. Maths, Anglais, מקרא…',
     examDay: 'Quel jour ?', examTime: 'Heure (optionnel)',
-    examAdd: 'Ajouter', examSave: 'Enregistrer', examAdded: 'Contrôle ajouté. Rappels : 7 jours, 3 jours, 2 jours et la veille à 20h.',
+    examAdd: 'Ajouter', examSave: 'Enregistrer', examAdded: 'Contrôle ajouté avec tes rappels choisis.',
     examUpdated: 'Changements enregistrés.', examDeleted: 'Contrôle supprimé.',
     examConfirmDelete: 'Supprimer ce contrôle ?', examErrSubject: 'Écris la matière.',
     examErrDay: 'Choisis le jour.', examEmptyTitle: 'Aucun contrôle à venir, bravo !',
     examEmpty: 'Rien de prévu pour le moment.<br>Un מבחן ou un devoir important ? Ajoute-le ici, juste le jour et la matière.',
     examPastTitle: 'Déjà passés', examInDays: 'dans {n} jours', examInOneDay: 'dans 1 jour',
-    examRemindersNote: 'Rappels automatiques à l’enfant et aux parents : 7 jours, 3 jours, 2 jours et la veille à 20h.',
+    examRemindersNote: 'Rappels à l’enfant et aux parents, aux moments que tu choisis.', examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant', examRemD5: '5 jours avant', examRemD4: '4 jours avant', examRemD3: '3 jours avant', examRemD2: '2 jours avant', examRemVeille: '1 jour avant (veille 20h)',
     examUpcomingBadge: '{n} dans les 7 jours',
     shopPlaceholder: 'Qu’est-ce qui manque à la maison ? Ex. lait, œufs, pain…',
     shopQty: 'Quantité (optionnel)', shopQtyEx: 'Ex. 2, 1 kg, 4 boîtes',
@@ -105,7 +105,7 @@ const STR = {
     errAssignees: 'Choisis pour qui est la tâche : une personne, plusieurs, ou toute la famille.',
     errDue: 'Choisis une date et une heure.', errDuePast: 'Cette heure est déjà passée aujourd’hui. Choisis une heure à venir.', adding: 'Ajout en cours…',
     taskAdded: 'Tâche ajoutée. Le rappel partira à l’heure choisie',
-    taskAddedNoDevice: ' ⚠️ Attention : {names} n’a pas d’appareil abonné aux notifications, les rappels ne lui arriveront pas. Vérifie dans l’onglet Famille.',
+    taskAddedNoDevice: ' ⚠️ Attention : {names} n’a pas d’appareil abonné aux notifications, les rappels ne lui arriveront pas. Vérifie dans l’onglet Paramètres.',
     diagDevices: '{n} appareil{s} abonné{s} aux notifications',
     diagNoDevice: 'Aucun appareil abonné aux notifications',
     diagLastSent: 'Dernier envoi : ✅ envoyé le {when} ({n} appareil{s})',
@@ -175,7 +175,7 @@ const STR = {
     error: 'שגיאה', moment: 'רגע…', showPassword: 'הצג סיסמה',
     language: 'שפת האפליקציה', french: 'Français', hebrew: 'עברית',
     createAdminTitle: 'ברוכים הבאים הביתה',
-    createAdminSub: 'זו הפעם הראשונה: אתה הופך ל<b>מנהל</b> של המשפחה. אחר כך תוסיף את אמא, יאיר, אלה… מלשונית המשפחה.',
+    createAdminSub: 'זו הפעם הראשונה: אתה הופך ל<b>מנהל</b> של המשפחה. אחר כך תוסיף את אמא, יאיר, אלה… מלשונית ההגדרות.',
     emptyDbWarning: '⚠️ עדיין אין חשבונות בשרת, והמסד הקבוע לא הוגדר (חסר DATABASE_URL): חשבונות שייווצרו כאן עלולים להיעלם בפריסה הבאה. קודם הגדר את מסד Neon החינמי ב-Render (ראה README), ואז חזור ליצור את חשבון המנהל בפעם האחרונה.',
     yourFirstName: 'השם שלך', firstNameEx: 'לדוגמה יונתן', username: 'שם משתמש', usernameEx: 'לדוגמה papa',
     usernameHint: 'פשוט, בלי רווחים. זה מה שתקליד כדי להתחבר.',
@@ -191,7 +191,7 @@ const STR = {
     errPassword: 'כתוב את הסיסמה.', errPasswordShort: 'הסיסמה קצרה מדי: לפחות 4 תווים.',
     errInvite: 'כתוב את קוד המשפחה שהמנהל נתן לך.',
     creatingAccount: 'יוצר את החשבון…', loggingIn: 'מתחבר…',
-    accountCreated: 'החשבון נוצר, ברוך הבא {name}!', adminHint: ' אתה מנהל: הוסף את המשפחה בלשונית המשפחה.',
+    accountCreated: 'החשבון נוצר, ברוך הבא {name}!', adminHint: ' אתה מנהל: הוסף את המשפחה בלשונית ההגדרות.',
     welcome: 'ברוך הבא {name}!',
     badLogin: 'שם המשתמש או הסיסמה לא נכונים. בדוק אותם, או אם עוד אין לך חשבון, לחץ על « הירשם » למעלה.',
     badInvite: 'קוד המשפחה לא נכון. בקש את הקוד הנכון ממנהל (אבא או אמא).',
@@ -199,23 +199,23 @@ const STR = {
     installIosTitle: 'התקנה באייפון',
     installIos1: 'פתח את הקישור הזה ב<b>Safari</b>.', installIos2: 'לחץ על <b>שיתוף</b> ⬆️ למטה.',
     installIos3: 'בחר <b>« הוסף למסך הבית »</b>, ואז <b>הוסף</b>.',
-    installIos4: 'פתח את האפליקציה מהסמל החדש, התחבר, ואז הפעל התראות בלשונית המשפחה.',
+    installIos4: 'פתח את האפליקציה מהסמל החדש, התחבר, ואז הפעל התראות בלשונית ההגדרות.',
     installIosNote: 'באייפון, ההתראות עובדות רק מהסמל שנוסף למסך הבית (iOS 16.4 ומעלה).',
     installTitle: 'התקנה בטלפון', installApp: 'התקן את האפליקציה',
-    installAndroidNote: 'באנדרואיד: תפריט <b>⋮</b> של Chrome ← <b>« התקן את האפליקציה »</b> או « הוסף למסך הבית ». אחר כך פתח את האפליקציה מהסמל שלה והפעל התראות בלשונית המשפחה.',
+    installAndroidNote: 'באנדרואיד: תפריט <b>⋮</b> של Chrome ← <b>« התקן את האפליקציה »</b> או « הוסף למסך הבית ». אחר כך פתח את האפליקציה מהסמל שלה והפעל התראות בלשונית ההגדרות.',
     admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה', tabProfile: 'הגדרות', profileTitle: 'הגדרות', photoAdd: '📷 הוסף תמונה', photoChange: '📷 החלף תמונה', photoRemove: 'הסר תמונה', photoSaved: 'תמונת הפרופיל נשמרה.', photoRemoved: 'התמונה הוסרה.', photoError: 'אי אפשר לקרוא את התמונה הזו.', tabCalendar: 'לוח שנה', calendarTitle: 'לוח שנה',
     tabShopping: 'קניות', shoppingTitle: 'רשימת קניות', shopAdd: 'הוסף לרשימה',
     tabExams: 'מבחנים', examsTitle: 'מבחנים ושיעורי בית חשובים',
     examTypeExam: 'מבחן', examTypeHomework: 'שיעורי בית חשובים',
     examChild: 'עבור מי?', examSubject: 'מקצוע', examSubjectEx: 'לדוגמה מתמטיקה, אנגלית, מקרא…',
     examDay: 'באיזה יום?', examTime: 'שעה (לא חובה)',
-    examAdd: 'הוסף', examSave: 'שמור', examAdded: 'המבחן נוסף. תזכורות: 7 ימים, 3 ימים, יומיים וערב לפני ב-20:00.',
+    examAdd: 'הוסף', examSave: 'שמור', examAdded: 'המבחן נוסף עם התזכורות שבחרת.',
     examUpdated: 'השינויים נשמרו.', examDeleted: 'המבחן נמחק.',
     examConfirmDelete: 'למחוק את המבחן הזה?', examErrSubject: 'כתוב את המקצוע.',
     examErrDay: 'בחר את היום.', examEmptyTitle: 'אין מבחנים קרובים, כל הכבוד!',
     examEmpty: 'אין כלום מתוכנן בינתיים.<br>מבחן או שיעורי בית חשובים? הוסף כאן, רק היום והמקצוע.',
     examPastTitle: 'כבר עברו', examInDays: 'בעוד {n} ימים', examInOneDay: 'בעוד יום אחד',
-    examRemindersNote: 'תזכורות אוטומטיות לילד ולהורים: 7 ימים, 3 ימים, יומיים וערב לפני ב-20:00.',
+    examRemindersNote: 'תזכורות לילד ולהורים, בזמנים שאתה בוחר.', examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6 ימים לפני', examRemD5: '5 ימים לפני', examRemD4: '4 ימים לפני', examRemD3: '3 ימים לפני', examRemD2: 'יומיים לפני', examRemVeille: 'יום אחד לפני (ערב לפני 20:00)',
     examUpcomingBadge: '{n} ב-7 הימים הקרובים',
     shopPlaceholder: 'מה חסר בבית? לדוגמה חלב, ביצים, לחם…',
     shopQty: 'כמות (לא חובה)', shopQtyEx: 'לדוגמה 2, קילו אחד, 4 קופסאות',
@@ -269,7 +269,7 @@ const STR = {
     errAssignees: 'בחר עבור מי המשימה: אדם אחד, כמה, או כל המשפחה.',
     errDue: 'בחר תאריך ושעה.', errDuePast: 'השעה הזו כבר עברה היום. בחר שעה עתידית.', adding: 'מוסיף…',
     taskAdded: 'המשימה נוספה. התזכורת תישלח בשעה שנבחרה',
-    taskAddedNoDevice: ' ⚠️ שים לב: ל-{names} אין מכשיר מנוי להתראות, התזכורות לא יגיעו אליו. בדוק בלשונית המשפחה.',
+    taskAddedNoDevice: ' ⚠️ שים לב: ל-{names} אין מכשיר מנוי להתראות, התזכורות לא יגיעו אליו. בדוק בלשונית ההגדרות.',
     diagDevices: '{n} מכשירים מנויים להתראות',
     diagNoDevice: 'אין מכשיר מנוי להתראות',
     diagLastSent: 'שליחה אחרונה: ✅ נשלחה ב-{when} ({n} מכשירים)',
@@ -783,18 +783,15 @@ async function refresh() {
 /* ---------------- Rendu principal ---------------- */
 function render() {
   if (!me) return renderAuth();
-  /* Ella/Yair (non-admins) ne voient pas l'onglet Famille : à la place,
-     un onglet Profil avec leurs réglages perso (notifications, langue). */
-  if (tab === 'famille' && !isAdmin()) tab = 'profil';
-  if (tab === 'profil' && isAdmin()) tab = 'famille';
+  /* Onglet Paramètres pour tout le monde (modèle mental de יונתן) :
+     admins = hub complet (membres, photos, rôles, ajout/suppression,
+     diagnostics, code famille + réglages perso) ; Ella/Yair non-admins
+     = leurs réglages perso seulement (photo, langue, notifications). */
+  if (tab === 'famille') tab = 'profil';
   $app.innerHTML = `
     <header class="top">
       <div class="brand"><img class="brand-mark" src="/icons/icon-192.png?v=5" alt="">
         <div><h1>${t('appName')}</h1></div></div>
-      <button type="button" class="me-chip" id="me-chip" aria-label="${esc(isAdmin() ? t('tabFamily') : t('tabProfile'))}">${avatar(me)}
-        <div><div class="me-name">${esc(displayName(me))}</div>
-        <span class="badge ${isAdmin() ? '' : 'normal'}">${isAdmin() ? t('admin') : t('normal')}</span></div>
-      </button>
     </header>
     ${msgHtml()}
     <main id="tab-content"></main>
@@ -804,13 +801,8 @@ function render() {
       <button data-tab="ajouter" class="${tab === 'ajouter' ? 'on' : ''}"><span class="ico">${icon('plus')}</span>${t('tabAdd')}</button>
       <button data-tab="courses" class="${tab === 'courses' ? 'on' : ''}"><span class="ico">${icon('cart')}</span>${t('tabShopping')}${shopping.some((i) => !i.bought) ? `<span class="tab-badge">${shopping.filter((i) => !i.bought).length}</span>` : ''}</button>
       <button data-tab="controles" class="${tab === 'controles' ? 'on' : ''}"><span class="ico">${icon('book')}</span>${t('tabExams')}${examsUpcoming7() ? `<span class="tab-badge">${examsUpcoming7()}</span>` : ''}</button>
-      ${isAdmin()
-        ? `<button data-tab="famille" class="${tab === 'famille' ? 'on' : ''}"><span class="ico">${icon('family')}</span>${t('tabFamily')}</button>`
-        : `<button data-tab="profil" class="${tab === 'profil' ? 'on' : ''}"><span class="ico">${icon('bell')}</span>${t('tabProfile')}</button>`}
+      <button data-tab="profil" class="${tab === 'profil' ? 'on' : ''}"><span class="ico">${icon('bell')}</span>${t('tabProfile')}</button>
     </div></nav>`;
-  document.getElementById('me-chip')?.addEventListener('click', () => {
-    tab = isAdmin() ? 'famille' : 'profil'; editingTask = null; setMsg(null); render(); window.scrollTo(0, 0);
-  });
   document.querySelectorAll('nav.tabs button').forEach((b) =>
     b.addEventListener('click', async () => { tab = b.dataset.tab; if (tab !== 'ajouter') editingTask = null; setMsg(null); render(); window.scrollTo(0, 0);
       if (tab === 'courses') { try { shopping = (await api('/api/shopping')).items || []; render(); translatePendingShoppingFromPhone(); } catch (_) {} }
@@ -820,8 +812,8 @@ function render() {
   else if (tab === 'ajouter') renderAdd();
   else if (tab === 'courses') renderShopping();
   else if (tab === 'controles') renderExams();
-  else if (tab === 'profil' && !isAdmin()) renderProfile();
-  else renderFamily();
+  else if (tab === 'profil' && isAdmin()) renderFamily();
+  else renderProfile();
 }
 
 function dayLabel(ts) {
@@ -1226,6 +1218,7 @@ function examCardHtml(exam) {
         <span class="pill">${child ? avatar(child, true) : ''}${esc(child ? displayName(child) : '')}</span>
         <span class="pill when">${icon('cal')}${esc(whenCap)}${exam.time ? ' · ' + esc(exam.time) : ''}</span>
         <span class="pill ${d <= 2 && d >= 0 ? 'overdue' : ''}">${esc(examCountdown(exam))}</span>
+        ${(exam.reminderSpecs || []).length ? `<span class="pill">${icon('bell')}${esc((exam.reminderSpecs || []).map((s) => t({ d7: 'examRemD7', d6: 'examRemD6', d5: 'examRemD5', d4: 'examRemD4', d3: 'examRemD3', d2: 'examRemD2', veille: 'examRemVeille' }[s] || 'examReminders')).join(' · '))}</span>` : ''}
       </div>
     </div>
     ${canEdit ? `<div class="task-actions">
@@ -1269,6 +1262,11 @@ function renderExams() {
         <input type="time" id="exam-time" value="${editing && editing.time ? esc(editing.time) : ''}"></div>
       </div>
       <p class="field-error" id="exam-date-err"></p>
+      <label>${t('examReminders')}</label>
+      <div class="chips" id="exam-reminders">
+        ${[['d7','examRemD7'],['d6','examRemD6'],['d5','examRemD5'],['d4','examRemD4'],['d3','examRemD3'],['d2','examRemD2'],['veille','examRemVeille']]
+          .map(([spec, key]) => `<button type="button" class="chip ${(editing ? (editing.reminderSpecs || ['d7','d3','d2','veille']) : ['d7','d3','d2','veille']).includes(spec) ? 'on' : ''}" data-exam-reminder="${spec}">${esc(t(key))}</button>`).join('')}
+      </div>
       <div class="spacer"></div>
       <button type="button" class="btn" id="exam-submit">${icon('book')}${esc(editing ? t('examSave') : t('examAdd'))}</button>
       ${editing ? `<button type="button" class="btn ghost" id="exam-cancel">${esc(t('cancel'))}</button>` : ''}
@@ -1291,6 +1289,9 @@ function renderExams() {
     document.getElementById('exam-subject').value = b.dataset.examSubject;
     el.querySelectorAll('[data-exam-subject]').forEach((x) => x.classList.toggle('on', x === b));
   }));
+  el.querySelectorAll('[data-exam-reminder]').forEach((b) => b.addEventListener('click', () => {
+    b.classList.toggle('on');
+  }));
   const submitBtn = document.getElementById('exam-submit');
   submitBtn.addEventListener('click', async () => {
     const subject = document.getElementById('exam-subject').value.trim();
@@ -1302,7 +1303,8 @@ function renderExams() {
     if (!ok || !examChild) return;
     setBusy(submitBtn, true);
     try {
-      const body = { type: examType, childId: examChild, subject, date, time };
+      const reminderSpecs = [...el.querySelectorAll('[data-exam-reminder].on')].map((b) => b.dataset.examReminder);
+      const body = { type: examType, childId: examChild, subject, date, time, reminderSpecs };
       if (editing) await api('/api/exams/' + editing.id, { method: 'PATCH', body });
       else await api('/api/exams', { method: 'POST', body });
       editingExam = null;
@@ -1699,10 +1701,12 @@ function renderProfile() {
   bindSelfSettings(el);
 }
 
+/* Paramètres admin : gestion complète des membres (liste, photos, rôles,
+   langue, ajout, suppression, diagnostics, code famille) + réglages perso. */
 function renderFamily() {
   const el = document.getElementById('tab-content');
   el.innerHTML = `
-    <h2>${t('familyTitle')}</h2>
+    <h2>${t('profileTitle')}</h2>
     <h3 class="shop-store-title">${esc(t('membersPhotosTitle'))}</h3>
     ${users.map((u) => `<div class="card member">
       <div class="member-main">

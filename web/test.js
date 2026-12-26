@@ -261,9 +261,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       yairView.json.users.find((u) => u.id === yairId).username === 'yair',
       JSON.stringify(yairView.json.users));
     const appJsProfile = fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8');
-    check('UI : onglet Famille admin seulement, Profil pour les non-admins',
-      appJsProfile.includes("tab === 'famille' && !isAdmin()") &&
-      appJsProfile.includes('data-tab="profil"') && appJsProfile.includes('function renderProfile()') &&
+    check('UI : onglet Paramètres pour tout le monde, admin = gestion membres, non-admin = réglages perso',
+      appJsProfile.includes("tab === 'profil' && isAdmin()") &&
+      appJsProfile.includes('data-tab="profil"') && !appJsProfile.includes('data-tab="famille"') &&
+      appJsProfile.includes('function renderProfile()') && appJsProfile.includes('function renderFamily()') &&
       appJsProfile.includes('selfSettingsHtml()'));
 
     /* --- Rappel non livré : pas marqué envoyé, réessai programmé --- */
@@ -764,7 +765,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     /* --- Contrôles / מבחנים + devoirs importants : jour + matière,
        rappels 7/3/2 jours et veille 20:00 Asia/Jerusalem --- */
-    const { examReminderInstants, parseExamDate, subjectDictLookup } = require('./server');
+    const { examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup } = require('./server');
     const winterExam = parseExamDate('2026-12-28', null);
     check('contrôles : heure optionnelle = matin 08:00 Jérusalem (hiver UTC+2)',
       winterExam && new Date(winterExam.dueAt).toISOString() === '2026-12-28T06:00:00.000Z',
@@ -781,6 +782,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && summerRem.map((r) => new Date(r.at).toISOString()).join(',') ===
       '2026-07-03T17:00:00.000Z,2026-07-07T17:00:00.000Z,2026-07-08T17:00:00.000Z,2026-07-09T17:00:00.000Z',
       summerRem.map((r) => new Date(r.at).toISOString()).join(','));
+    const allSpecs = examReminderInstants(winterExam.dueAt, ['d7', 'd6', 'd5', 'd4', 'd3', 'd2', 'veille']);
+    check('contrôles : rappels configurables 7/6/5/4/3/2/1 jour avant 20h, sans matin même',
+      allSpecs.length === 7
+      && allSpecs.map((r) => r.days).join(',') === '7,6,5,4,3,2,1'
+      && allSpecs.every((r) => new Date(r.at).toISOString().endsWith('T18:00:00.000Z'))
+      && normalizeExamReminderSpecs(['matin', 'd5', 'bogus']).join(',') === 'd5'
+      && normalizeExamReminderSpecs(undefined).join(',') === 'd7,d3,d2,veille',
+      allSpecs.map((r) => r.kind).join(','));
     check('contrôles : dictionnaire matières FR/HE (Maths, מקרא, גאומטריה)',
       subjectDictLookup('Maths')?.he === 'מתמטיקה'
       && subjectDictLookup('מקרא')?.fr === 'מקרא'
@@ -809,10 +818,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       { method: 'PATCH', token: yairToken, body: { subject: 'Sciences' } });
     check('contrôles : Yair ne peut pas modifier le contrôle créé par admin', examEditOther.status === 403);
     const examEditOwn = await req('/api/exams/' + examOwn.json.exam.id,
-      { method: 'PATCH', token: yairToken, body: { date: '2027-01-04' } });
-    check('contrôles : Yair modifie le sien, rappels régénérés',
+      { method: 'PATCH', token: yairToken, body: { date: '2027-01-04', reminderSpecs: ['d6', 'd5', 'd4', 'veille'] } });
+    check('contrôles : Yair modifie le sien, rappels configurables 6/5/4/1 jours régénérés',
       examEditOwn.status === 200 && examEditOwn.json.exam.date === '2027-01-04'
-      && examEditOwn.json.exam.reminders.length === 4);
+      && examEditOwn.json.exam.reminderSpecs.join(',') === 'd6,d5,d4,veille'
+      && examEditOwn.json.exam.reminders.map((r) => r.days).join(',') === '6,5,4,1');
     const examBad = await req('/api/exams', { method: 'POST', token: adminToken,
       body: { type: 'exam', childId: ellaId, subject: '', date: '2026-12-28' } });
     check('contrôles : matière vide refusée (juste jour + matière, les deux requis)', examBad.status === 400);
@@ -840,7 +850,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     /* --- Accès admin Famille : pas de rétrogradation de soi-même,
        récupération si plus aucun admin, navigation 6 onglets --- */
-    const { ensureAdminExists } = require('./server');
+    const { ensureAdminExists, restoreOwnerAdmin } = require('./server');
     const noAdminState = { users: [
       { username: 'ella', role: 'normal', createdAt: 200 },
       { username: 'yonathan', role: 'normal', createdAt: 100 },
@@ -859,11 +869,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       { method: 'PATCH', token: adminToken, body: { role: 'normal' } });
     check('admin : impossible de se rétrograder soi-même', selfDemote.status === 400,
       JSON.stringify(selfDemote.json));
-    check('app.js : Famille admin toujours atteignable (onglet + chip en-tête + membres/photos)',
-      appJs.text.includes('data-tab="famille"') && appJs.text.includes('data-tab="profil"')
-      && appJs.text.includes("tab = isAdmin() ? 'famille' : 'profil'")
+    /* Migration propriétaire : Yonathan restauré admin, autres rôles intacts */
+    const ownerState = { users: [
+      { username: 'yonathan', name: 'Yonathan', nameHe: 'יונתן', role: 'normal' },
+      { username: 'deborah', name: 'Deborah', role: 'admin' },
+      { username: 'yair', name: 'Yair', role: 'normal' },
+      { username: 'ella', name: 'Ella', role: 'normal' },
+    ] };
+    check('admin : migration propriétaire restaure Yonathan admin, Deborah/Yair/Ella intacts',
+      restoreOwnerAdmin(ownerState) === true
+      && ownerState.users.find((u) => u.username === 'yonathan').role === 'admin'
+      && ownerState.users.find((u) => u.username === 'deborah').role === 'admin'
+      && ownerState.users.find((u) => u.username === 'yair').role === 'normal'
+      && ownerState.users.find((u) => u.username === 'ella').role === 'normal'
+      && restoreOwnerAdmin(ownerState) === false);
+    check('app.js : Paramètres pour tout le monde, admin = membres/photos/ajout/suppression, sans chip en-tête',
+      !appJs.text.includes('me-chip')
+      && appJs.text.includes('data-tab="profil"')
+      && !appJs.text.includes('data-tab="famille"')
+      && appJs.text.includes("else if (tab === 'profil' && isAdmin()) renderFamily();")
       && (appJs.text.match(/membersPhotosTitle:/g) || []).length === 2
-      && appJs.text.includes('photoControlsHtml(u)'));
+      && appJs.text.includes('photoControlsHtml(u)')
+      && appJs.text.includes('id="add-member"')
+      && appJs.text.includes('data-remove='));
 
     check('app.js : onglet Paramètres / הגדרות (plus Profil / פרופיל en onglet)',
       appJs.text.includes("tabProfile: 'Paramètres'") && appJs.text.includes("tabProfile: 'הגדרות'")

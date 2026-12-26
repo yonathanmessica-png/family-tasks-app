@@ -94,9 +94,6 @@ main>*{animation:rise .25s ease both}
 header.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:2px 2px 12px}
 .brand{display:flex;align-items:center;gap:11px;min-width:0}
 .brand-mark{width:42px;height:42px;border-radius:11px;flex:0 0 auto;background:#fff;border:1px solid var(--line)}
-.me-chip{display:flex;align-items:center;gap:9px;background:#fff;border:1px solid var(--line);
-  border-radius:999px;padding:4px;padding-inline-end:13px;box-shadow:var(--shadow)}
-.me-chip .me-name{font-weight:700;font-size:14.5px;line-height:1.15}
 .avatar{width:38px;height:38px;border-radius:50%;color:#032d60;box-shadow:inset 0 0 0 1px rgba(47,58,69,.08);font-weight:700;display:inline-flex;
   align-items:center;justify-content:center;font-size:16px;flex:0 0 auto}
 .avatar.sm{width:24px;height:24px;font-size:12px}
@@ -304,4 +301,3 @@ nav.tabs button .ico svg{width:23px;height:23px}
 
 /* Navigation 6 onglets : Famille/Profil toujours visible, jamais coupé */
 nav.tabs button{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-button.me-chip{font:inherit;cursor:pointer;text-align:start}
