@@ -1,20 +1,21 @@
 /* ============================================================
-   HomeFlow — design harmonieux, normes des applis modernes
-   (calme WhatsApp, cartes propres Instagram, clarté Facebook)
-   Fond gris très clair, surfaces blanches, texte neutre foncé,
-   Accent principal : bleu ardoise doux, utilisé avec parcimonie.
-   Le vert ne sert qu'au succès (bouton Fait), jamais en fond dominant.
+   HomeFlow — palette validée par יונתן : mélange A + C
+   A (Monday/Salesforce) : blanc, bleu marine, accents vifs du logo
+   en petites touches. C (Facebook) : blanc/gris très clair, bleu riche.
+   Jamais de dégradé Instagram. Fond gris-bleu très clair, cartes
+   blanches, primaire bleu riche, marine pour titres/texte fort.
+   Rouge = retard/supprimer, jaune doux = badge Admin, vert = Fait.
    Avatars : teintes pastel claires assorties, lettres foncées.
    ============================================================ */
 :root{
-  --bg:#f0f2f5;--surface:#fff;--ink:#111b21;--soft:#3b4a54;--muted:#667781;
-  --line:#e9edef;--line-strong:#d1d7db;
-  --accent:#3d6391;--accent-dark:#2f4f74;--accent-soft:#e9eff6;
+  --bg:#eef2f7;--surface:#fff;--ink:#16283c;--navy:#1b3a5c;--soft:#3d4f63;--muted:#65768a;
+  --line:#e1e8f0;--line-strong:#c9d4e2;
+  --accent:#1668d8;--accent-dark:#0f4fa8;--accent-soft:#e7f0fd;
   --danger:#d93025;--danger-ink:#b3261e;--danger-soft:#fce8e6;
   --warn-bg:#fef7e0;--warn-line:#f5e2a0;--warn-ink:#7a5c00;
   --ok:#2e7d5b;--ok-soft:#e7f1ec;
   --radius:16px;
-  --shadow:0 1px 2px rgba(11,20,26,.08);
+  --shadow:0 1px 2px rgba(27,58,92,.07),0 4px 14px rgba(27,58,92,.05);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
@@ -24,8 +25,8 @@ body{
   min-height:100dvh;font-size:16px;line-height:1.45;
 }
 #app{max-width:560px;margin:0 auto;padding:16px 14px 124px}
-h1{font-size:24px;line-height:1.15;margin:0;letter-spacing:-.02em;font-weight:700}
-h2{font-size:20px;margin:20px 2px 12px;letter-spacing:-.01em;font-weight:700;
+h1{color:var(--navy);font-size:24px;line-height:1.15;margin:0;letter-spacing:-.02em;font-weight:700}
+h2{color:var(--navy);font-size:20px;margin:20px 2px 12px;letter-spacing:-.01em;font-weight:700;
   display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 h3{font-size:16.5px;margin:0;font-weight:700}
 .sub{color:var(--muted);margin:4px 0 0;font-size:14.5px;line-height:1.5}
@@ -38,7 +39,7 @@ input[type=text],input[type=password],input[type=datetime-local],input[type=numb
   font-size:16.5px;background:#fff;color:var(--ink);transition:border-color .15s,box-shadow .15s;
   appearance:none;-webkit-appearance:none}
 input::placeholder{color:#8696a0}
-input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(61,99,145,.18)}
+input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(22,104,216,.18)}
 input.invalid{border-color:var(--danger);box-shadow:0 0 0 3px rgba(217,48,37,.14)}
 .field-error{display:none;color:var(--danger-ink);font-size:14px;font-weight:600;margin:7px 2px 0;line-height:1.4}
 .field-error.show{display:block}
@@ -82,14 +83,14 @@ main>*{animation:rise .25s ease both}
 .auth-card{padding:20px;margin-top:18px}
 .auth-title{font-size:21px;font-weight:700;margin:2px 0 5px}
 .auth-sub{color:var(--muted);font-size:14.5px;line-height:1.55;margin:0 0 6px}
-.seg-auth{display:flex;background:#e9edef;border-radius:12px;padding:3px;margin:4px 0 8px}
+.seg-auth{display:flex;background:#e4ebf3;border-radius:12px;padding:3px;margin:4px 0 8px}
 .seg-auth button{flex:1;border:0;background:transparent;min-height:44px;padding:10px 8px;border-radius:9px;
   font-size:15.5px;font-weight:700;color:var(--muted);cursor:pointer}
 .seg-auth button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(11,20,26,.16)}
 .auth-foot{text-align:center;color:var(--muted);font-size:14.5px;line-height:1.55;margin:16px 6px 0}
 .auth-foot button{background:none;border:0;color:var(--accent-dark);font-weight:700;font-size:14.5px;cursor:pointer;padding:2px}
 .loading{text-align:center;padding:90px 20px;color:var(--muted);font-size:16px;font-weight:600}
-.loading .spinner{border-color:rgba(61,99,145,.25);border-top-color:var(--accent);
+.loading .spinner{border-color:rgba(22,104,216,.25);border-top-color:var(--accent);
   width:34px;height:34px;margin:0 auto 16px}
 
 /* ---------- En-tête minimal ---------- */
@@ -103,7 +104,7 @@ header.top{display:flex;justify-content:space-between;align-items:center;gap:12p
   align-items:center;justify-content:center;font-size:16px;flex:0 0 auto}
 .avatar.sm{width:24px;height:24px;font-size:12px}
 .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;
-  background:#eceff3;color:var(--soft)}
+  background:#fdf3d7;color:#7a5c00}
 .badge.normal{background:var(--bg);color:var(--muted)}
 h2 .badge{background:var(--accent-soft);color:var(--accent-dark);font-size:12.5px;padding:3px 10px}
 
@@ -174,13 +175,13 @@ nav.tabs button:active{background:var(--bg)}
 /* ---------- Ajouter : sections calmes ---------- */
 .form-section{padding:18px 16px}
 .section-head{display:flex;align-items:center;gap:10px;margin-bottom:2px}
-.section-num{width:26px;height:26px;border-radius:50%;background:#eceff3;color:var(--soft);
+.section-num{width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent-dark);
   font-weight:700;font-size:14px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
 /* Bouton d'ajout NON flottant : en flux normal après les sections, il ne
    recouvre jamais la date/heure ni les rappels pendant le défilement.
    Le padding bas de #app dégage la barre d'onglets fixe. */
 .sticky-submit{margin-top:16px;padding-bottom:8px}
-.sticky-submit .btn{box-shadow:0 6px 18px rgba(0,128,105,.28)}
+.sticky-submit .btn{box-shadow:0 6px 18px rgba(22,104,216,.30)}
 .mic{flex:0 0 auto;width:52px;min-height:52px;border-radius:12px;border:1.5px solid var(--line-strong);
   background:#fff;color:var(--soft);cursor:pointer;
   display:inline-flex;align-items:center;justify-content:center}
@@ -204,11 +205,11 @@ code{background:var(--bg);color:var(--ink);padding:3px 9px;border-radius:8px;
 .member .user{color:var(--muted);font-size:13.5px;margin-top:1px;overflow-wrap:anywhere}
 .member .meta{color:var(--muted);font-size:14px;margin-top:6px;line-height:1.6;overflow-wrap:anywhere}
 .member-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
-.seg{display:flex;background:#e9edef;border-radius:10px;padding:3px;flex:0 0 auto}
+.seg{display:flex;background:#e4ebf3;border-radius:10px;padding:3px;flex:0 0 auto}
 .seg button{border:0;background:none;min-height:38px;padding:7px 11px;border-radius:8px;
   font-weight:700;font-size:13px;color:var(--muted);cursor:pointer}
 .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(11,20,26,.16)}
-.diag{margin-top:9px;background:#f8f9fa;border:1px solid var(--line);border-radius:11px;
+.diag{margin-top:9px;background:#f6f9fc;border:1px solid var(--line);border-radius:11px;
   padding:9px 11px;color:var(--muted);font-size:13px;line-height:1.65;overflow-wrap:anywhere}
 .diag .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:7px;background:#c4ccd1}
 .diag .dot.ok{background:var(--ok)}
@@ -227,8 +228,8 @@ input[dir="ltr"]{text-align:left}
 /* Sélecteur date/heure : grand libellé lisible, natif au toucher */
 .due-picker{position:relative;display:flex;align-items:center;gap:13px;background:#fff;
   border:1.5px solid var(--line-strong);border-radius:14px;padding:14px 16px;min-height:64px;cursor:pointer}
-.due-picker:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(61,99,145,.18)}
-.due-ico{width:44px;height:44px;border-radius:50%;background:#eceff3;color:var(--soft);
+.due-picker:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(22,104,216,.18)}
+.due-ico{width:44px;height:44px;border-radius:50%;background:var(--accent-soft);color:var(--accent-dark);
   display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
 .due-ico svg{width:23px;height:23px}
 .due-text{display:flex;flex-direction:column;min-width:0}
