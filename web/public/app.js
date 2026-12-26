@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-14';
+const APP_VERSION = '2026-12-26-15';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -79,7 +79,7 @@ const STR = {
     voiceNotHeard: 'Je n’ai pas entendu. Réessaie, ou utilise le micro du clavier.',
     errTaskTitle: 'Écris ou dicte la tâche d’abord.',
     errAssignees: 'Choisis pour qui est la tâche : une personne, plusieurs, ou toute la famille.',
-    errDue: 'Choisis une date et une heure.', adding: 'Ajout en cours…',
+    errDue: 'Choisis une date et une heure.', errDuePast: 'Cette heure est déjà passée aujourd’hui. Choisis une heure à venir.', adding: 'Ajout en cours…',
     taskAdded: 'Tâche ajoutée. Le rappel partira à l’heure choisie',
     taskAddedNoDevice: ' ⚠️ Attention : {names} n’a pas d’appareil abonné aux notifications, les rappels ne lui arriveront pas. Vérifie dans l’onglet Famille.',
     diagDevices: '{n} appareil{s} abonné{s} aux notifications',
@@ -218,7 +218,7 @@ const STR = {
     voiceNotHeard: 'לא שמעתי. נסה שוב, או השתמש במיקרופון של המקלדת.',
     errTaskTitle: 'קודם כתוב או הכתב את המשימה.',
     errAssignees: 'בחר עבור מי המשימה: אדם אחד, כמה, או כל המשפחה.',
-    errDue: 'בחר תאריך ושעה.', adding: 'מוסיף…',
+    errDue: 'בחר תאריך ושעה.', errDuePast: 'השעה הזו כבר עברה היום. בחר שעה עתידית.', adding: 'מוסיף…',
     taskAdded: 'המשימה נוספה. התזכורת תישלח בשעה שנבחרה',
     taskAddedNoDevice: ' ⚠️ שים לב: ל-{names} אין מכשיר מנוי להתראות, התזכורות לא יגיעו אליו. בדוק בלשונית המשפחה.',
     diagDevices: '{n} מכשירים מנויים להתראות',
@@ -751,11 +751,29 @@ function renderTasks() {
 }
 
 /* ---------------- Ajouter ---------------- */
+/* Prochaine heure sensée à partir de maintenant (heure locale du
+   téléphone, famille en Israël) : arrondi à la demi-heure suivante,
+   avec au moins ~20 min devant soi pour que le rappel ait le temps
+   de partir. Ex. 12:32 -> aujourd'hui 13:00. En fin de soirée,
+   demain 08:00 plutôt qu'une tâche au milieu de la nuit. */
+function nextSensibleDue(now = new Date()) {
+  const d = new Date(now);
+  d.setSeconds(0, 0);
+  const mins = d.getMinutes();
+  d.setMinutes(mins < 30 ? 30 : 60);
+  if (d.getTime() - now.getTime() < 20 * 60000) d.setMinutes(d.getMinutes() + 30);
+  if (d.getHours() >= 22 || d.getHours() < 6) {
+    if (d.getHours() >= 22) d.setDate(d.getDate() + 1);
+    d.setHours(8, 0, 0, 0);
+  }
+  return d;
+}
 function renderAdd() {
   const el = document.getElementById('tab-content');
   const editing = editingTask;
-  const tomorrow = new Date(Date.now() + 86400000); tomorrow.setHours(8, 0, 0, 0);
-  const initialDue = editing ? new Date(editing.dueAt) : tomorrow;
+  /* Nouvelle tâche : aujourd'hui à la prochaine heure sensée, pas
+     demain 08:00. Édition : on garde la date/heure existante. */
+  const initialDue = editing ? new Date(editing.dueAt) : nextSensibleDue();
   const local = new Date(initialDue.getTime() - initialDue.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   el.innerHTML = `
     <h2>${editing ? t('editTask') : t('newTask')}</h2>
@@ -904,9 +922,19 @@ function renderAdd() {
   dueInput.addEventListener('change', () => { syncDue(); syncRecurrence(); });
   el.querySelectorAll('[data-due-day]').forEach((c) => c.addEventListener('click', () =>
     setDue((d) => { const t0 = new Date(); t0.setDate(t0.getDate() + Number(c.dataset.dueDay));
-      d.setFullYear(t0.getFullYear(), t0.getMonth(), t0.getDate()); })));
+      d.setFullYear(t0.getFullYear(), t0.getMonth(), t0.getDate());
+      /* Aujourd'hui avec une heure déjà passée (ex. 08:00 à midi) :
+         on remonte à la prochaine heure sensée. */
+      if (Number(c.dataset.dueDay) === 0 && d.getTime() <= Date.now()) {
+        const n = nextSensibleDue(); d.setTime(n.getTime());
+      } })));
   el.querySelectorAll('[data-due-time]').forEach((c) => c.addEventListener('click', () =>
-    setDue((d) => { const [h, m] = c.dataset.dueTime.split(':').map(Number); d.setHours(h, m, 0, 0); })));
+    setDue((d) => { const [h, m] = c.dataset.dueTime.split(':').map(Number); d.setHours(h, m, 0, 0);
+      /* Heure rapide déjà passée aujourd'hui : même heure demain,
+         plutôt qu'une tâche dans le passé. */
+      const now = new Date();
+      if (d.toDateString() === now.toDateString() && d.getTime() <= now.getTime()
+          && recurrenceSelect.value === 'none') d.setDate(d.getDate() + 1); })));
   syncDue();
   /* À l'ouverture en édition, montrer les sections sans écraser le jour
      du mois choisi (ex. le 31 clampé au 28 en février). */
@@ -949,6 +977,14 @@ function renderAdd() {
       return;
     }
     if (isNaN(due)) return fieldError('t-due', t('errDue'));
+    /* Pas de tâche unique dans le passé (une série récurrente peut
+       démarrer dans le passé, elle avance toute seule ; en édition,
+       garder l'heure d'origine d'une tâche en retard reste permis). */
+    if (document.getElementById('t-recurrence').value === 'none'
+        && due.getTime() <= Date.now()
+        && !(editing && due.getTime() === editing.dueAt)) {
+      return fieldError('t-due', t('errDuePast'));
+    }
     let recurrence = null;
     const recurrenceType = document.getElementById('t-recurrence').value;
     if (recurrenceType === 'daily') recurrence = { type: 'daily' };

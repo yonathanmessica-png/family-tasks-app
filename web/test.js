@@ -49,6 +49,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('app.js : aucun filtre membre sur la page Tâches', !appJs.text.includes('data-filter'));
     check('app.js : aucun bandeau traduction (réessai silencieux téléphone)', !appJs.text.includes('Traduction en attente') && appJs.text.includes('translatePendingTitlesFromPhone'));
 
+    /* Date/heure par défaut d'une nouvelle tâche : aujourd'hui à la
+       prochaine heure sensée, pas demain 08:00 (retour יונתן 12:32). */
+    const dueFn = appJs.text.match(/function nextSensibleDue[\s\S]*?\n}/)?.[0];
+    const nextSensibleDue = dueFn ? eval('(' + dueFn.replace('function nextSensibleDue', 'function') + ')') : null;
+    const at = (h, m) => new Date(2026, 11, 26, h, m, 0, 0);
+    check('défaut tâche : 12:32 -> aujourd’hui 13:00',
+      !!nextSensibleDue && nextSensibleDue(at(12, 32)).getTime() === at(13, 0).getTime(),
+      nextSensibleDue ? nextSensibleDue(at(12, 32)).toString() : 'fonction absente');
+    check('défaut tâche : 07:05 -> aujourd’hui 07:30',
+      !!nextSensibleDue && nextSensibleDue(at(7, 5)).getTime() === at(7, 30).getTime());
+    check('défaut tâche : 12:50 -> 13:30 (au moins ~20 min devant soi)',
+      !!nextSensibleDue && nextSensibleDue(at(12, 50)).getTime() === at(13, 30).getTime());
+    check('défaut tâche : 23:10 -> demain 08:00',
+      !!nextSensibleDue && nextSensibleDue(at(23, 10)).getTime() === new Date(2026, 11, 27, 8, 0).getTime());
+    check('app.js : nouvelle tâche démarre aujourd’hui (pas demain 08:00)',
+      appJs.text.includes('editing ? new Date(editing.dueAt) : nextSensibleDue()')
+      && !appJs.text.includes('tomorrow.setHours(8, 0, 0, 0)'));
+    check('app.js : tâche unique dans le passé refusée FR/HE',
+      (appJs.text.match(/errDuePast:/g) || []).length === 2 && appJs.text.includes("fieldError('t-due', t('errDuePast'))"));
+
     const boot0 = await req('/api/bootstrap');
     check('bootstrap : aucun compte au départ', boot0.status === 200 && boot0.json.hasUsers === false);
 
