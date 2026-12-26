@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-4';
+const APP_VERSION = '2026-12-26-5';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -151,8 +151,8 @@ const STR = {
     cantEditTask: 'Tu ne peux modifier que tes propres tâches. Demande à un admin pour celle-ci.',
     pushIncomplete: 'Abonnement push incomplet (endpoint ou clés manquants). Réessaie « Activer les notifications ».',
     notFound: 'Introuvable.', serverError: 'Erreur serveur.',
-    reminderTitle: 'HomeTeam',
-    doneTitle: 'Tâche faite, bravo !', testTitle: 'HomeTeam — test',
+    reminderTitle: 'HomeFlow',
+    doneTitle: 'Tâche faite, bravo !', testTitle: 'HomeFlow — test',
     testBody: 'Parfait, les notifications marchent sur cet appareil.',
     forNames: (names) => `pour ${names || 'la famille'}`,
     doneBy: (name) => `fait par ${name}`,
@@ -169,8 +169,8 @@ const STR = {
     cantEditTask: 'אפשר לערוך רק משימות שיצרת. בקש ממנהל לערוך את זו.',
     pushIncomplete: 'המנוי להתראות לא שלם (חסר endpoint או מפתחות). נסה שוב « הפעל התראות ».',
     notFound: 'לא נמצא.', serverError: 'שגיאת שרת.',
-    reminderTitle: 'HomeTeam',
-    doneTitle: 'המשימה בוצעה, כל הכבוד!', testTitle: 'HomeTeam — בדיקה',
+    reminderTitle: 'HomeFlow',
+    doneTitle: 'המשימה בוצעה, כל הכבוד!', testTitle: 'HomeFlow — בדיקה',
     testBody: 'מעולה, ההתראות עובדות במכשיר הזה.',
     forNames: (names) => `עבור ${names || 'המשפחה'}`,
     doneBy: (name) => `בוצע על ידי ${name}`,

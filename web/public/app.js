@@ -1,13 +1,12 @@
 'use strict';
-/* HomeTeam — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-4';
+/* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
+const APP_VERSION = '2026-12-26-5';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const STR = {
   fr: {
-    appName: 'HomeTeam', tagline: 'Qui fait quoi, et quand.',
-    headerSub: 'Qui fait quoi, et quand.', loading: 'On ouvre la maison…',
+    appName: 'HomeFlow', loading: 'On ouvre la maison…',
     noConnection: 'Pas de connexion au serveur. Vérifie ton internet et réessaie. (Le serveur gratuit peut mettre ~1 minute à se réveiller la première fois.)',
     error: 'Erreur', moment: 'Un instant…', showPassword: 'Voir le mot de passe',
     language: 'Langue de l’application', french: 'Français', hebrew: 'עברית',
@@ -124,8 +123,8 @@ const STR = {
     logout: 'Se déconnecter ({name})',
     pushUnsupportedIos: 'Sur iPhone, ajoute d’abord l’appli à l’écran d’accueil (voir ci-dessous), ouvre-la depuis son icône, puis reviens ici.',
     pushUnsupported: 'Ce navigateur ne gère pas les notifications push. Essaie avec Chrome sur Android.',
-    deniedIos: 'Notifications refusées. Sur iPhone : Réglages → Notifications → HomeTeam → Autoriser, puis reviens ici et réessaie.',
-    deniedAndroid: 'Notifications refusées pour ce site. Dans Chrome Android : appuie sur le cadenas 🔒 à côté de l’adresse → Autorisations → Notifications → Autoriser. Si l’appli est installée : Réglages Android → Applications → HomeTeam (ou Chrome) → Notifications → Autoriser. Puis reviens ici et réessaie.',
+    deniedIos: 'Notifications refusées. Sur iPhone : Réglages → Notifications → HomeFlow → Autoriser, puis reviens ici et réessaie.',
+    deniedAndroid: 'Notifications refusées pour ce site. Dans Chrome Android : appuie sur le cadenas 🔒 à côté de l’adresse → Autorisations → Notifications → Autoriser. Si l’appli est installée : Réglages Android → Applications → HomeFlow (ou Chrome) → Notifications → Autoriser. Puis reviens ici et réessaie.',
     oldSubReplacing: '♻️ Je répare l’abonnement de cet appareil…',
     pushSent: '🔔 Test envoyé par le serveur à {n} appareil{s}. La notification doit apparaître d’ici quelques secondes — sors de l’appli ou verrouille l’écran pour la voir.',
     pushNoDevice: '⚠️ Le serveur n’a aucun appareil abonné pour ton compte. Appuie d’abord sur « Activer / réparer les notifications » ci-dessus.',
@@ -149,8 +148,7 @@ const STR = {
     testImpossible: '❌ Test impossible : {msg}',
   },
   he: {
-    appName: 'HomeTeam', tagline: 'מי עושה מה, ומתי.',
-    headerSub: 'מי עושה מה, ומתי.', loading: 'פותחים את הבית…',
+    appName: 'HomeFlow', loading: 'פותחים את הבית…',
     noConnection: 'אין חיבור לשרת. בדוק את האינטרנט ונסה שוב. (השרת החינמי יכול לקחת כדקה להתעורר בפעם הראשונה.)',
     error: 'שגיאה', moment: 'רגע…', showPassword: 'הצג סיסמה',
     language: 'שפת האפליקציה', french: 'Français', hebrew: 'עברית',
@@ -267,7 +265,7 @@ const STR = {
     logout: 'התנתק ({name})',
     pushUnsupportedIos: 'באייפון, קודם הוסף את האפליקציה למסך הבית (ראה למטה), פתח אותה מהסמל שלה, ואז חזור לכאן.',
     pushUnsupported: 'הדפדפן הזה לא תומך בהתראות push. נסה עם Chrome באנדרואיד.',
-    deniedIos: 'ההתראות נדחו. באייפון: הגדרות ← התראות ← HomeTeam ← אפשר, ואז חזור לכאן ונסה שוב.',
+    deniedIos: 'ההתראות נדחו. באייפון: הגדרות ← התראות ← HomeFlow ← אפשר, ואז חזור לכאן ונסה שוב.',
     deniedAndroid: 'ההתראות לאתר הזה נדחו. ב-Chrome באנדרואיד: לחץ על המנעול 🔒 ליד הכתובת ← הרשאות ← התראות ← אפשר. אם האפליקציה מותקנת: הגדרות אנדרואיד ← אפליקציות ← משפחה (או Chrome) ← התראות ← אפשר. ואז חזור לכאן ונסה שוב.',
     oldSubReplacing: '♻️ אני מתקן את המנוי של המכשיר הזה…',
     pushSent: '🔔 הבדיקה נשלחה מהשרת ל-{n} מכשירים. ההתראה צריכה להופיע תוך כמה שניות — צא מהאפליקציה או נעל את המסך כדי לראות אותה.',
@@ -302,7 +300,7 @@ function t(key, vars = {}) {
 function applyLang() {
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
-  document.title = 'HomeTeam';
+  document.title = 'HomeFlow';
   localStorage.setItem('famille-lang', lang);
 }
 function setLang(l) { lang = l === 'he' ? 'he' : 'fr'; applyLang(); }
@@ -401,7 +399,6 @@ function authHeroHtml() {
   return `<div class="auth-hero">
       <img class="auth-logo" src="/icons/icon-192.png?v=3" alt="">
       <h1>${t('appName')}</h1>
-      <p class="sub">${t('tagline')}</p>
     </div>`;
 }
 function passwordFieldHtml(id, autocomplete, placeholder) {
@@ -614,7 +611,7 @@ function render() {
   $app.innerHTML = `
     <header class="top">
       <div class="brand"><img class="brand-mark" src="/icons/icon-192.png?v=3" alt="">
-        <div><h1>${t('appName')}</h1><p class="sub">${t('headerSub')}</p></div></div>
+        <div><h1>${t('appName')}</h1></div></div>
       <div class="me-chip">${avatar(me)}
         <div><div class="me-name">${esc(me.name)}</div>
         <span class="badge ${isAdmin() ? '' : 'normal'}">${isAdmin() ? t('admin') : t('normal')}</span></div>

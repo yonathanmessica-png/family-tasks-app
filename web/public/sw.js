@@ -1,5 +1,5 @@
 /* Service worker — cache app shell + réception Web Push. */
-const CACHE = 'hometeam-v14';
+const CACHE = 'homeflow-v15';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest',
   '/icons/icon-192.png?v=3', '/icons/icon-512.png?v=3'];
 
@@ -27,13 +27,13 @@ self.addEventListener('fetch', (e) => {
   );
 });
 self.addEventListener('push', (e) => {
-  let data = { title: 'HomeTeam', body: 'Petit rappel de la famille.', url: '/' };
+  let data = { title: 'HomeFlow', body: 'Petit rappel de la famille.', url: '/' };
   try { data = { ...data, ...e.data.json() }; } catch (_) { if (e.data) data.body = e.data.text(); }
   e.waitUntil(self.registration.showNotification(data.title, {
     body: data.body,
     icon: '/icons/icon-192.png?v=3',
     badge: '/icons/icon-192.png?v=3',
-    tag: data.tag || 'hometeam',
+    tag: data.tag || 'homeflow',
     renotify: true,
     vibrate: [200, 100, 200],
     data: { url: data.url || '/' },

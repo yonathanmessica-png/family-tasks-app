@@ -1,7 +1,7 @@
 {
-  "name": "HomeTeam",
-  "short_name": "HomeTeam",
-  "description": "Qui fait quoi, et quand — les tâches de la famille avec un rappel pour chacun, en français et en hébreu.",
+  "name": "HomeFlow",
+  "short_name": "HomeFlow",
+  "description": "Les tâches de la famille avec un rappel pour chacun, en français et en hébreu.",
   "lang": "fr",
   "dir": "ltr",
   "start_url": "/",

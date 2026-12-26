@@ -1,4 +1,4 @@
-# Famille — appli web installable (PWA), sans payer Apple 🏠
+# HomeFlow — appli web installable (PWA), sans payer Apple 🏠
 
 Version web de l’appli familiale de tâches : qui doit faire quoi, tâches
 récurrentes (tous les jours, jours de semaine choisis, jour du mois),
