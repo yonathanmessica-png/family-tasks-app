@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-42';
+const APP_VERSION = '2026-12-26-43';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -77,7 +77,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     shopConfirmDelete: 'Enlever cet article de la liste ?', shopToBuy: '{n} à acheter',
     claimBtn: 'Je m’en occupe', claimedBy: '{name} s’en occupe', claimRelease: 'Je ne m’en occupe plus', claimAssign: 'Assigner à…', claimNobody: 'Personne', claimYou: 'Tu t’en occupes',
     calPrev: 'Semaine précédente', calNext: 'Semaine suivante', calThisWeek: 'Cette semaine', calEmptyDay: 'Rien', calDetail: 'Détail de la tâche', calViewMonth: 'Mois', calViewWeek: 'Semaine', calViewList: 'Liste', calPrevMonth: 'Mois précédent', calNextMonth: 'Mois suivant', calThisMonth: 'Ce mois', calListEmpty: 'Aucune tâche à venir.',
-    today: 'Aujourd’hui', tomorrow: 'Demain', overdue: 'En retard', tapToChoose: 'Appuie pour changer',
+    today: 'Aujourd’hui', tomorrow: 'Demain', overdue: 'En retard', secLater: 'Plus tard', secPastDone: 'Passées et faites', tapToChoose: 'Appuie pour changer',
     secWhat: 'La tâche', secWho: 'Pour qui ?', secWhen: 'Quand, et à quel rythme ?', secReminders: 'Les rappels',
     reminderExact: 'À l’heure même', reminderM10: '10 min avant', reminderM15: '15 min avant',
     reminderM20: '20 min avant', reminderM30: '30 min avant', reminderHeure: '1h avant',
@@ -235,7 +235,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     shopConfirmDelete: 'להסיר את המוצר הזה מהרשימה?', shopToBuy: '{n} לקנות',
     claimBtn: 'אני מטפל/ת בזה', claimedBy: '{name} מטפל/ת בזה', claimRelease: 'אני כבר לא מטפל/ת בזה', claimAssign: 'להעביר אל…', claimNobody: 'אף אחד', claimYou: 'אתה מטפל/ת בזה',
     calPrev: 'שבוע קודם', calNext: 'שבוע הבא', calThisWeek: 'השבוע', calEmptyDay: 'אין כלום', calDetail: 'פרטי המשימה', calViewMonth: 'חודש', calViewWeek: 'שבוע', calViewList: 'רשימה', calPrevMonth: 'חודש קודם', calNextMonth: 'חודש הבא', calThisMonth: 'החודש', calListEmpty: 'אין משימות קרובות.',
-    today: 'היום', tomorrow: 'מחר', overdue: 'באיחור', tapToChoose: 'לחץ כדי לשנות',
+    today: 'היום', tomorrow: 'מחר', overdue: 'באיחור', secLater: 'בהמשך', secPastDone: 'עברו ובוצעו', tapToChoose: 'לחץ כדי לשנות',
     secWhat: 'המשימה', secWho: 'עבור מי?', secWhen: 'מתי, ובאיזה קצב?', secReminders: 'התזכורות',
     reminderExact: 'בדיוק בזמן', reminderM10: '10 דקות לפני', reminderM15: '15 דקות לפני',
     reminderM20: '20 דקות לפני', reminderM30: '30 דקות לפני', reminderHeure: 'שעה לפני',
@@ -942,14 +942,48 @@ function bindTaskActions(el) {
     catch (err) { setMsg('err', err.message); render(); }
   }));
 }
+let taskPastOpen = false;
+function taskSections(list, now = Date.now()) {
+  const startToday = new Date(now); startToday.setHours(0, 0, 0, 0);
+  const startTomorrow = startToday.getTime() + 86400000;
+  const startLater = startTomorrow + 86400000;
+  const sections = { overdue: [], today: [], tomorrow: [], later: [], pastDone: [] };
+  for (const task of list) {
+    if (task.done) sections.pastDone.push(task);
+    else if (task.dueAt < now) sections.overdue.push(task);
+    else if (task.dueAt < startTomorrow) sections.today.push(task);
+    else if (task.dueAt < startLater) sections.tomorrow.push(task);
+    else sections.later.push(task);
+  }
+  for (const key of ['overdue', 'today', 'tomorrow', 'later']) sections[key].sort((a, b) => a.dueAt - b.dueAt);
+  sections.pastDone.sort((a, b) => b.dueAt - a.dueAt);
+  return sections;
+}
+function taskSectionHtml(key, label, list) {
+  if (!list.length) return '';
+  return `<h3 class="task-section-head ${key === 'overdue' ? 'overdue' : ''}">${esc(label)}<span class="badge ${key === 'overdue' ? 'danger' : ''}">${list.length}</span></h3>`
+    + list.map((task) => taskCardHtml(task)).join('');
+}
 function renderTasks() {
   const el = document.getElementById('tab-content');
   const visible = tasks;
   const todo = visible.filter((task) => !task.done).length;
+  const sec = taskSections(visible);
   el.innerHTML = `
     <h2>${t('tasksTitle')} ${visible.length ? `<span class="badge">${t('todoCount', { n: todo })}</span>` : ''}</h2>
-    ${visible.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('emptyTitle')}</span></div>` : ''}
-    ${visible.map((task) => taskCardHtml(task)).join('')}`;
+    ${visible.length === 0 || todo === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('emptyTitle')}</span></div>` : ''}
+    ${taskSectionHtml('overdue', t('overdue'), sec.overdue)}
+    ${taskSectionHtml('today', t('today'), sec.today)}
+    ${taskSectionHtml('tomorrow', t('tomorrow'), sec.tomorrow)}
+    ${taskSectionHtml('later', t('secLater'), sec.later)}
+    ${sec.pastDone.length ? `
+      <button type="button" class="task-past-toggle" data-past-toggle aria-expanded="${taskPastOpen}">
+        <span>${esc(t('secPastDone'))} (${sec.pastDone.length})</span>
+        <span class="task-past-chevron ${taskPastOpen ? 'open' : ''}" aria-hidden="true">⌄</span>
+      </button>
+      ${taskPastOpen ? sec.pastDone.map((task) => taskCardHtml(task)).join('') : ''}` : ''}`;
+  const toggle = el.querySelector('[data-past-toggle]');
+  if (toggle) toggle.addEventListener('click', () => { taskPastOpen = !taskPastOpen; renderTasks(); });
   bindTaskActions(el);
 }
 

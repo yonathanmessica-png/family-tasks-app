@@ -899,6 +899,36 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes('data-tab="controles"') && appJs.text.includes('renderExams')
       && appJs.text.includes('מבחנים') && appJs.text.includes('מתמטיקה')
       && appJs.text.includes('examsUpcoming7'));
+    /* Sections משימות : en retard / aujourd'hui / demain / plus tard /
+       passées et faites repliées, fermées par défaut. */
+    {
+      const fnSrc = appJs.text.slice(appJs.text.indexOf('function taskSections'),
+        appJs.text.indexOf('function taskSectionHtml'));
+      const taskSections = eval('(' + fnSrc.replace('function taskSections', 'function') + ')');
+      const now = new Date(2026, 11, 26, 18, 0).getTime();
+      const at = (d, h) => new Date(2026, 11, d, h, 0).getTime();
+      const sec = taskSections([
+        { id: 'late', dueAt: at(26, 8), done: false },
+        { id: 'today', dueAt: at(26, 20), done: false },
+        { id: 'tomorrow', dueAt: at(27, 8), done: false },
+        { id: 'later', dueAt: at(31, 12), done: false },
+        { id: 'donePast', dueAt: at(20, 8), done: true },
+        { id: 'doneToday', dueAt: at(26, 9), done: true },
+        { id: 'recurNext', dueAt: at(27, 16), done: false, recurrence: { type: 'weekly', days: [0] } },
+      ], now);
+      check('sections tâches : classement retard/aujourd’hui/demain/plus tard/faites',
+        sec.overdue.map((x) => x.id).join() === 'late'
+        && sec.today.map((x) => x.id).join() === 'today'
+        && sec.tomorrow.map((x) => x.id).join() === 'tomorrow,recurNext'
+        && sec.later.map((x) => x.id).join() === 'later'
+        && sec.pastDone.map((x) => x.id).join() === 'doneToday,donePast',
+        JSON.stringify(sec));
+      check('sections tâches : libellés FR/HE + replié fermé par défaut',
+        appJs.text.includes("secLater: 'Plus tard'") && appJs.text.includes("secPastDone: 'Passées et faites'")
+        && appJs.text.includes("secLater: 'בהמשך'") && appJs.text.includes("secPastDone: 'עברו ובוצעו'")
+        && appJs.text.includes('let taskPastOpen = false;')
+        && appJs.text.includes('data-past-toggle') && appJs.text.includes('aria-expanded'));
+    }
     /* Parité i18n FR/HE : mêmes clés des deux côtés. */
     {
       const frBlock = appJs.text.slice(appJs.text.indexOf('  fr: {'), appJs.text.indexOf('  he: {'));

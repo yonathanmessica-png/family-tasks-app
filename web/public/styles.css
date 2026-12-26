@@ -132,6 +132,18 @@ nav.tabs button:active{background:var(--bg)}
 .checkline input{width:22px;height:22px;accent-color:var(--accent);flex:0 0 auto;margin:0}
 
 /* ---------- Tâches : lignes propres, façon liste de conversations ---------- */
+.task-section-head{display:flex;align-items:center;gap:8px;color:var(--navy);
+  font-size:16.5px;margin:20px 2px 4px}
+.task-section-head.overdue{color:var(--danger-ink)}
+.task-section-head .badge{background:var(--accent-soft);color:var(--accent-dark)}
+.task-section-head .badge.danger{background:var(--danger-soft);color:var(--danger-ink)}
+.task-past-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);
+  color:var(--soft);font-size:16px;font-weight:700;min-height:52px;padding:13px 16px;
+  margin:22px 0 10px;cursor:pointer}
+.task-past-toggle:active{background:var(--bg)}
+.task-past-chevron{font-size:22px;line-height:1;color:var(--muted);transition:transform .15s}
+.task-past-chevron.open{transform:rotate(180deg)}
 .task{padding:15px 16px}
 .task-main{min-width:0}
 .task .title{font-size:17px;font-weight:700;line-height:1.35;letter-spacing:-.01em;unicode-bidi:plaintext}
