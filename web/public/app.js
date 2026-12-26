@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-5';
+const APP_VERSION = '2026-12-26-6';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -369,7 +369,7 @@ const ICONS = {
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12.5 5 5 10-11"/></svg>',
 };
 const icon = (name) => ICONS[name] || '';
-const emptyArt = `<svg class="art" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="#e2f1ec"/><path d="M28 58 60 30l32 28" fill="none" stroke="#0b7a68" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 52v34h44V52" fill="none" stroke="#0b7a68" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M60 78c-9-7-13-11-13-16a7 7 0 0 1 13-3 7 7 0 0 1 13 3c0 5-4 9-13 16Z" fill="#ff7a59"/></svg>`;
+const emptyArt = `<svg class="art" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="#fffbe0"/><path d="M30 52 60 28l30 24" fill="none" stroke="#fd0000" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 72 60 48l30 24" fill="none" stroke="#fee400" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 92 60 68l30 24" fill="none" stroke="#00e147" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 function avatar(u, sm) {
   if (!u) return '';
@@ -397,7 +397,7 @@ function clearFieldErrors(ids) { ids.forEach((id) => fieldError(id, '')); }
 /* ---------------- Connexion / inscription ---------------- */
 function authHeroHtml() {
   return `<div class="auth-hero">
-      <img class="auth-logo" src="/icons/icon-192.png?v=3" alt="">
+      <img class="auth-logo" src="/icons/icon-192.png?v=4" alt="">
       <h1>${t('appName')}</h1>
     </div>`;
 }
@@ -610,7 +610,7 @@ function render() {
   if (!me) return renderAuth();
   $app.innerHTML = `
     <header class="top">
-      <div class="brand"><img class="brand-mark" src="/icons/icon-192.png?v=3" alt="">
+      <div class="brand"><img class="brand-mark" src="/icons/icon-192.png?v=4" alt="">
         <div><h1>${t('appName')}</h1></div></div>
       <div class="me-chip">${avatar(me)}
         <div><div class="me-name">${esc(me.name)}</div>

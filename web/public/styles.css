@@ -271,3 +271,94 @@ nav.tabs button:active{transform:scale(.97)}
 .action-btn.done-btn{background:var(--accent);border-color:var(--accent);color:#fff;flex:1;justify-content:center;min-width:130px}
 .action-btn.done-btn.on{background:#fff;color:var(--muted);border-color:var(--line2)}
 .action-btn.danger{color:#b3261e}
+
+/* ============================================================
+   HomeFlow 2026-12-26 — palette du logo choisi par יונתן
+   Barres vives rouge #fd0000 / jaune #fee400 / vert #00e147
+   (échantillonnées dans l'image), fond blanc propre, style Monday.
+   Texte foncé sur jaune/vert vif, blanc sur rouge : contraste gardé.
+   ============================================================ */
+:root{
+  --red:#fd0000;--yellow:#fee400;--green:#00e147;
+  --bg:#ffffff;--bg2:#fffdf2;--surface:#fff;--ink:#141414;--soft:#333333;--muted:#5f6368;
+  --line:#e8eaed;--line2:#d9f5e3;
+  --accent:#00a838;--accent-dark:#007a26;--accent-soft:#e0fbe8;
+  --accent-grad:linear-gradient(135deg,#00e147,#00c853);
+  --coral:#fd0000;--coral-soft:#ffe3e3;--amber:#fee400;
+  --danger:#d50000;--danger-ink:#b30000;--danger-soft:#ffe3e3;
+  --warn-bg:#fffbe0;--warn-line:#fee400;--warn-ink:#6b5e00;
+  --ok:#007a26;--ok-soft:#e0fbe8;
+  --shadow:0 10px 30px rgba(20,20,20,.07),0 2px 8px rgba(20,20,20,.04);
+  --shadow-lg:0 24px 60px rgba(0,168,56,.16),0 4px 16px rgba(20,20,20,.06);
+}
+body{background:
+  radial-gradient(560px 300px at 88% -80px,rgba(0,225,71,.14),transparent 65%),
+  radial-gradient(520px 290px at -12% 8%,rgba(254,228,0,.20),transparent 65%),
+  radial-gradient(420px 260px at 105% 55%,rgba(253,0,0,.07),transparent 65%),
+  linear-gradient(180deg,var(--bg2),#fff 360px);background-attachment:fixed}
+.card{border-color:var(--line)}
+:focus-visible{outline:3px solid rgba(253,0,0,.55)}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(0,225,71,.30)}
+input.invalid{border-color:var(--red);box-shadow:0 0 0 4px rgba(253,0,0,.15)}
+/* Actions principales : vert vif du logo, texte foncé lisible */
+.btn{background:var(--green);color:#052e12;box-shadow:0 10px 22px rgba(0,225,71,.38)}
+.btn:active{box-shadow:0 5px 14px rgba(0,225,71,.34)}
+.btn.secondary{background:var(--accent-soft);color:var(--accent-dark)}
+.btn.ghost{color:var(--accent-dark);border-color:var(--line2)}
+.btn.danger{background:var(--danger-soft);color:var(--danger-ink)}
+.spinner{border-color:rgba(5,46,18,.25);border-top-color:#052e12}
+.loading .spinner{border-color:rgba(0,225,71,.30);border-top-color:var(--accent)}
+.msg.ok{border-color:#8ff0b3}
+.msg.err{border-color:#ffb3b3}
+.msg.info{border-color:var(--line2)}
+/* En-tête : liseré tricolore sous le nom, comme les barres du logo */
+.brand h1{position:relative;padding-bottom:7px}
+.brand h1::after{content:"";position:absolute;inset-inline-start:2px;bottom:0;width:64px;height:5px;border-radius:99px;
+  background:linear-gradient(90deg,var(--red) 0 33%,var(--yellow) 33% 66%,var(--green) 66% 100%)}
+[dir="rtl"] .brand h1::after{background:linear-gradient(270deg,var(--red) 0 33%,var(--yellow) 33% 66%,var(--green) 66% 100%)}
+.brand-mark,.auth-logo{background:#fff;border:1px solid var(--line)}
+.badge{background:var(--yellow);color:#3d3600}
+.badge.normal{background:#f1f3f4;color:var(--muted)}
+/* Onglets : actif vert vif, texte foncé */
+nav.tabs .inner{border-color:var(--line)}
+nav.tabs button.on{background:var(--green);color:#052e12;box-shadow:0 8px 18px rgba(0,225,71,.40)}
+/* Chips sélectionnées : jaune vif, texte foncé */
+.chip{border-color:var(--line)}
+.chip.on{background:var(--yellow);border-color:#e6cf00;color:#3d3600;box-shadow:0 8px 18px rgba(254,228,0,.45)}
+.chip.on .avatar{box-shadow:0 0 0 2px rgba(20,20,20,.18)}
+.checkline{background:#fff;border-color:var(--line)}
+.checkline.on{border-color:#e6cf00;background:#fffbe0;color:#3d3600}
+.checkline input{accent-color:var(--accent)}
+.seg,.seg-auth{background:#f1f3f4}
+.seg button.on,.seg-auth button.on{color:var(--accent-dark)}
+.auth-foot button{color:var(--accent-dark)}
+code{background:var(--accent-soft);color:var(--accent-dark)}
+.mic{background:var(--accent-soft);border-color:var(--line2);color:var(--accent-dark)}
+.mic.listening{background:var(--danger-soft);border-color:var(--red)}
+@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(253,0,0,.18)}}
+/* Tâches : barre latérale tricolore, pastilles rouge/jaune/vert */
+.task::before{background:linear-gradient(180deg,var(--red) 0 33%,var(--yellow) 33% 66%,var(--green) 66% 100%);width:6px}
+.task.overdue::before{background:var(--red)}
+.task.done::before{background:var(--green)}
+.pill{background:#f8f9fa;border-color:var(--line);color:var(--soft)}
+.pill.when{background:var(--accent-soft);border-color:#8ff0b3;color:var(--accent-dark)}
+.pill.overdue{background:var(--danger-soft);border-color:#ffb3b3;color:var(--danger-ink)}
+.pill.recur{background:#fff8bf;border-color:#fee400;color:#6b5e00}
+.action-btn{border-color:var(--line)}
+.action-btn.done-btn{background:var(--green);border-color:var(--green);color:#052e12}
+.action-btn.done-btn.on{background:#fff;color:var(--muted);border-color:var(--line)}
+.action-btn.danger{color:var(--danger-ink)}
+.iconbtn{background:#fff;border-color:var(--line)}
+.empty{border-color:var(--line2)}
+/* Sections du formulaire : numéros rouge, jaune, vert, rouge */
+.section-num{background:var(--red);color:#fff;box-shadow:0 6px 14px rgba(253,0,0,.30)}
+.form-section:nth-of-type(2) .section-num{background:var(--yellow);color:#3d3600;box-shadow:0 6px 14px rgba(254,228,0,.45)}
+.form-section:nth-of-type(3) .section-num{background:var(--green);color:#052e12;box-shadow:0 6px 14px rgba(0,225,71,.38)}
+.form-section:nth-of-type(4) .section-num{background:var(--red);color:#fff}
+.sticky-submit .btn{box-shadow:0 16px 34px rgba(0,225,71,.42)}
+/* Famille / notifications */
+.diag{background:#f8f9fa;border-color:var(--line)}
+.diag .dot.ok{background:var(--green)}
+.diag .dot.warn{background:var(--red)}
+.notif-card{border-color:#8ff0b3;background:linear-gradient(180deg,#fff,#eafff1)}
+.notif-card h3 svg{color:var(--accent)}

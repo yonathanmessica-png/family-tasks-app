@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-5';
+const APP_VERSION = '2026-12-26-6';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -104,7 +104,7 @@ async function loadDb() {
 
 /* ---------------- Utilitaires ---------------- */
 const uid = () => crypto.randomUUID();
-const COLORS = ['#0f766e', '#be185d', '#b45309', '#1d4ed8', '#7c3aed', '#0891b2', '#dc2626', '#4d7c0f'];
+const COLORS = ['#e60000', '#00a838', '#c98a00', '#1d4ed8', '#7c3aed', '#0891b2', '#be185d', '#4d7c0f'];
 function hashPassword(pw, salt = crypto.randomBytes(16).toString('hex')) {
   return { salt, hash: crypto.scryptSync(String(pw), salt, 64).toString('hex') };
 }
