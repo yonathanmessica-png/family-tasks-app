@@ -1,7 +1,7 @@
 /* Service worker — cache app shell + réception Web Push. */
-const CACHE = 'homeflow-v17';
+const CACHE = 'homeflow-v18';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest',
-  '/icons/icon-192.png?v=4', '/icons/icon-512.png?v=4'];
+  '/icons/icon-192.png?v=5', '/icons/icon-512.png?v=5'];
 
 self.addEventListener('message', (e) => { if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); });
 self.addEventListener('install', (e) => {
@@ -31,8 +31,8 @@ self.addEventListener('push', (e) => {
   try { data = { ...data, ...e.data.json() }; } catch (_) { if (e.data) data.body = e.data.text(); }
   e.waitUntil(self.registration.showNotification(data.title, {
     body: data.body,
-    icon: '/icons/icon-192.png?v=4',
-    badge: '/icons/icon-192.png?v=4',
+    icon: '/icons/icon-192.png?v=5',
+    badge: '/icons/icon-192.png?v=5',
     tag: data.tag || 'homeflow',
     renotify: true,
     vibrate: [200, 100, 200],

@@ -89,9 +89,27 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const ordered = (await req('/api/users', { token: adminToken })).json.users;
     check('ordre famille : parents (admins) puis enfants, par ancienneté',
       ordered.map((u) => u.name).join(',') === 'Papa,Maman,Yair,Ella', ordered.map((u) => u.name).join(','));
-    check('avatars : couleurs harmonieuses du logo adoucies, distinctes',
-      ordered.map((u) => u.color).join(',') === '#008069,#c62828,#b7791f,#1565c0',
+    check('avatars : couleurs stables par personne (Yair rouge, Ella bleu)',
+      ordered.map((u) => u.color).join(',') === '#008069,#c62828,#c62828,#1565c0',
       ordered.map((u) => u.color).join(','));
+    /* Deborah NON admin, créée en dernier : sortOrder explicite la place
+       avant Yair et Ella (Yonathan, Deborah, Yair, Ella chez יונתן),
+       et sa couleur ambre reste attachée à elle, pas à sa position. */
+    const deborah = await req('/api/users', {
+      method: 'POST', token: adminToken,
+      body: { name: 'Déborah', username: 'deborah', password: 'secret5', role: 'normal' },
+    });
+    const ordered2 = (await req('/api/users', { token: adminToken })).json.users;
+    const names2 = ordered2.map((u) => u.name);
+    check('ordre explicite : Deborah (non admin) avant Yair et Ella',
+      deborah.json.user.role === 'normal' && deborah.json.user.sortOrder === 1
+      && names2.indexOf('Déborah') < names2.indexOf('Yair')
+      && names2.indexOf('Yair') < names2.indexOf('Ella'), names2.join(','));
+    check('couleur Deborah stable (ambre), Yair/Ella inchangés après réordre',
+      deborah.json.user.color === '#b7791f'
+      && ordered2.find((u) => u.name === 'Yair').color === '#c62828'
+      && ordered2.find((u) => u.name === 'Ella').color === '#1565c0');
+    await req('/api/users/' + deborah.json.user.id, { method: 'DELETE', token: adminToken });
 
     const login = await req('/api/login', { method: 'POST', body: { username: 'yair', password: 'secret2' } });
     check('connexion membre normal', login.status === 200 && !!login.json.token);

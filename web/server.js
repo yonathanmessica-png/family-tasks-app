@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-7';
+const APP_VERSION = '2026-12-26-8';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -46,6 +46,7 @@ async function loadDb() {
   }
   db.users ||= []; db.tasks ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {}; db.activationLog ||= {};
   for (const u of db.users) u.language = normLang(u.language);
+  migrateUserOrderAndColors();
   if (!db.inviteCode) db.inviteCode = crypto.randomBytes(4).toString('hex').toUpperCase();
   if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
     db.vapid = { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
@@ -107,11 +108,43 @@ const uid = () => crypto.randomUUID();
 /* Couleurs d'avatar harmonieuses, dérivées du logo (vert/rouge/jaune)
    mais adoucies : lisibles en blanc, jamais criardes. */
 const COLORS = ['#008069', '#c62828', '#b7791f', '#1565c0', '#6a4c93', '#00838f', '#ad1457', '#558b2f'];
-/* Ordre famille : parents (admins) d'abord, puis enfants, par ancienneté
-   du compte. Donne Yonathan, Deborah, Yair, Ella. */
+/* Ordre famille explicite demandé par יונתן : Yonathan, Deborah, Yair, Ella.
+   sortOrder persistant par membre (pas le rôle : Deborah n'est pas forcément
+   admin). Les autres membres passent après, par ancienneté du compte. */
+const FAMILY_ORDER = { yonathan: 0, yonatan: 0, jonathan: 0, deborah: 1, yair: 2, ella: 3 };
+/* Couleurs stables par personne (celles déjà vues à l'écran), jamais
+   recalculées selon la position : réordonner ne mélange pas les couleurs. */
+const FAMILY_COLORS = { yonathan: '#008069', yonatan: '#008069', jonathan: '#008069',
+  deborah: '#b7791f', yair: '#c62828', ella: '#1565c0' };
+function normName(name) {
+  return String(name || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+function knownOrder(u) { const v = FAMILY_ORDER[normName(u.name)]; return v === undefined ? null : v; }
+function knownColor(u) { return FAMILY_COLORS[normName(u.name)] || null; }
+function migrateUserOrderAndColors() {
+  const byCreation = [...db.users].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  byCreation.forEach((u, i) => {
+    if (!Number.isInteger(u.sortOrder)) {
+      const k = knownOrder(u);
+      u.sortOrder = k === null ? 100 + i : k;
+    }
+    const kc = knownColor(u);
+    if (kc) u.color = kc;
+    else if (!u.color) u.color = COLORS[i % COLORS.length];
+  });
+}
+function newUserOrderAndColor(name) {
+  const probe = { name };
+  const k = knownOrder(probe);
+  const max = db.users.reduce((m, u) => Math.max(m, Number.isInteger(u.sortOrder) ? u.sortOrder : -1), -1);
+  return {
+    sortOrder: k === null ? max + 1 : k,
+    color: knownColor(probe) || COLORS[db.users.length % COLORS.length],
+  };
+}
 function sortedUsers() {
   return [...db.users].sort((a, b) =>
-    ((a.role === 'admin' ? 0 : 1) - (b.role === 'admin' ? 0 : 1))
+    ((Number.isInteger(a.sortOrder) ? a.sortOrder : 999) - (Number.isInteger(b.sortOrder) ? b.sortOrder : 999))
     || ((a.createdAt || 0) - (b.createdAt || 0)));
 }
 function hashPassword(pw, salt = crypto.randomBytes(16).toString('hex')) {
@@ -123,9 +156,9 @@ function checkPassword(pw, user) {
 }
 const tokenHash = (t) => crypto.createHash('sha256').update(t).digest('hex');
 function publicUser(u) {
-  const idx = sortedUsers().findIndex((x) => x.id === u.id);
   return { id: u.id, name: u.name, username: u.username, role: u.role,
-    color: COLORS[(idx < 0 ? 0 : idx) % COLORS.length], language: normLang(u.language) };
+    sortOrder: Number.isInteger(u.sortOrder) ? u.sortOrder : 999,
+    color: u.color || knownColor(u) || COLORS[0], language: normLang(u.language) };
 }
 function authUser(req) {
   const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
@@ -673,7 +706,7 @@ async function api(req, res, url) {
     const user = {
       id: uid(), name, username, salt, passwordHash: hash,
       role: first ? 'admin' : 'normal', language: normLang(body.language),
-      color: COLORS[db.users.length % COLORS.length],
+      ...newUserOrderAndColor(name),
       createdAt: Date.now(),
     };
     db.users.push(user); await saveDb();
@@ -730,7 +763,7 @@ async function api(req, res, url) {
     const user = {
       id: uid(), name, username, salt, passwordHash: hash,
       role: body.role === 'admin' ? 'admin' : 'normal', language: normLang(body.language),
-      color: COLORS[db.users.length % COLORS.length], createdAt: Date.now(),
+      ...newUserOrderAndColor(name), createdAt: Date.now(),
     };
     db.users.push(user); await saveDb();
     return sendJson(res, 201, { user: publicUser(user) });
@@ -741,10 +774,11 @@ async function api(req, res, url) {
     if (!target) return errJson(res, 404, lang, 'memberNotFound');
     const wantsRole = body.role === 'admin' || body.role === 'normal';
     const wantsLanguage = body.language === 'fr' || body.language === 'he';
+    const wantsOrder = Number.isInteger(body.sortOrder);
     /* Rôle : admins seulement. Langue : admin pour les autres, chacun pour soi. */
-    if (wantsRole && !isAdmin(me)) return errJson(res, 403, lang, 'adminRoles');
+    if ((wantsRole || wantsOrder) && !isAdmin(me)) return errJson(res, 403, lang, 'adminRoles');
     if (wantsLanguage && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
-    if (!wantsRole && !wantsLanguage && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
+    if (!wantsRole && !wantsLanguage && !wantsOrder && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
     if (wantsRole) {
       if (target.role === 'admin' && body.role === 'normal' &&
           db.users.filter((u) => u.role === 'admin').length <= 1) {
@@ -753,6 +787,7 @@ async function api(req, res, url) {
       target.role = body.role;
     }
     if (wantsLanguage) target.language = normLang(body.language);
+    if (wantsOrder) target.sortOrder = body.sortOrder;
     await saveDb();
     return sendJson(res, 200, { user: publicUser(target) });
   }

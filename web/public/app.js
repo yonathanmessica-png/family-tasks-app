@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-7';
+const APP_VERSION = '2026-12-26-8';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -344,6 +344,9 @@ async function api(path, opts = {}) {
   return data;
 }
 const userById = (id) => users.find((u) => u.id === id);
+/* Ordre famille explicite (sortOrder serveur) : Yonathan, Deborah, Yair, Ella. */
+const sortFamily = (list) => [...list].sort((a, b) =>
+  ((a.sortOrder ?? 999) - (b.sortOrder ?? 999)) || String(a.name).localeCompare(String(b.name)));
 const isAdmin = () => me && me.role === 'admin';
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -391,7 +394,7 @@ function clearFieldErrors(ids) { ids.forEach((id) => fieldError(id, '')); }
 /* ---------------- Connexion / inscription ---------------- */
 function authHeroHtml() {
   return `<div class="auth-hero">
-      <img class="auth-logo" src="/icons/icon-192.png?v=4" alt="">
+      <img class="auth-logo" src="/icons/icon-192.png?v=5" alt="">
       <h1>${t('appName')}</h1>
     </div>`;
 }
@@ -583,7 +586,7 @@ async function loadAll() {
   try {
     me = (await api('/api/me')).user;
     setLang(me.language || 'fr');
-    const u = await api('/api/users'); users = u.users; inviteCode = u.inviteCode;
+    const u = await api('/api/users'); users = sortFamily(u.users); inviteCode = u.inviteCode;
     tasks = (await api('/api/tasks')).tasks;
     render();
     syncPushSubscription();
@@ -593,7 +596,7 @@ async function loadAll() {
   }
 }
 async function refresh() {
-  const u = await api('/api/users'); users = u.users; inviteCode = u.inviteCode;
+  const u = await api('/api/users'); users = sortFamily(u.users); inviteCode = u.inviteCode;
   tasks = (await api('/api/tasks')).tasks;
   me = userById(me.id) || me;
   if (me.language && me.language !== lang) setLang(me.language);
@@ -604,7 +607,7 @@ function render() {
   if (!me) return renderAuth();
   $app.innerHTML = `
     <header class="top">
-      <div class="brand"><img class="brand-mark" src="/icons/icon-192.png?v=4" alt="">
+      <div class="brand"><img class="brand-mark" src="/icons/icon-192.png?v=5" alt="">
         <div><h1>${t('appName')}</h1></div></div>
       <div class="me-chip">${avatar(me)}
         <div><div class="me-name">${esc(me.name)}</div>
@@ -1153,7 +1156,7 @@ function tagged(step, err) { err.step = step; return err; }
 async function refreshDiagnostics() {
   try {
     const u = await api('/api/users');
-    users = u.users; inviteCode = u.inviteCode;
+    users = sortFamily(u.users); inviteCode = u.inviteCode;
     document.querySelectorAll('[data-diag]').forEach((el) => {
       const user = userById(el.dataset.diag);
       if (user) el.innerHTML = pushDiagHtml(user);

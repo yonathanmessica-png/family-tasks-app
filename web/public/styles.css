@@ -22,7 +22,7 @@ body{
   background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;
   min-height:100dvh;font-size:16px;line-height:1.45;
 }
-#app{max-width:560px;margin:0 auto;padding:16px 14px 104px}
+#app{max-width:560px;margin:0 auto;padding:16px 14px 124px}
 h1{font-size:24px;line-height:1.15;margin:0;letter-spacing:-.02em;font-weight:700}
 h2{font-size:20px;margin:20px 2px 12px;letter-spacing:-.01em;font-weight:700;
   display:flex;align-items:center;gap:9px;flex-wrap:wrap}
@@ -175,7 +175,10 @@ nav.tabs button:active{background:var(--bg)}
 .section-head{display:flex;align-items:center;gap:10px;margin-bottom:2px}
 .section-num{width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent-dark);
   font-weight:700;font-size:14px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
-.sticky-submit{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));z-index:15;margin-top:16px}
+/* Bouton d'ajout NON flottant : en flux normal après les sections, il ne
+   recouvre jamais la date/heure ni les rappels pendant le défilement.
+   Le padding bas de #app dégage la barre d'onglets fixe. */
+.sticky-submit{margin-top:16px;padding-bottom:8px}
 .sticky-submit .btn{box-shadow:0 6px 18px rgba(0,128,105,.28)}
 .mic{flex:0 0 auto;width:52px;min-height:52px;border-radius:12px;border:1.5px solid var(--line-strong);
   background:#fff;color:var(--accent-dark);cursor:pointer;
