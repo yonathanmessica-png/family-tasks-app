@@ -714,6 +714,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const vDaily = parseVoiceTask && parseVoiceTask('כל יום דבורה מכינה ארוחת ערב בשעה 18', voiceUsers, voiceNow);
     check('vocal HE : כל יום = quotidien Deborah',
       !!vDaily && vDaily.recurrence?.type === 'daily' && vDaily.assigneeIds.join() === 'd', JSON.stringify(vDaily));
+    const vAccent = parseVoiceTask && parseVoiceTask('Demain à 17h, Yair récupère Liroy, rappel 30 minutes avant', voiceUsers, voiceNow);
+    check('vocal FR : demain à 17h avec accents', !!vAccent && vAccent.hasDate && vAccent.hasTime
+      && vAccent.title === 'Récupère Liroy' && vAccent.assigneeIds.join() === 'ya'
+      && new Date(vAccent.dueAt).getHours() === 17 && vAccent.reminderSpecs.join() === 'm30', JSON.stringify(vAccent));
+    const vNoDate = parseVoiceTask && parseVoiceTask('Ella fait ses devoirs de mathématiques', voiceUsers, voiceNow);
+    check('vocal FR : sans date, ne pas écraser la date du formulaire', !!vNoDate && !vNoDate.hasDate && !vNoDate.hasTime
+      && vNoDate.assigneeIds.join() === 'e', JSON.stringify(vNoDate));
+    const vHours = parseVoiceTask && parseVoiceTask('Yair récupère Liroy demain à 17 heures, rappel 30 minutes avant', voiceUsers, voiceNow);
+    check('vocal FR : 17 heures, titre propre', !!vHours && vHours.title === 'Récupère Liroy', JSON.stringify(vHours));
+    check('vocal UI : champ texte dédié + retour compris',
+      appJs.text.includes('id="voice-text"') && appJs.text.includes('voiceUnderstood')
+      && (appJs.text.match(/voiceUnderstood:/g) || []).length === 2);
     const vMonthly = parseVoiceTask && parseVoiceTask('Le 15 de chaque mois Yonathan paie les factures à 9h', voiceUsers, voiceNow);
     check('vocal FR : mensuel le 15 Yonathan',
       !!vMonthly && vMonthly.recurrence?.type === 'monthly' && vMonthly.recurrence.day === 15

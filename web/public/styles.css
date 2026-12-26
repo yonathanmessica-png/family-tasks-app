@@ -271,3 +271,6 @@ input[dir="ltr"]{text-align:left}
 .voice-big{min-height:58px;font-size:17.5px}
 .voice-big svg{width:25px;height:25px}
 .voice-big.listening{background:var(--danger-soft);color:var(--danger-ink);animation:pulse 1s ease-in-out infinite}
+.voice-card textarea{width:100%;box-sizing:border-box;margin:12px 0 10px;padding:13px 14px;font:inherit;font-size:16px;line-height:1.45;border:1.5px solid var(--line-strong);border-radius:12px;background:#fff;color:var(--ink);resize:vertical}
+.voice-feedback{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:var(--accent-soft);color:var(--accent-dark);font-size:15px;font-weight:600;line-height:1.55}
+.voice-feedback:empty{display:none}

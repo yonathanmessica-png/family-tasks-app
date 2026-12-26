@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-17';
+const APP_VERSION = '2026-12-26-18';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -45,6 +45,7 @@ const STR = {
     voiceFullBtn: 'Dicter toute la tâche', voiceFullNote: 'Ex. « Demain 17h, Yair récupère Liroy, rappel 30 minutes avant » ou « Tous les lundis, Ella sort les poubelles à 19h ». Le formulaire se remplit, tu vérifies, puis tu appuies sur Ajouter.',
     voiceParseBtn: 'Remplir le formulaire depuis le texte', voiceParsed: 'Formulaire rempli depuis ta dictée. Vérifie tout, corrige si besoin, puis appuie sur Ajouter.',
     voiceIosNote: 'Sur iPhone, dicte avec le micro 🎙️ du clavier dans le champ ci-dessous, puis appuie sur « Remplir le formulaire depuis le texte ».',
+    voiceTextPlaceholder: 'Écris ou dicte ici : Demain à 17h, Yair récupère Liroy, rappel 30 minutes avant', voiceUnderstood: '✅ Compris : {summary}. Vérifie le formulaire ci-dessous, corrige si besoin, puis appuie sur Ajouter.', voiceNoWho: '⚠️ Je n’ai pas reconnu pour qui. Choisis la personne ci-dessous.', voiceEmpty: '⚠️ Écris ou dicte d’abord la tâche dans le champ ci-dessus, puis appuie sur ce bouton.',
     today: 'Aujourd’hui', tomorrow: 'Demain', overdue: 'En retard', tapToChoose: 'Appuie pour changer',
     secWhat: 'La tâche', secWho: 'Pour qui ?', secWhen: 'Quand, et à quel rythme ?', secReminders: 'Les rappels',
     reminderExact: 'À l’heure même', reminderM10: '10 min avant', reminderM15: '15 min avant',
@@ -189,6 +190,7 @@ const STR = {
     voiceFullBtn: 'הכתב את כל המשימה', voiceFullNote: 'לדוגמה « מחר בשעה 17 יאיר אוסף את לירוי, תזכורת 30 דקות לפני » או « כל יום שני אלה מוציאה את הפח בשעה 19 ». הטופס מתמלא, אתה בודק, ואז לוחץ על הוסף.',
     voiceParseBtn: 'מלא את הטופס מהטקסט', voiceParsed: 'הטופס מולא מההכתבה שלך. בדוק הכול, תקן אם צריך, ואז לחץ על הוסף.',
     voiceIosNote: 'באייפון, הכתב עם מיקרופון המקלדת 🎙️ בשדה למטה, ואז לחץ על « מלא את הטופס מהטקסט ».',
+    voiceTextPlaceholder: 'כתוב או הכתב כאן: מחר בשעה 17 יאיר אוסף את לירוי, תזכורת 30 דקות לפני', voiceUnderstood: '✅ הבנתי: {summary}. בדוק את הטופס למטה, תקן אם צריך, ואז לחץ על הוסף.', voiceNoWho: '⚠️ לא זיהיתי עבור מי. בחר את האדם למטה.', voiceEmpty: '⚠️ כתוב או הכתב קודם את המשימה בשדה למעלה, ואז לחץ על הכפתור.',
     today: 'היום', tomorrow: 'מחר', overdue: 'באיחור', tapToChoose: 'לחץ כדי לשנות',
     secWhat: 'המשימה', secWho: 'עבור מי?', secWhen: 'מתי, ובאיזה קצב?', secReminders: 'התזכורות',
     reminderExact: 'בדיוק בזמן', reminderM10: '10 דקות לפני', reminderM15: '15 דקות לפני',
@@ -911,7 +913,7 @@ function parseVoiceTask(rawText, usersList, nowDate) {
   let work = text;
   const cut = (re) => { work = work.replace(re, ' '); };
   const result = { title: '', assigneeIds: [], allFamily: false, dueAt: null,
-    recurrence: null, reminderSpecs: null, hasTime: false };
+    recurrence: null, reminderSpecs: null, hasTime: false, hasDate: false };
 
   /* Toute la famille */
   if (/toute la famille|tout le monde|כל המשפחה|כולם/.test(norm(work))) {
@@ -1049,6 +1051,7 @@ function parseVoiceTask(rawText, usersList, nowDate) {
     for (const d of recurrence.days) add = Math.min(add, (d - now.getDay() + 7) % 7);
     date.setDate(date.getDate() + add);
   }
+  result.hasDate = !!date || !!recurrence;
   if (!date) date = new Date(now);
   if (recurrence?.type === 'monthly') {
     const last = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
@@ -1064,7 +1067,7 @@ function parseVoiceTask(rawText, usersList, nowDate) {
     hour = Number(timeMatch[1]); minute = Number(timeMatch[2] || 0);
     if (minute > 59) minute = 0;
     result.hasTime = true;
-    cut(/(?:à|a|בשעה|ב-?)\s*\d{1,2}(?:\s*[:hH]\s*\d{0,2})?\b/g);
+    cut(/(?:à|a|בשעה|ב-?)\s*\d{1,2}(?:\s*[:hH]\s*\d{0,2})?(?:\s*heures?)?\b/g);
     cut(/\b\d{1,2}\s*[:hH]\s*\d{0,2}\b/g);
     cut(/\b\d{1,2}\s+heures?(?:\s+\d{1,2})?\b/gi);
   } else {
@@ -1100,6 +1103,7 @@ function parseVoiceTask(rawText, usersList, nowDate) {
     .replace(/[,;:]+/g, ' ')
     .replace(/\s+/g, ' ')
     .replace(/^\s*(?:pour|à|a|de|le|la|les|et|בבקשה|צריך)\s+/i, '')
+    .replace(/\s+(?:pour|et|à|a)\s*$/i, '')
     .trim();
   if (title) title = title.charAt(0).toUpperCase() + title.slice(1);
   result.title = title || String(rawText || '').trim();
@@ -1118,8 +1122,9 @@ function renderAdd() {
     ${editing ? '' : `<div class="card voice-card">
       <button type="button" class="btn voice-big" id="voice-full-btn">${icon('mic')}${esc(t('voiceFullBtn'))}</button>
       <p class="small-note" style="margin-top:10px">${esc(t('voiceFullNote'))}</p>
-      <p class="small-note" id="voice-full-note"></p>
+      <textarea id="voice-text" rows="2" placeholder="${esc(t('voiceTextPlaceholder'))}"></textarea>
       <button type="button" class="btn ghost" id="voice-parse-btn">${esc(t('voiceParseBtn'))}</button>
+      <p class="voice-feedback" id="voice-full-note" role="status"></p>
     </div>`}
     <div class="card form-section">
       <div class="section-head"><span class="section-num">1</span><h3>${t('secWhat')}</h3></div>
@@ -1300,12 +1305,13 @@ function renderAdd() {
       parsed.assigneeIds.forEach((id) => selected.add(id));
     }
     syncChips();
-    if (parsed.dueAt) {
+    if (parsed.dueAt && (parsed.hasDate || parsed.hasTime || parsed.recurrence)) {
       const d = new Date(parsed.dueAt);
       dueInput.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     }
+    recurrenceSelect.value = parsed.recurrence ? parsed.recurrence.type : 'none';
+    if (!parsed.recurrence) selectedDays.clear();
     if (parsed.recurrence) {
-      recurrenceSelect.value = parsed.recurrence.type;
       selectedDays.clear();
       (parsed.recurrence.days || []).forEach((d) => selectedDays.add(d));
       el.querySelectorAll('[data-weekday]').forEach((c) =>
@@ -1314,19 +1320,26 @@ function renderAdd() {
         document.getElementById('t-month-day').value = parsed.recurrence.day;
       }
     }
-    if (parsed.reminderSpecs) {
+    {
       selectedReminders.clear();
-      parsed.reminderSpecs.forEach((k) => selectedReminders.add(k));
+      (parsed.reminderSpecs || ['m15']).forEach((k) => selectedReminders.add(k));
       el.querySelectorAll('[data-reminder]').forEach((c) =>
         c.classList.toggle('on', selectedReminders.has(c.dataset.reminder)));
     }
     syncDue();
     document.getElementById('recurrence-weekly').hidden = recurrenceSelect.value !== 'weekly';
     document.getElementById('recurrence-monthly').hidden = recurrenceSelect.value !== 'monthly';
-    voiceNote.textContent = t('voiceParsed');
+    const who = parsed.allFamily ? t('allFamily')
+      : users.filter((u) => parsed.assigneeIds.includes(u.id)).map((u) => displayName(u)).join(', ');
+    const summary = [parsed.title, who, dayLabel(parsed.dueAt),
+      parsed.recurrence ? t(parsed.recurrence.type === 'daily' ? 'recurrenceDaily'
+        : parsed.recurrence.type === 'weekly' ? 'recurrenceWeekly' : 'recurrenceMonthly') : '',
+      (parsed.reminderSpecs || ['m15']).map((k) => t('reminder' + k.charAt(0).toUpperCase() + k.slice(1))).join(' + '),
+    ].filter(Boolean).join(' · ');
+    const feedback = t('voiceUnderstood', { summary }) + (who ? '' : ' ' + t('voiceNoWho'));
+    voiceNote.textContent = feedback;
     const fullNote = document.getElementById('voice-full-note');
-    if (fullNote) fullNote.textContent = '🎙️ « ' + spoken + ' » — ' + t('voiceParsed');
-    window.scrollTo(0, 0);
+    if (fullNote) { fullNote.textContent = feedback; fullNote.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
   };
   const dictateFull = (btn) => {
     if (!SR) {
@@ -1335,19 +1348,29 @@ function renderAdd() {
       return;
     }
     const rec = new SR();
-    rec.lang = lang === 'he' ? 'he-IL' : 'fr-FR'; rec.interimResults = false;
+    rec.lang = lang === 'he' ? 'he-IL' : 'fr-FR'; rec.interimResults = true; rec.maxAlternatives = 1;
     btn?.classList.add('listening'); voiceNote.textContent = t('listening');
-    rec.onresult = (e) => applyVoice(e.results[0][0].transcript);
+    rec.onresult = (e) => {
+      const last = e.results[e.results.length - 1];
+      const spoken = last[0].transcript.trim();
+      const vt = document.getElementById('voice-text'); if (vt) vt.value = spoken;
+      if (last.isFinal && spoken) applyVoice(spoken);
+    };
     rec.onerror = () => { voiceNote.textContent = t('voiceNotHeard'); };
     rec.onend = () => btn?.classList.remove('listening');
-    rec.start();
+    try { rec.start(); } catch { voiceNote.textContent = t('voiceNotHeard'); btn?.classList.remove('listening'); }
   };
   document.getElementById('mic-btn').addEventListener('click', (e) => dictateFull(e.currentTarget));
   document.getElementById('voice-full-btn')?.addEventListener('click', (e) => dictateFull(e.currentTarget));
   document.getElementById('voice-parse-btn')?.addEventListener('click', () => {
-    const text = document.getElementById('t-title').value.trim();
-    if (text) applyVoice(text);
-    else { voiceNote.textContent = t('voiceIosNote'); document.getElementById('t-title').focus(); }
+    const vt = document.getElementById('voice-text');
+    const text = (vt?.value || '').trim() || document.getElementById('t-title').value.trim();
+    if (text) { if (vt && !vt.value.trim()) vt.value = text; applyVoice(text); }
+    else {
+      const fullNote = document.getElementById('voice-full-note');
+      if (fullNote) fullNote.textContent = t('voiceEmpty');
+      voiceNote.textContent = t('voiceEmpty'); vt?.focus();
+    }
   });
 
   document.getElementById('cancel-edit')?.addEventListener('click', () => {
