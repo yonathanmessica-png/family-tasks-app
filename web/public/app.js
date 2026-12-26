@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-85';
+const APP_VERSION = '2026-12-26-86';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -121,7 +121,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     weekdaysLong: ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
     recurringBadge: 'Récurrent', recurDaily: 'Tous les jours', recurWeekly: 'Chaque {days}', recurMonthly: 'Le {day} de chaque mois',
     nextOccurrence: 'Prochaine : {when}', confirmDeleteSeries: 'Supprimer toute la série récurrente ?',
-    diagLastPayload: 'Dernière notification : {title} — {body}',
+    diagLast: 'Dernière notification : {when}',
     taskDoneNext: 'Fait, bravo ! Prochaine fois : {when}',
     addTask: 'Ajouter la tâche',
     errTaskTitle: 'Écris ou dicte la tâche d’abord.',
@@ -131,13 +131,6 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     taskAddedNoDevice: ' ⚠️ Attention : {names} n’a pas d’appareil abonné aux notifications, les rappels ne lui arriveront pas. Vérifie dans l’onglet Paramètres.',
     diagDevices: '{n} appareil{s} abonné{s} aux notifications',
     diagNoDevice: 'Aucun appareil abonné aux notifications',
-    diagLastSent: 'Dernier envoi : ✅ envoyé le {when} ({n} appareil{s})',
-    diagLastFailed: 'Dernier envoi : ❌ échec le {when}{detail}',
-    diagLastNoDevice: 'Dernier envoi : ⚠️ aucun appareil le {when}',
-    diagNever: 'Aucun envoi de notification pour le moment.',
-    diagContext: '({context})',
-    diagActivationOk: 'Dernière activation : ✅ réussie le {when}',
-    diagActivationErr: 'Dernière activation : ❌ échec le {when}, étape « {step} »{detail}',
     stepPermission: 'autorisation', stepSw: 'préparation (service worker)',
     stepSubscribe: 'abonnement du téléphone', stepServer: 'enregistrement sur le serveur',
     stepTest: 'notification de test', stepUnsupported: 'navigateur non compatible',
@@ -298,7 +291,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     weekdaysLong: ['יום ראשון', 'יום שני', 'יום שלישי', 'יום רביעי', 'יום חמישי', 'יום שישי', 'שבת'],
     recurringBadge: 'חוזר', recurDaily: 'כל יום', recurWeekly: 'כל {days}', recurMonthly: 'ב-{day} בכל חודש',
     nextOccurrence: 'הבא: {when}', confirmDeleteSeries: 'למחוק את כל הסדרה החוזרת?',
-    diagLastPayload: 'התראה אחרונה: {title} — {body}',
+    diagLast: 'התראה אחרונה: {when}',
     taskDoneNext: 'בוצע, כל הכבוד! הפעם הבאה: {when}',
     addTask: 'הוסף את המשימה',
     errTaskTitle: 'קודם כתוב או הכתב את המשימה.',
@@ -308,13 +301,6 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     taskAddedNoDevice: ' ⚠️ שים לב: ל-{names} אין מכשיר מנוי להתראות, התזכורות לא יגיעו אליו. בדוק בלשונית ההגדרות.',
     diagDevices: '{n} מכשירים מנויים להתראות',
     diagNoDevice: 'אין מכשיר מנוי להתראות',
-    diagLastSent: 'שליחה אחרונה: ✅ נשלחה ב-{when} ({n} מכשירים)',
-    diagLastFailed: 'שליחה אחרונה: ❌ נכשלה ב-{when}{detail}',
-    diagLastNoDevice: 'שליחה אחרונה: ⚠️ אין מכשיר ב-{when}',
-    diagNever: 'עוד לא נשלחה התראה.',
-    diagContext: '({context})',
-    diagActivationOk: 'הפעלה אחרונה: הצליחה ב-{when}',
-    diagActivationErr: 'הפעלה אחרונה: נכשלה ב-{when}, שלב « {step} »{detail}',
     stepPermission: 'אישור', stepSw: 'הכנה (service worker)',
     stepSubscribe: 'רישום הטלפון', stepServer: 'רישום בשרת',
     stepTest: 'התראת בדיקה', stepUnsupported: 'דפדפן לא תומך',
@@ -1967,31 +1953,11 @@ function memberControls(u) {
 }
 function pushDiagHtml(u) {
   if (u.pushDevices === undefined) return ''; // visible admins + soi-même
-  const when = u.lastPush ? new Date(u.lastPush.at).toLocaleString(locale(), {
-    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem',
-  }) : '';
-  let last = t('diagNever');
-  if (u.lastPush?.status === 'sent') last = t('diagLastSent', { when, n: u.lastPush.sent });
-  else if (u.lastPush?.status === 'failed') {
-    const codes = [...new Set((u.lastPush.errors || []).map((e) => e.statusCode || '?'))].join(', ');
-    last = t('diagLastFailed', { when, detail: codes ? ' (' + codes + ')' : '' });
-  } else if (u.lastPush?.status === 'no-device') last = t('diagLastNoDevice', { when });
   const devices = u.pushDevices > 0 ? t('diagDevices', { n: u.pushDevices }) : t('diagNoDevice');
-  let activation = '';
-  if (u.lastActivation) {
-    const awhen = new Date(u.lastActivation.at).toLocaleString(locale(), {
-      day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem',
-    });
-    activation = u.lastActivation.status === 'ok'
-      ? '<br>' + esc(t('diagActivationOk', { when: awhen }))
-      : '<br>' + esc(t('diagActivationErr', {
-          when: awhen, step: stepLabel(u.lastActivation.step),
-          detail: u.lastActivation.errorName ? ' (' + u.lastActivation.errorName + ')' : '',
-        }));
-  }
-  const payloadLine = u.lastPush?.payloadBody
-    ? '<br>' + esc(t('diagLastPayload', { title: u.lastPush.payloadTitle || '', body: u.lastPush.payloadBody })) : '';
-  return `<div class="diag"><span class="dot ${u.pushDevices > 0 ? 'ok' : 'warn'}"></span>${esc(devices)}<br>${esc(last)}${u.lastPush?.context ? ' ' + esc(t('diagContext', { context: u.lastPush.context })) : ''}${payloadLine}${activation}</div>`;
+  const last = u.lastPush ? '<br>' + esc(t('diagLast', { when: new Date(u.lastPush.at).toLocaleString(locale(), {
+    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem',
+  }) })) : '';
+  return `<div class="diag"><span class="dot ${u.pushDevices > 0 ? 'ok' : 'warn'}"></span>${esc(devices)}${last}</div>`;
 }
 
 /* Réglages perso : notifications + langue. Dans Famille pour les admins,
