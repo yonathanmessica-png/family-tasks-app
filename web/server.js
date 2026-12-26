@@ -104,7 +104,16 @@ async function loadDb() {
 
 /* ---------------- Utilitaires ---------------- */
 const uid = () => crypto.randomUUID();
-const COLORS = ['#e60000', '#00a838', '#c98a00', '#1d4ed8', '#7c3aed', '#0891b2', '#be185d', '#4d7c0f'];
+/* Couleurs d'avatar harmonieuses, dérivées du logo (vert/rouge/jaune)
+   mais adoucies : lisibles en blanc, jamais criardes. */
+const COLORS = ['#008069', '#c62828', '#b7791f', '#1565c0', '#6a4c93', '#00838f', '#ad1457', '#558b2f'];
+/* Ordre famille : parents (admins) d'abord, puis enfants, par ancienneté
+   du compte. Donne Yonathan, Deborah, Yair, Ella. */
+function sortedUsers() {
+  return [...db.users].sort((a, b) =>
+    ((a.role === 'admin' ? 0 : 1) - (b.role === 'admin' ? 0 : 1))
+    || ((a.createdAt || 0) - (b.createdAt || 0)));
+}
 function hashPassword(pw, salt = crypto.randomBytes(16).toString('hex')) {
   return { salt, hash: crypto.scryptSync(String(pw), salt, 64).toString('hex') };
 }
@@ -114,7 +123,9 @@ function checkPassword(pw, user) {
 }
 const tokenHash = (t) => crypto.createHash('sha256').update(t).digest('hex');
 function publicUser(u) {
-  return { id: u.id, name: u.name, username: u.username, role: u.role, color: u.color, language: normLang(u.language) };
+  const idx = sortedUsers().findIndex((x) => x.id === u.id);
+  return { id: u.id, name: u.name, username: u.username, role: u.role,
+    color: COLORS[(idx < 0 ? 0 : idx) % COLORS.length], language: normLang(u.language) };
 }
 function authUser(req) {
   const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
@@ -690,7 +701,7 @@ async function api(req, res, url) {
   }
   if (p === '/api/users' && method === 'GET') {
     return sendJson(res, 200, {
-      users: db.users.map((u) => {
+      users: sortedUsers().map((u) => {
         const base = publicUser(u);
         /* Diagnostic notifications : admins pour tout le monde, chacun pour soi. */
         if (isAdmin(me) || u.id === me.id) {
@@ -779,7 +790,7 @@ async function api(req, res, url) {
     const title = String(body.title || '').trim();
     const startAt = Number(body.dueAt);
     let assigneeIds = Array.isArray(body.assigneeIds) ? body.assigneeIds.filter((id) => db.users.some((u) => u.id === id)) : [];
-    if (body.allFamily) assigneeIds = db.users.map((u) => u.id);
+    if (body.allFamily) assigneeIds = sortedUsers().map((u) => u.id);
     if (!title || !startAt || assigneeIds.length === 0) {
       return errJson(res, 400, lang, 'taskFields');
     }
@@ -832,7 +843,7 @@ async function api(req, res, url) {
       let assigneeIds = Array.isArray(body.assigneeIds)
         ? body.assigneeIds.filter((id) => db.users.some((u) => u.id === id))
         : [...task.assigneeIds];
-      if (body.allFamily) assigneeIds = db.users.map((u) => u.id);
+      if (body.allFamily) assigneeIds = sortedUsers().map((u) => u.id);
       if (!title || !startAt || assigneeIds.length === 0) {
         return errJson(res, 400, lang, 'taskFields');
       }
