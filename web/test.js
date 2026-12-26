@@ -482,6 +482,55 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('auteur hébreu : admin français voit la version française',
       frView.json.tasks.find((x) => x.id === heAuthorTask.json.task.id).title === '[fr] להוציא את הפח');
 
+    /* --- Édition de tâche --- */
+    const editBase = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: { title: 'Sortir les poubelles', dueAt: Date.UTC(2027, 1, 10, 16, 0), assigneeIds: [yairId], reminderSpecs: ['m15'] },
+    });
+    const editId = editBase.json.task.id;
+    const pushBeforeEdit = (await req('/api/users', { token: adminToken })).json.users.find((u) => u.id === yairId).lastPush;
+    const edited = await req('/api/tasks/' + editId, {
+      method: 'PATCH', token: adminToken,
+      body: {
+        title: 'Sortir les poubelles et le verre', dueAt: Date.UTC(2027, 1, 11, 17, 30),
+        assigneeIds: [yairId, ellaId], reminderSpecs: ['m10', 'veille'], recurrence: { type: 'weekly', days: [4] },
+      },
+    });
+    check('édition admin : titre re-traduit FR/HE',
+      edited.status === 200 && edited.json.task.titles.fr === 'Sortir les poubelles et le verre' &&
+      edited.json.task.titles.he === '[he] Sortir les poubelles et le verre' &&
+      (edited.json.task.translationPending || []).length === 0,
+      JSON.stringify(edited.json.task.titles));
+    check('édition : destinataires + récurrence hebdo jeudi + rappels régénérés',
+      edited.json.task.assigneeIds.length === 2 && edited.json.task.recurrence?.type === 'weekly' &&
+      edited.json.task.reminderSpecs.join(',') === 'm10,veille' &&
+      edited.json.task.reminders.some((r) => r.kind === 'm10' && r.at === edited.json.task.dueAt - 10 * 60000) &&
+      edited.json.task.reminders.every((r) => !r.sent),
+      JSON.stringify({ dueAt: edited.json.task.dueAt, reminders: edited.json.task.reminders }));
+    check('édition : aucune notification envoyée', edited.json.pushed === 0);
+    await sleep(700);
+    const pushAfterEdit = (await req('/api/users', { token: adminToken })).json.users.find((u) => u.id === yairId).lastPush;
+    check('édition : diagnostic push inchangé (pas d\'envoi)',
+      JSON.stringify(pushAfterEdit) === JSON.stringify(pushBeforeEdit));
+    const editDenied = await req('/api/tasks/' + editId, {
+      method: 'PATCH', token: yairToken,
+      body: { title: 'Hack', dueAt: Date.UTC(2027, 1, 12, 17, 0), assigneeIds: [yairId], reminderSpecs: ['m15'], recurrence: null },
+    });
+    check('édition refusée : normal ne modifie pas la tâche d\'un autre', editDenied.status === 403);
+    const ownEdited = await req('/api/tasks/' + heAuthorTask.json.task.id, {
+      method: 'PATCH', token: yairToken,
+      body: { title: 'להוציא את הפח והזכוכית', dueAt: Date.UTC(2027, 0, 21, 15, 0), assigneeIds: [ellaId], reminderSpecs: ['m20'], recurrence: { type: 'daily' } },
+    });
+    check('édition créateur normal : sa propre tâche, récurrence quotidienne',
+      ownEdited.status === 200 && ownEdited.json.task.recurrence?.type === 'daily' &&
+      ownEdited.json.task.reminders.some((r) => r.kind === 'm20'),
+      JSON.stringify(ownEdited.json.task?.recurrence));
+    const editBad = await req('/api/tasks/' + editId, {
+      method: 'PATCH', token: adminToken,
+      body: { title: '', dueAt: Date.UTC(2027, 1, 11, 17, 30), assigneeIds: [yairId] },
+    });
+    check('édition invalide refusée (titre vide)', editBad.status === 400);
+
     const delAdmin = await req('/api/tasks/' + taskId, { method: 'DELETE', token: adminToken });
     check('admin peut supprimer', delAdmin.status === 200);
 

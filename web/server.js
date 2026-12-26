@@ -147,6 +147,7 @@ const STR = {
     adminRemoveMember: 'Seuls les admins peuvent retirer un membre.', cantRemoveSelf: 'Tu ne peux pas te retirer toi-même.',
     taskFields: 'Titre, date et au moins un destinataire requis.', taskNotFound: 'Tâche introuvable.',
     adminDeleteTask: 'Seuls les admins (Papa et Maman) peuvent supprimer une tâche.',
+    cantEditTask: 'Tu ne peux modifier que tes propres tâches. Demande à un admin pour celle-ci.',
     pushIncomplete: 'Abonnement push incomplet (endpoint ou clés manquants). Réessaie « Activer les notifications ».',
     notFound: 'Introuvable.', serverError: 'Erreur serveur.',
     reminderTitle: 'Rappel famille',
@@ -164,6 +165,7 @@ const STR = {
     adminRemoveMember: 'רק מנהלים יכולים להסיר חבר.', cantRemoveSelf: 'אי אפשר להסיר את עצמך.',
     taskFields: 'צריך כותרת, תאריך ולפחות נמען אחד.', taskNotFound: 'המשימה לא נמצאה.',
     adminDeleteTask: 'רק מנהלים (אבא ואמא) יכולים למחוק משימה.',
+    cantEditTask: 'אפשר לערוך רק משימות שיצרת. בקש ממנהל לערוך את זו.',
     pushIncomplete: 'המנוי להתראות לא שלם (חסר endpoint או מפתחות). נסה שוב « הפעל התראות ».',
     notFound: 'לא נמצא.', serverError: 'שגיאת שרת.',
     reminderTitle: 'תזכורת משפחתית',
@@ -813,6 +815,64 @@ async function api(req, res, url) {
   if (taskMatch && method === 'PATCH') {
     const task = db.tasks.find((t) => t.id === taskMatch[1]);
     if (!task) return errJson(res, 404, lang, 'taskNotFound');
+    /* Édition complète d'une tâche (titre, destinataires, date/heure,
+       récurrence, rappels). Droits : un admin peut tout modifier ;
+       un membre normal ne peut modifier que les tâches qu'il a créées
+       (cohérent avec la suppression, réservée aux admins). Aucune
+       notification n'est envoyée à la modification, comme à la création. */
+    const isEdit = ['title', 'dueAt', 'assigneeIds', 'allFamily', 'recurrence', 'reminderSpecs']
+      .some((k) => k in body);
+    if (isEdit) {
+      if (!isAdmin(me) && task.createdBy !== me.id) {
+        return errJson(res, 403, lang, 'cantEditTask');
+      }
+      const title = String(body.title ?? task.title).trim();
+      const startAt = Number(body.dueAt ?? task.dueAt);
+      let assigneeIds = Array.isArray(body.assigneeIds)
+        ? body.assigneeIds.filter((id) => db.users.some((u) => u.id === id))
+        : [...task.assigneeIds];
+      if (body.allFamily) assigneeIds = db.users.map((u) => u.id);
+      if (!title || !startAt || assigneeIds.length === 0) {
+        return errJson(res, 400, lang, 'taskFields');
+      }
+      const recurrence = 'recurrence' in body ? normalizeRecurrence(body.recurrence) : task.recurrence;
+      if (body.recurrence && !recurrence) {
+        return errJson(res, 400, lang, 'taskFields');
+      }
+      const reminderSpecs = 'reminderSpecs' in body
+        ? normalizeReminderSpecs(body.reminderSpecs)
+        : (task.reminderSpecs || normalizeReminderSpecs(task.reminders));
+      if (title !== task.title) {
+        const titleLang = normLang(me.language);
+        const localized = await localizedTitles(title, titleLang);
+        task.title = title;
+        task.titleLang = titleLang;
+        task.titles = localized.titles;
+        task.translationPending = localized.pending;
+        task.translationStatus = localized.status;
+        task.translationLastAttemptAt = Date.now();
+      }
+      task.assigneeIds = assigneeIds;
+      task.recurrence = recurrence;
+      task.reminderSpecs = reminderSpecs;
+      task.startAt = startAt;
+      task.dueAt = firstOccurrence(startAt, recurrence);
+      /* Modifier rouvre la tâche et régénère les rappels de l'occurrence
+         courante (+ suivante si récurrente) à partir des nouveaux réglages. */
+      task.done = false;
+      task.doneBy = null;
+      delete task.doneAt;
+      task.reminders = [];
+      ensureOccurrenceReminders(task);
+      if (recurrence) advanceRecurringTask(task, Date.now());
+      task.updatedAt = Date.now();
+      task.updatedBy = me.id;
+      await saveDb();
+      const noDeviceAssignees = assigneeIds
+        .filter((id) => !db.pushSubs.some((sub) => sub.userId === id))
+        .map((id) => db.users.find((u) => u.id === id)?.name).filter(Boolean);
+      return sendJson(res, 200, { task: taskForUser(task, lang), pushed: 0, noDeviceAssignees });
+    }
     let completedOccurrenceDueAt = null;
     if (typeof body.done === 'boolean') {
       if (body.done) {

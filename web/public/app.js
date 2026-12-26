@@ -52,7 +52,9 @@ const STR = {
     originalText: 'Texte original : {text}',
     normalTasksNote: 'Tu peux cocher tes tâches « fait » avec le rond. Seuls les admins (Papa et Maman) peuvent supprimer une tâche.',
     confirmDeleteTask: 'Supprimer cette tâche ?', taskDeleted: 'Tâche supprimée.',
-    newTask: 'Nouvelle tâche', whatToDo: 'Quoi faire ?',
+    newTask: 'Nouvelle tâche', editTask: 'Modifier la tâche', saveChanges: 'Enregistrer les changements',
+    cancel: 'Annuler', edit: 'Modifier', taskUpdated: 'Changements enregistrés. Aucune notification envoyée',
+    whatToDo: 'Quoi faire ?',
     taskPlaceholder: 'Ex. Devoirs de maths, sortir les poubelles…', dictate: 'Dicter la tâche',
     forWho: 'Pour qui ?', allFamily: 'Toute la famille', when: 'Quand ?',
     remindersLabel: 'Rappels (choisis-en plusieurs si tu veux)',
@@ -194,7 +196,9 @@ const STR = {
     originalText: 'טקסט מקורי: {text}',
     normalTasksNote: 'אתה יכול לסמן את המשימות שלך כ« בוצע » עם העיגול. רק מנהלים (אבא ואמא) יכולים למחוק משימה.',
     confirmDeleteTask: 'למחוק את המשימה הזו?', taskDeleted: 'המשימה נמחקה.',
-    newTask: 'משימה חדשה', whatToDo: 'מה צריך לעשות?',
+    newTask: 'משימה חדשה', editTask: 'עריכת משימה', saveChanges: 'שמור שינויים',
+    cancel: 'ביטול', edit: 'ערוך', taskUpdated: 'השינויים נשמרו. לא נשלחה התראה',
+    whatToDo: 'מה צריך לעשות?',
     taskPlaceholder: 'לדוגמה שיעורי בית במתמטיקה, להוציא את הפח…', dictate: 'הכתב את המשימה',
     forWho: 'עבור מי?', allFamily: 'כל המשפחה', when: 'מתי?',
     remindersLabel: 'תזכורות (אפשר לבחור כמה)',
@@ -326,7 +330,7 @@ function bindLangToggle(rerender) {
 
 let token = localStorage.getItem('famille-token') || '';
 let me = null, users = [], tasks = [], inviteCode = null;
-let tab = 'taches', filterUser = 'all', message = null;
+let tab = 'taches', filterUser = 'all', message = null, editingTask = null;
 let authMode = 'login';
 let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; if (me) render(); });
@@ -364,6 +368,7 @@ const ICONS = {
   mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
   eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>',
   eyeOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><path d="M9.9 6.2A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3.3 3.7M6 8.2A16.6 16.6 0 0 0 2.5 12S6 18 12 18c1.2 0 2.3-.2 3.3-.6"/></svg>',
+  pencil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4Z"/><path d="m14.5 6.5 3 3"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12.5 5 5 10-11"/></svg>',
 };
 const icon = (name) => ICONS[name] || '';
@@ -616,7 +621,7 @@ function render() {
       <button data-tab="famille" class="${tab === 'famille' ? 'on' : ''}"><span class="ico">${icon('family')}</span>${t('tabFamily')}</button>
     </div></nav>`;
   document.querySelectorAll('nav.tabs button').forEach((b) =>
-    b.addEventListener('click', () => { tab = b.dataset.tab; setMsg(null); render(); window.scrollTo(0, 0); }));
+    b.addEventListener('click', () => { tab = b.dataset.tab; if (tab !== 'ajouter') editingTask = null; setMsg(null); render(); window.scrollTo(0, 0); }));
   if (tab === 'taches') renderTasks();
   else if (tab === 'ajouter') renderAdd();
   else renderFamily();
@@ -682,7 +687,10 @@ function renderTasks() {
             ${task.done && task.doneBy ? `<span class="pill">${icon('check')}${esc(t('doneBy', { name: userById(task.doneBy)?.name || '' }))}</span>` : ''}
           </div>
         </div>
-        ${isAdmin() ? `<button class="iconbtn" data-delete="${task.id}" title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}">${icon('trash')}</button>` : ''}
+        <div style="display:flex;flex-direction:column;gap:8px">
+          ${(isAdmin() || task.createdBy === me.id) ? `<button class="iconbtn" data-edit="${task.id}" title="${esc(t('edit'))}" aria-label="${esc(t('edit'))}">${icon('pencil')}</button>` : ''}
+          ${isAdmin() ? `<button class="iconbtn" data-delete="${task.id}" title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}">${icon('trash')}</button>` : ''}
+        </div>
       </div>`;
     }).join('')}
     ${!isAdmin() ? `<div class="msg info">${t('normalTasksNote')}</div>` : ''}`;
@@ -698,6 +706,10 @@ function renderTasks() {
     }
     catch (err) { setMsg('err', err.message); render(); }
   }));
+  el.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
+    editingTask = tasks.find((x) => x.id === b.dataset.edit) || null;
+    tab = 'ajouter'; setMsg(null); render(); window.scrollTo(0, 0);
+  }));
   el.querySelectorAll('[data-delete]').forEach((b) => b.addEventListener('click', async () => {
     const task = tasks.find((x) => x.id === b.dataset.delete);
     if (!confirm(t(task?.recurrence ? 'confirmDeleteSeries' : 'confirmDeleteTask'))) return;
@@ -710,15 +722,17 @@ function renderTasks() {
 /* ---------------- Ajouter ---------------- */
 function renderAdd() {
   const el = document.getElementById('tab-content');
+  const editing = editingTask;
   const tomorrow = new Date(Date.now() + 86400000); tomorrow.setHours(8, 0, 0, 0);
-  const local = new Date(tomorrow.getTime() - tomorrow.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const initialDue = editing ? new Date(editing.dueAt) : tomorrow;
+  const local = new Date(initialDue.getTime() - initialDue.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   el.innerHTML = `
-    <h2>${t('newTask')}</h2>
+    <h2>${editing ? t('editTask') : t('newTask')}</h2>
     <div class="card form-section">
       <div class="section-head"><span class="section-num">1</span><h3>${t('secWhat')}</h3></div>
       <label for="t-title">${t('whatToDo')}</label>
       <div class="title-row">
-        <input type="text" id="t-title" placeholder="${esc(t('taskPlaceholder'))}">
+        <input type="text" id="t-title" placeholder="${esc(t('taskPlaceholder'))}" value="${esc(editing ? (editing.titleOriginal || editing.title) : '')}">
         <button class="mic" id="mic-btn" title="${esc(t('dictate'))}" aria-label="${esc(t('dictate'))}">${icon('mic')}</button>
       </div>
       <p class="field-error" id="t-title-err"></p>
@@ -740,10 +754,10 @@ function renderAdd() {
       <p class="field-error" id="t-due-err"></p>
       <label for="t-recurrence">${t('recurrenceLabel')}</label>
       <select id="t-recurrence">
-        <option value="none">${t('recurrenceNone')}</option>
-        <option value="daily">${t('recurrenceDaily')}</option>
-        <option value="weekly">${t('recurrenceWeekly')}</option>
-        <option value="monthly">${t('recurrenceMonthly')}</option>
+        <option value="none" ${!editing?.recurrence ? 'selected' : ''}>${t('recurrenceNone')}</option>
+        <option value="daily" ${editing?.recurrence?.type === 'daily' ? 'selected' : ''}>${t('recurrenceDaily')}</option>
+        <option value="weekly" ${editing?.recurrence?.type === 'weekly' ? 'selected' : ''}>${t('recurrenceWeekly')}</option>
+        <option value="monthly" ${editing?.recurrence?.type === 'monthly' ? 'selected' : ''}>${t('recurrenceMonthly')}</option>
       </select>
       <div id="recurrence-weekly" hidden>
         <label>${t('recurrenceDaysLabel')}</label>
@@ -754,7 +768,7 @@ function renderAdd() {
       </div>
       <div id="recurrence-monthly" hidden>
         <label for="t-month-day">${t('recurrenceDayOfMonth')}</label>
-        <input type="number" id="t-month-day" min="1" max="31" step="1" value="${tomorrow.getDate()}" inputmode="numeric">
+        <input type="number" id="t-month-day" min="1" max="31" step="1" value="${editing?.recurrence?.day || initialDue.getDate()}" inputmode="numeric">
         <p class="hint">${t('recurrenceMonthlyNote')}</p>
         <p class="field-error" id="t-month-day-err"></p>
       </div>
@@ -765,30 +779,34 @@ function renderAdd() {
       <div class="chips" id="reminder-chips">
         ${[['exact', 'checkExact'], ['m10', 'checkM10'], ['m15', 'checkM15'], ['m20', 'checkM20'],
            ['m30', 'checkM30'], ['heure', 'checkHeure'], ['veille', 'checkVeille'], ['matin', 'checkMatin']]
-          .map(([kind, key]) => `<button type="button" class="chip ${kind === 'm15' ? 'on' : ''}" data-reminder="${kind}">${t(key)}</button>`).join('')}
+          .map(([kind, key]) => `<button type="button" class="chip ${(editing ? (editing.reminderSpecs || []) : ['m15']).includes(kind) ? 'on' : ''}" data-reminder="${kind}">${t(key)}</button>`).join('')}
       </div>
     </div>
-    <div class="sticky-submit"><button class="btn" id="add-btn">${t('addTask')}</button></div>
+    <div class="sticky-submit"><button class="btn" id="add-btn">${editing ? t('saveChanges') : t('addTask')}</button>
+    ${editing ? `<div style="height:10px"></div><button class="btn ghost" id="cancel-edit">${t('cancel')}</button>` : ''}</div>
     <p class="small-note" style="text-align:center;margin-top:14px">${t('addTaskNote')}</p>`;
-  const selected = new Set();
-  let allFamily = false;
+  const selected = new Set(editing ? editing.assigneeIds : []);
+  let allFamily = !!editing && users.length > 0 && editing.assigneeIds.length === users.length;
   const syncChips = () => {
     document.getElementById('all-family').classList.toggle('on', allFamily);
     el.querySelectorAll('[data-user]').forEach((c) => c.classList.toggle('on', !allFamily && selected.has(c.dataset.user)));
   };
+  syncChips();
   document.getElementById('all-family').addEventListener('click', () => { allFamily = !allFamily; syncChips(); });
   el.querySelectorAll('[data-user]').forEach((c) => c.addEventListener('click', () => {
     allFamily = false;
     selected.has(c.dataset.user) ? selected.delete(c.dataset.user) : selected.add(c.dataset.user);
     syncChips();
   }));
-  const selectedReminders = new Set(['m15']);
+  const selectedReminders = new Set(editing ? (editing.reminderSpecs || []) : ['m15']);
   el.querySelectorAll('[data-reminder]').forEach((c) => c.addEventListener('click', () => {
     selectedReminders.has(c.dataset.reminder)
       ? selectedReminders.delete(c.dataset.reminder) : selectedReminders.add(c.dataset.reminder);
     c.classList.toggle('on', selectedReminders.has(c.dataset.reminder));
   }));
-  const selectedDays = new Set();
+  const selectedDays = new Set(editing?.recurrence?.days || []);
+  el.querySelectorAll('[data-weekday]').forEach((c) =>
+    c.classList.toggle('on', selectedDays.has(Number(c.dataset.weekday))));
   el.querySelectorAll('[data-weekday]').forEach((c) => c.addEventListener('click', () => {
     const d = Number(c.dataset.weekday);
     selectedDays.has(d) ? selectedDays.delete(d) : selectedDays.add(d);
@@ -813,6 +831,10 @@ function renderAdd() {
     }
   };
   recurrenceSelect.addEventListener('change', syncRecurrence);
+  /* À l'ouverture en édition, montrer les sections sans écraser le jour
+     du mois choisi (ex. le 31 clampé au 28 en février). */
+  document.getElementById('recurrence-weekly').hidden = recurrenceSelect.value !== 'weekly';
+  document.getElementById('recurrence-monthly').hidden = recurrenceSelect.value !== 'monthly';
 
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const voiceNote = document.getElementById('voice-note');
@@ -834,6 +856,9 @@ function renderAdd() {
     rec.start();
   });
 
+  document.getElementById('cancel-edit')?.addEventListener('click', () => {
+    editingTask = null; tab = 'taches'; setMsg(null); render(); window.scrollTo(0, 0);
+  });
   document.getElementById('add-btn').addEventListener('click', async (e) => {
     clearFieldErrors(['t-title', 't-due']);
     document.getElementById('assignees-err').classList.remove('show');
@@ -868,18 +893,20 @@ function renderAdd() {
     const btn = e.currentTarget;
     setBusy(btn, true, t('adding'));
     try {
-      const data = await api('/api/tasks', {
-        method: 'POST',
-        body: {
-          title, dueAt: due.getTime(), assigneeIds: [...selected], allFamily,
-          reminderSpecs: [...selectedReminders], recurrence,
-        },
-      });
+      const payload = {
+        title, dueAt: due.getTime(), assigneeIds: [...selected], allFamily,
+        reminderSpecs: [...selectedReminders], recurrence,
+      };
+      const data = editing
+        ? await api('/api/tasks/' + editing.id, { method: 'PATCH', body: payload })
+        : await api('/api/tasks', { method: 'POST', body: payload });
       await refresh();
       tab = 'taches';
+      const wasEditing = !!editing;
+      editingTask = null;
       const noDevice = data.noDeviceAssignees || [];
       const note = noDevice.length ? t('taskAddedNoDevice', { names: noDevice.join(', ') }) : '';
-      setMsg(noDevice.length ? 'info' : 'ok', t('taskAdded') + note + (note ? '' : '.'));
+      setMsg(noDevice.length ? 'info' : 'ok', (wasEditing ? t('taskUpdated') : t('taskAdded')) + note + (note ? '' : '.'));
       render(); window.scrollTo(0, 0);
     } catch (err) {
       setBusy(btn, false);
