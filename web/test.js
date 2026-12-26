@@ -571,6 +571,40 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       body: { title: '', dueAt: Date.UTC(2027, 1, 11, 17, 30), assigneeIds: [yairId] },
     });
     check('édition invalide refusée (titre vide)', editBad.status === 400);
+    /* --- Correction מחלים -> לאסוף + titres manuels admin --- */
+    const basket = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: { title: 'Recuperer Liroy du basket', dueAt: Date.UTC(2027, 1, 14, 15, 45), assigneeIds: [yairId, ellaId], reminderSpecs: ['m15'] },
+    });
+    const basketId = basket.json.task.id;
+    const phoneBad = await req('/api/tasks/' + basketId + '/translation', {
+      method: 'POST', token: yairToken, body: { lang: 'he', text: 'מחלים את לירוי מכדורסל' },
+    });
+    check('glossaire : מחלים את לירוי מכדורסל corrigé en לאסוף את לירוי מהכדורסל',
+      phoneBad.status === 200 && phoneBad.json.task.titles.he === 'לאסוף את לירוי מהכדורסל',
+      JSON.stringify(phoneBad.json.task?.titles));
+    const manual = await req('/api/tasks/' + basketId, {
+      method: 'PATCH', token: adminToken,
+      body: { title: 'Recuperer Liroy du basket', dueAt: Date.UTC(2027, 1, 14, 15, 45), assigneeIds: [yairId, ellaId], reminderSpecs: ['m15'],
+        titles: { fr: 'Récupérer Liroy du basket', he: 'לאסוף את לירוי מהכדורסל' } },
+    });
+    check('titres manuels admin FR/HE stockés et marqués manuels',
+      manual.status === 200 && manual.json.task.titles.fr === 'Récupérer Liroy du basket' &&
+      manual.json.task.titles.he === 'לאסוף את לירוי מהכדורסל' &&
+      manual.json.task.manualTitles?.he === true && manual.json.task.manualTitles?.fr === true,
+      JSON.stringify(manual.json.task));
+    const phoneOverwrite = await req('/api/tasks/' + basketId + '/translation', {
+      method: 'POST', token: yairToken, body: { lang: 'he', text: 'מחלים את לירוי מכדורסל' },
+    });
+    check('titre manuel jamais écrasé par la traduction téléphone',
+      phoneOverwrite.json.task.titles.he === 'לאסוף את לירוי מהכדורסל',
+      JSON.stringify(phoneOverwrite.json.task?.titles));
+    const manualDenied = await req('/api/tasks/' + heAuthorTask.json.task.id, {
+      method: 'PATCH', token: yairToken,
+      body: { title: 'להוציא את הפח והזכוכית', dueAt: Date.UTC(2027, 0, 21, 15, 0), assigneeIds: [ellaId], titles: { fr: 'Hack manuel' } },
+    });
+    check('titres manuels refusés pour un non-admin', manualDenied.status === 403);
+
 
     const delAdmin = await req('/api/tasks/' + taskId, { method: 'DELETE', token: adminToken });
     check('admin peut supprimer', delAdmin.status === 200);

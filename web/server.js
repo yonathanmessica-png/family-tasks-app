@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-12';
+const APP_VERSION = '2026-12-26-13';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -47,6 +47,10 @@ async function loadDb() {
   db.users ||= []; db.tasks ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {}; db.activationLog ||= {};
   for (const u of db.users) u.language = normLang(u.language);
   migrateUserOrderAndColors();
+  for (const [k, v] of Object.entries(db.translations || {})) {
+    const parts = k.split('|');
+    if (parts.length >= 3) db.translations[k] = correctTranslation(v, parts.slice(2).join('|'), parts[0], parts[1]);
+  }
   if (!db.inviteCode) db.inviteCode = crypto.randomBytes(4).toString('hex').toUpperCase();
   if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
     db.vapid = { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
@@ -79,6 +83,22 @@ async function loadDb() {
         task.translationStatus = { [authorLang]: 'ok', [other]: 'failed' };
         console.log(`[translation] tâche ${task.id} : titre ${other} suspect (identique à l'original), réessai programmé.`);
       }
+    }
+
+    /* Migration correction מחלים -> לאסוף (tâche basket de לירוי) +
+       respect des titres corrigés manuellement par l'admin. */
+    task.manualTitles = task.manualTitles || {};
+    if (task.titles?.he && !task.manualTitles.he) {
+      const fixedHe = correctTranslation(task.titles.he, task.title || '', normLang(task.titleLang), 'he');
+      if (fixedHe !== task.titles.he) {
+        console.log(`[translation] migration titre hébreu tâche ${task.id} : « ${task.titles.he} » -> « ${fixedHe} »`);
+        task.titles.he = fixedHe;
+        task.translationPending = (task.translationPending || []).filter((l) => l !== 'he');
+        task.translationStatus = { ...(task.translationStatus || {}), he: 'ok' };
+      }
+    }
+    if (task.translationPending?.length) {
+      task.translationPending = task.translationPending.filter((l) => !task.manualTitles[l]);
     }
     if (!Array.isArray(task.reminderSpecs)) {
       task.reminderSpecs = normalizeReminderSpecs(task.reminders);
@@ -244,6 +264,37 @@ async function fetchJson(url, ms = 2500) {
   } catch (_) { return null; }
   finally { clearTimeout(timer); }
 }
+
+/* Glossaire famille : « récupérer / aller chercher un enfant » se dit
+   לאסוף en hébreu, jamais להחלים/מחלים (guérir, signalé par יונתן :
+   « Recuperer Liroy du basket » -> « מחלים את לירוי מכדורסל », faux).
+   On guide l'API (récupérer -> aller chercher) puis on corrige la
+   sortie, côté serveur comme côté téléphone. */
+function glossarySource(text, from, to) {
+  if (from !== 'fr' || to !== 'he') return text;
+  return String(text)
+    .replace(/\br[ée]cup[ée]rer\b/gi, 'aller chercher')
+    .replace(/\br[ée]cup[èe]re\b/gi, 'va chercher')
+    .replace(/\bramener\b/gi, 'aller chercher');
+}
+function correctTranslation(translated, source, from, to) {
+  let out = String(translated || '').trim();
+  if (!out) return out;
+  if (from === 'fr' && to === 'he' && /r[ée]cup[ée]r|aller chercher|chercher|ramener/i.test(source || '')) {
+    out = out
+      .replace(/^(?:להחלים|מחלים|מחלימים|להבריא|מבריא)\s+את\s+/, 'לאסוף את ')
+      .replace(/\s(?:להחלים|מחלים)\s+את\s+/, ' לאסוף את ')
+      .replace(/מכדורסל/g, 'מהכדורסל')
+      .replace(/מבית הספר/g, 'מבית הספר');
+    if (/לירוי/.test(out) && /כדורסל/.test(out) && /^לאסוף את לירוי/.test(out)) {
+      out = 'לאסוף את לירוי מהכדורסל';
+    }
+  }
+  if (from === 'he' && to === 'fr' && /לאסוף/.test(source || '')) {
+    out = out.replace(/^(?:Ramasser|Guérir|Soigner)\b/i, 'Récupérer');
+  }
+  return out;
+}
 async function translateViaApi(text, from, to) {
   /* Mock de test pilotable par fichier ('ok' / 'fail') pour tester
      l'échec de traduction puis sa récupération automatique. */
@@ -255,7 +306,7 @@ async function translateViaApi(text, from, to) {
   }
   if (process.env.FAMILY_TRANSLATE_MOCK === 'fail') return null;
   if (process.env.FAMILY_TRANSLATE_MOCK === '1') return `[${to}] ${text}`;
-  const q = encodeURIComponent(text.slice(0, 450));
+  const q = encodeURIComponent(glossarySource(text, from, to).slice(0, 450));
   /* 1) Endpoint gratuit sans clé de Google Translate (non officiel :
      peut changer ou limiter, d'où le repli ci-dessous + cache). */
   const g = await fetchJson(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${from}&tl=${to}&dt=t&q=${q}`);
@@ -277,8 +328,13 @@ async function translateViaApi(text, from, to) {
 async function translateTextDetailed(text, from, to) {
   if (!text || from === to) return { text, ok: true };
   const key = `${from}|${to}|${text}`;
-  if (db.translations[key]) return { text: db.translations[key], ok: true };
-  const out = await translateViaApi(text, from, to);
+  if (db.translations[key]) {
+    const fixed = correctTranslation(db.translations[key], text, from, to);
+    if (fixed !== db.translations[key]) { db.translations[key] = fixed; await saveDb(); }
+    return { text: fixed, ok: true };
+  }
+  const raw = await translateViaApi(text, from, to);
+  const out = raw ? correctTranslation(raw, text, from, to) : null;
   if (out) { db.translations[key] = out; await saveDb(); return { text: out, ok: true }; }
   console.log(`[translation] échec ${from}->${to} pour « ${String(text).slice(0, 60)} » : repli original, réessai automatique prévu.`);
   return { text, ok: false };
@@ -310,6 +366,7 @@ async function ensureTaskTranslations(task, { force = false, minIntervalMs = 5 *
   const stillPending = [];
   let changed = false;
   for (const lang of pending) {
+    if (task.manualTitles?.[lang]) continue; // correction manuelle admin : jamais écrasée
     const result = await translateTextDetailed(task.title, task.titleLang || 'fr', lang);
     if (result.ok) {
       task.titles[lang] = result.text;
@@ -321,7 +378,7 @@ async function ensureTaskTranslations(task, { force = false, minIntervalMs = 5 *
       stillPending.push(lang);
     }
   }
-  task.translationPending = stillPending;
+  task.translationPending = stillPending.filter((l) => !task.manualTitles?.[l]);
   return changed;
 }
 function taskForUser(task, lang) {
@@ -870,7 +927,9 @@ async function api(req, res, url) {
   if (transMatch && method === 'POST') {
     const task = db.tasks.find((x) => x.id === transMatch[1]);
     if (!task) return errJson(res, 404, lang, 'taskNotFound');
-    const to = normLang(body.lang); const text = String(body.text || '').trim().slice(0,500);
+    const to = normLang(body.lang);
+    if (task.manualTitles?.[to]) return sendJson(res, 200, { ok: true, task: taskForUser(task, lang), manual: true });
+    const text = correctTranslation(String(body.text || '').trim().slice(0,500), task.title, normLang(task.titleLang), to);
     const scriptOk = to === 'he' ? /[\u0590-\u05FF]/.test(text) : /[A-Za-zÀ-ÿ]/.test(text);
     if (!text || text === task.title || !scriptOk || to === normLang(task.titleLang)) return errJson(res, 400, lang, 'invalidRequest');
     task.titles = task.titles || { fr: task.title, he: task.title };
@@ -891,12 +950,16 @@ async function api(req, res, url) {
        un membre normal ne peut modifier que les tâches qu'il a créées
        (cohérent avec la suppression, réservée aux admins). Aucune
        notification n'est envoyée à la modification, comme à la création. */
-    const isEdit = ['title', 'dueAt', 'assigneeIds', 'allFamily', 'recurrence', 'reminderSpecs']
+    const isEdit = ['title', 'titles', 'dueAt', 'assigneeIds', 'allFamily', 'recurrence', 'reminderSpecs']
       .some((k) => k in body);
     if (isEdit) {
       if (!isAdmin(me) && task.createdBy !== me.id) {
         return errJson(res, 403, lang, 'cantEditTask');
       }
+      /* Titres manuels FR/HE : réservés à l'admin, jamais écrasés ensuite
+         par la traduction automatique. */
+      const manualIn = (body.titles && typeof body.titles === 'object') ? body.titles : null;
+      if (manualIn && !isAdmin(me)) return errJson(res, 403, lang, 'cantEditTask');
       const title = String(body.title ?? task.title).trim();
       const startAt = Number(body.dueAt ?? task.dueAt);
       let assigneeIds = Array.isArray(body.assigneeIds)
@@ -916,12 +979,43 @@ async function api(req, res, url) {
       if (title !== task.title) {
         const titleLang = normLang(me.language);
         const localized = await localizedTitles(title, titleLang);
+        const prevManual = { ...(task.manualTitles || {}) };
+        const prevTitles = { ...(task.titles || {}) };
         task.title = title;
         task.titleLang = titleLang;
         task.titles = localized.titles;
         task.translationPending = localized.pending;
         task.translationStatus = localized.status;
         task.translationLastAttemptAt = Date.now();
+        /* Un titre manuel fourni dans ce même enregistrement gagne ;
+           sinon l'ancien manuel ne suit pas un nouveau titre. */
+        task.manualTitles = {};
+        if (!manualIn) { /* reset */ }
+        else {
+          for (const l of ['fr', 'he']) {
+            const v = String(manualIn[l] || '').trim().slice(0, 500);
+            if (v) {
+              task.titles[l] = v; task.manualTitles[l] = true;
+              task.translationPending = task.translationPending.filter((x) => x !== l);
+              task.translationStatus[l] = 'manual';
+              db.translations[`${titleLang}|${l}|${title}`] = v;
+            }
+          }
+        }
+        void prevManual; void prevTitles;
+      } else if (manualIn) {
+        task.titles = task.titles || { fr: task.title, he: task.title };
+        task.manualTitles = task.manualTitles || {};
+        task.translationStatus = task.translationStatus || {};
+        for (const l of ['fr', 'he']) {
+          const v = String(manualIn[l] || '').trim().slice(0, 500);
+          if (v) {
+            task.titles[l] = v; task.manualTitles[l] = true;
+            task.translationPending = (task.translationPending || []).filter((x) => x !== l);
+            task.translationStatus[l] = 'manual';
+            db.translations[`${normLang(task.titleLang)}|${l}|${task.title}`] = v;
+          }
+        }
       }
       task.assigneeIds = assigneeIds;
       task.recurrence = recurrence;

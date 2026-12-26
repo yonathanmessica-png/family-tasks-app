@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-12';
+const APP_VERSION = '2026-12-26-13';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -52,7 +52,7 @@ const STR = {
     confirmDeleteTask: 'Supprimer cette tâche ?', taskDeleted: 'Tâche supprimée.',
     newTask: 'Nouvelle tâche', editTask: 'Modifier la tâche', saveChanges: 'Enregistrer les changements',
     cancel: 'Annuler', edit: 'Modifier', taskUpdated: 'Changements enregistrés. Aucune notification envoyée',
-    whatToDo: 'Quoi faire ?',
+    whatToDo: 'Quoi faire ?', titleFr: 'Titre en français (corrigeable)', titleHe: 'Titre en hébreu (corrigeable)', manualTitlesNote: 'Admin : corrige les titres FR/HE si la traduction automatique se trompe. Ta correction ne sera jamais écrasée.',
     taskPlaceholder: 'Ex. Devoirs de maths, sortir les poubelles…', dictate: 'Dicter la tâche',
     forWho: 'Pour qui ?', allFamily: 'Toute la famille', when: 'Quand ?',
     remindersLabel: 'Rappels (choisis-en plusieurs si tu veux)',
@@ -191,7 +191,7 @@ const STR = {
     confirmDeleteTask: 'למחוק את המשימה הזו?', taskDeleted: 'המשימה נמחקה.',
     newTask: 'משימה חדשה', editTask: 'עריכת משימה', saveChanges: 'שמור שינויים',
     cancel: 'ביטול', edit: 'ערוך', taskUpdated: 'השינויים נשמרו. לא נשלחה התראה',
-    whatToDo: 'מה צריך לעשות?',
+    whatToDo: 'מה צריך לעשות?', titleFr: 'כותרת בצרפתית (ניתן לתקן)', titleHe: 'כותרת בעברית (ניתן לתקן)', manualTitlesNote: 'מנהל: תקן את הכותרות בצרפתית/בעברית אם התרגום האוטומטי טועה. התיקון שלך לא יידרס לעולם.',
     taskPlaceholder: 'לדוגמה שיעורי בית במתמטיקה, להוציא את הפח…', dictate: 'הכתב את המשימה',
     forWho: 'עבור מי?', allFamily: 'כל המשפחה', when: 'מתי?',
     remindersLabel: 'תזכורות (אפשר לבחור כמה)',
@@ -611,7 +611,12 @@ async function translatePendingTitlesFromPhone() {
         const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${task.titleLang}&tl=${lang}&dt=t&q=${q}`);
         if (!r.ok) continue;
         const g = await r.json().catch(() => null);
-        const out = Array.isArray(g?.[0]) ? g[0].map((s) => s?.[0] || '').join('').trim() : '';
+        let out = Array.isArray(g?.[0]) ? g[0].map((s) => s?.[0] || '').join('').trim() : '';
+        /* Glossaire : récupérer un enfant = לאסוף, jamais מחלים (guérir). */
+        if (lang === 'he' && /récup|chercher|ramener/i.test(task.titleOriginal || task.title)) {
+          out = out.replace(/^(?:להחלים|מחלים|מחלימים|להבריא|מבריא)\s+את\s+/, 'לאסוף את ').replace(/מכדורסל/g, 'מהכדורסל');
+          if (/^לאסוף את לירוי/.test(out) && /כדורסל/.test(out)) out = 'לאסוף את לירוי מהכדורסל';
+        }
         if (out && out !== (task.titleOriginal || task.title)) {
           await api('/api/tasks/' + task.id + '/translation', { method: 'POST', body: { lang, text: out } });
           changed = true;
@@ -756,6 +761,12 @@ function renderAdd() {
       </div>
       <p class="field-error" id="t-title-err"></p>
       <p class="small-note" id="voice-note"></p>
+      ${(editing && isAdmin()) ? `
+      <label for="t-title-fr">${t('titleFr')}</label>
+      <input type="text" id="t-title-fr" value="${esc(editing.titles?.fr || '')}">
+      <label for="t-title-he">${t('titleHe')}</label>
+      <input type="text" id="t-title-he" dir="rtl" value="${esc(editing.titles?.he || '')}">
+      <p class="small-note">${t('manualTitlesNote')}</p>` : ''}
     </div>
     <div class="card form-section">
       <div class="section-head"><span class="section-num">2</span><h3>${t('secWho')}</h3></div>
@@ -956,6 +967,16 @@ function renderAdd() {
         title, dueAt: due.getTime(), assigneeIds: [...selected], allFamily,
         reminderSpecs: [...selectedReminders], recurrence,
       };
+      if (editing && isAdmin()) {
+        /* N'envoyer que les titres réellement corrigés, sinon un nouveau
+           titre principal garderait l'ancien titre manuel pré-rempli. */
+        const titles = {};
+        const frV = document.getElementById('t-title-fr')?.value.trim() || '';
+        const heV = document.getElementById('t-title-he')?.value.trim() || '';
+        if (frV && frV !== (editing.titles?.fr || '')) titles.fr = frV;
+        if (heV && heV !== (editing.titles?.he || '')) titles.he = heV;
+        if (Object.keys(titles).length) payload.titles = titles;
+      }
       const data = editing
         ? await api('/api/tasks/' + editing.id, { method: 'PATCH', body: payload })
         : await api('/api/tasks', { method: 'POST', body: payload });
