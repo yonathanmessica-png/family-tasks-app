@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-79';
+const APP_VERSION = '2026-12-26-80';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -2185,7 +2185,6 @@ function pushStep(text, kind = 'info') {
 function clearPushSteps() { const box = document.getElementById('push-steps'); if (box) box.innerHTML = ''; }
 async function swReady() {
   const reg = await withTimeout(navigator.serviceWorker.register('/sw.js'), 10000, 'service-worker');
-  try { await withTimeout(reg.update(), 3000, 'service-worker'); } catch (_) {}
   const ready = await withTimeout(navigator.serviceWorker.ready, 10000, 'service-worker');
   if (!ready.active) {
     await new Promise((resolve) => {
@@ -2225,20 +2224,24 @@ async function getLocalPushSubscription() {
 async function syncSubscription(reg, publicKey, { quiet = false } = {}) {
   let sub = await withTimeout(reg.pushManager.getSubscription(), 5000, 'subscribe');
   if (!sub) sub = (await getLocalPushSubscription()).sub;
-  if (sub && !keyMatches(sub, publicKey)) {
-    if (!quiet) pushStep(t('oldSubReplacing'), 'warn');
-    await withTimeout(sub.unsubscribe(), 5000, 'subscribe').catch(() => {});
+  if (sub && !keyMatches(sub, publicKey) && !quiet) {
+    /* Remplacement seulement sur geste explicite « Activer / réparer ».
+       En synchro silencieuse/statut, ne JAMAIS désabonner un abonnement
+       qui reçoit : si le réabonnement échoue ensuite (Xiaomi/TWA),
+       les notifications sont cassées alors qu'elles marchaient. */
+    pushStep(t('oldSubReplacing'), 'warn');
+    await sub.unsubscribe().catch(() => {});
     sub = null;
   }
   if (!sub) {
     try {
-      sub = await withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) }), 15000, 'subscribe');
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) });
     } catch (err) {
       if (err.name === 'InvalidStateError') {
-        const old = await withTimeout(reg.pushManager.getSubscription(), 5000, 'subscribe');
-        if (old) await withTimeout(old.unsubscribe(), 5000, 'subscribe').catch(() => {});
+        const old = await reg.pushManager.getSubscription();
+        if (old && !quiet) await old.unsubscribe().catch(() => {});
         try {
-          sub = await withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) }), 15000, 'subscribe');
+          sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) });
         } catch (err2) { throw tagged('subscribe', err2); }
       } else throw tagged('subscribe', err);
     }
@@ -2275,7 +2278,7 @@ async function updatePushStatus() {
     }).catch(() => null);
     if (status?.devices > 0) el.textContent = t('pushOtherDevice', { n: status.devices });
     if (Notification.permission === 'denied' && !(status?.devices > 0)) { el.textContent = '🔕 ' + deniedHelp(); return; }
-    if (Notification.permission === 'granted') await syncPushSubscription({ force: true });
+    if (Notification.permission === 'granted') await syncPushSubscription();
     const { sub } = await getLocalPushSubscription();
     status = await api('/api/push/status', {
       method: 'POST', timeoutMs: 15000, body: { endpoint: sub?.endpoint || null },
@@ -2320,7 +2323,7 @@ async function enablePush(e) {
     if (localSub) permission = 'granted';
     else if (permission === 'default') {
       try {
-        permission = await withTimeout(Notification.requestPermission(), 8000, 'permission');
+        permission = await withTimeout(Notification.requestPermission(), 30000, 'permission');
       } catch (err) {
         if (existing?.devices > 0) {
           /* Pas de fenêtre dans cette appli, mais le compte reçoit déjà :

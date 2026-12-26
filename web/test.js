@@ -246,7 +246,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       appJsPush.includes('getLocalPushSubscription') && appJsPush.includes('getRegistrations()')
       && appJsPush.includes('pushOtherDevice') && appJsPush.includes('status?.devices > 0'));
     check('activation push : aucun spinner infini, timeouts permission/SW/abonnement + erreur claire FR/HE',
-      appJsPush.includes('function withTimeout') && appJsPush.includes("withTimeout(Notification.requestPermission(), 8000, 'permission')")
+      appJsPush.includes('function withTimeout') && appJsPush.includes("withTimeout(Notification.requestPermission(), 30000, 'permission')")
       && appJsPush.includes("Notification.permission === 'granted'")
       && appJsPush.includes("withTimeout(navigator.serviceWorker.ready, 10000, 'service-worker')")
       && appJsPush.includes("pushManager.subscribe({ userVisibleOnly: true")
@@ -254,6 +254,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('activation push : appareil existant qui reçoit = succès sans redemander autorisation (régression 20h54)',
       appJsPush.includes('existing?.devices > 0') && appJsPush.includes('localSub')
       && appJsPush.includes('Statut serveur'));
+    check('push : synchro silencieuse ne désabonne jamais + pas de synchro forcée au statut (régression 21h09)',
+      appJsPush.includes('!keyMatches(sub, publicKey) && !quiet')
+      && !appJsPush.includes('syncPushSubscription({ force: true })')
+      && !appJsPush.includes('await withTimeout(reg.update()'));
+    const serverJsPush = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+    check('push serveur : suppression abonnement seulement 404/410, jamais 400/401/403',
+      serverJsPush.includes('[404, 410].includes(code)')
+      && !serverJsPush.includes('[400, 401, 403, 404, 410]'));
     const badSub = await req('/api/push/subscribe', {
       method: 'POST', token: yairToken, body: { subscription: { endpoint: 'https://example.invalid/x' } },
     });

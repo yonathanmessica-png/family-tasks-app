@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-79';
+const APP_VERSION = '2026-12-26-80';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -937,9 +937,10 @@ async function pushToUsers(userIds, payload, context = 'push') {
         mine.failed++;
         const code = err.statusCode || null;
         mine.errors.push({ statusCode: code, message: String(err.message || err).slice(0, 160) });
-        /* 404/410 : abonnement mort. 400/401/403 : souvent ancienne clé VAPID
-           — on nettoie pour forcer un réabonnement propre depuis l'appareil. */
-        if ([400, 401, 403, 404, 410].includes(code)) {
+        /* 404/410 seulement : abonnement mort. 400/401/403 peuvent être
+           transitoires (clé, payload, service push) : ne jamais supprimer
+           un abonnement qui marchait sur une erreur temporaire. */
+        if ([404, 410].includes(code)) {
           db.pushSubs = db.pushSubs.filter((x) => x !== sub);
           mine.removed++;
         }
