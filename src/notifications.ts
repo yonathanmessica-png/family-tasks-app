@@ -23,7 +23,9 @@ Notifications.setNotificationHandler({
  * Using a NEW channel id forces Android to create a fresh channel with the
  * MAX importance below. Never reuse an old id after changing importance.
  */
-export const ANDROID_CHANNEL_ID = 'rappels-famille-max';
+// v2: the previous 'rappels-famille-max' creation crashed natively (see
+// ensureAndroidChannel), so use a fresh id to guarantee a clean channel.
+export const ANDROID_CHANNEL_ID = 'rappels-famille-v2';
 
 export type NotificationPermissionState = {
   granted: boolean;
@@ -53,25 +55,51 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Create the Android channel BEFORE scheduling anything on it. */
-export async function ensureAndroidChannel(): Promise<void> {
-  if (Platform.OS !== 'android') return;
-  await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_ID, {
-    name: 'Rappels famille',
-    importance: Notifications.AndroidImportance.MAX,
-    vibrationPattern: [0, 250, 250, 250],
-    lightColor: '#4338ca',
-    sound: 'default',
-    enableVibrate: true,
-    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-    bypassDnd: false,
-  });
+export type AndroidChannelResult = {
+  /** True when notifications may use ANDROID_CHANNEL_ID. */
+  ready: boolean;
+  /** Technical error if channel creation failed (NOT a permission problem). */
+  error?: string;
+};
+
+/**
+ * Create the Android channel BEFORE scheduling anything on it.
+ *
+ * Never throws: a channel failure must not block notifications — callers
+ * fall back to the default channel (trigger without channelId).
+ *
+ * IMPORTANT (SDK 58 native crash): do NOT pass `sound: 'default'` here.
+ * In the native channel manager, the channel `sound` field is treated as a
+ * custom sound *filename* (only the serializer ever outputs 'default'), and
+ * passing it makes the native side call setSound(uri, null audioAttributes),
+ * which crashed on the user's phone with a NullPointerException inside
+ * ExpoNotificationChannelManager.setNotificationChannelAsync. Omitting
+ * `sound` entirely keeps Android's default notification sound. Same caution
+ * for the other optional fields (bypassDnd, lockscreenVisibility,
+ * enableVibrate…): only the fields from the official docs example are sent.
+ */
+export async function ensureAndroidChannel(): Promise<AndroidChannelResult> {
+  if (Platform.OS !== 'android') return { ready: false };
+  try {
+    await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_ID, {
+      name: 'Rappels famille',
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#4338ca',
+    });
+    return { ready: true };
+  } catch (error) {
+    return { ready: false, error: errorMessage(error) };
+  }
 }
 
-/** Read the current permission without showing the system prompt. */
+/**
+ * Read the current permission without showing the system prompt.
+ * Deliberately does NOT create the Android channel: a channel failure is
+ * not a permission refusal and must never be reported as one.
+ */
 export async function getNotificationPermission(): Promise<NotificationPermissionState> {
   try {
-    await ensureAndroidChannel();
     return toPermissionState(await Notifications.getPermissionsAsync());
   } catch (error) {
     return { ...UNKNOWN_PERMISSION, error: errorMessage(error) };
@@ -86,7 +114,6 @@ export async function getNotificationPermission(): Promise<NotificationPermissio
  */
 export async function requestNotificationPermission(): Promise<NotificationPermissionState> {
   try {
-    await ensureAndroidChannel();
     const current = await Notifications.getPermissionsAsync();
     if (current.granted || !current.canAskAgain) return toPermissionState(current);
     return toPermissionState(await Notifications.requestPermissionsAsync());
@@ -135,10 +162,11 @@ export async function scheduleTaskReminders(
   if (permission.error) errors.push(`Permission : ${permission.error}`);
   if (!permission.granted) return { ids, permission, skippedPast, errors };
 
-  try {
-    await ensureAndroidChannel();
-  } catch (error) {
-    errors.push(`Canal Android : ${errorMessage(error)}`);
+  const channel = await ensureAndroidChannel();
+  if (channel.error) {
+    errors.push(
+      `Canal Android non créé (${channel.error}) — rappels programmés sur le canal par défaut.`,
+    );
   }
 
   const due = new Date(task.dueAt);
@@ -158,7 +186,7 @@ export async function scheduleTaskReminders(
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DATE,
           date: when,
-          channelId: ANDROID_CHANNEL_ID,
+          ...(channel.ready ? { channelId: ANDROID_CHANNEL_ID } : {}),
         },
       });
       ids.push(id);
@@ -189,21 +217,22 @@ export async function scheduleTestNotification(): Promise<TestNotificationResult
     return {
       ok: false,
       permission,
-      message:
-        (permission.error ? `⚠️ Erreur permission : ${permission.error}\n` : '') +
-        (permission.canAskAgain
+      message: permission.error
+        ? `⚠️ Impossible de vérifier la permission des notifications : ${permission.error}`
+        : permission.canAskAgain
           ? '🔕 Notification refusée : appuie sur « Autoriser les notifications » et choisis « Autoriser ».'
-          : '🔕 Notification refusée définitivement : Android ne redemandera plus. Appuie sur « Ouvrir les réglages pour autoriser » dans l’encadré orange, puis Notifications → Autoriser.'),
+          : '🔕 Notification refusée définitivement : Android ne redemandera plus. Appuie sur « Ouvrir les réglages pour autoriser » dans l’encadré orange, puis Notifications → Autoriser.',
     };
   }
 
   const lines: string[] = [];
   const errors: string[] = [];
 
-  try {
-    await ensureAndroidChannel();
-  } catch (error) {
-    errors.push(`Canal Android : ${errorMessage(error)}`);
+  const channel = await ensureAndroidChannel();
+  if (channel.error) {
+    errors.push(
+      `Canal Android non créé (${channel.error}) — test envoyé sur le canal par défaut, ce n’est pas un problème de permission.`,
+    );
   }
 
   // 1) Immediate delivery on the channel.
@@ -213,7 +242,7 @@ export async function scheduleTestNotification(): Promise<TestNotificationResult
         'Test immédiat — Famille',
         'Si tu vois ça, les notifications marchent ! 😎',
       ),
-      trigger: { channelId: ANDROID_CHANNEL_ID },
+      trigger: channel.ready ? { channelId: ANDROID_CHANNEL_ID } : null,
     });
     lines.push(`📩 Notification immédiate envoyée (id ${immediateId.slice(0, 8)}…).`);
   } catch (error) {
@@ -231,7 +260,7 @@ export async function scheduleTestNotification(): Promise<TestNotificationResult
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
         seconds: 10,
-        channelId: ANDROID_CHANNEL_ID,
+        ...(channel.ready ? { channelId: ANDROID_CHANNEL_ID } : {}),
       },
     });
     lines.push(
