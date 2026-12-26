@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-13';
+const APP_VERSION = '2026-12-26-14';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -39,7 +39,7 @@ const STR = {
     installIosNote: 'Sur iPhone, les notifications ne marchent que depuis l’icône ajoutée à l’écran d’accueil (iOS 16.4 ou plus récent).',
     installTitle: 'Installer sur le téléphone', installApp: 'Installer l’appli',
     installAndroidNote: 'Sur Android : menu <b>⋮</b> de Chrome → <b>« Installer l’application »</b> ou « Ajouter à l’écran d’accueil ». Ensuite ouvre l’appli depuis son icône et active les notifications dans l’onglet Famille.',
-    admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille',
+    admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille', tabProfile: 'Profil', profileTitle: 'Mon profil',
     today: 'Aujourd’hui', tomorrow: 'Demain', overdue: 'En retard', tapToChoose: 'Appuie pour changer',
     secWhat: 'La tâche', secWho: 'Pour qui ?', secWhen: 'Quand, et à quel rythme ?', secReminders: 'Les rappels',
     reminderExact: 'À l’heure même', reminderM10: '10 min avant', reminderM15: '15 min avant',
@@ -178,7 +178,7 @@ const STR = {
     installIosNote: 'באייפון, ההתראות עובדות רק מהסמל שנוסף למסך הבית (iOS 16.4 ומעלה).',
     installTitle: 'התקנה בטלפון', installApp: 'התקן את האפליקציה',
     installAndroidNote: 'באנדרואיד: תפריט <b>⋮</b> של Chrome ← <b>« התקן את האפליקציה »</b> או « הוסף למסך הבית ». אחר כך פתח את האפליקציה מהסמל שלה והפעל התראות בלשונית המשפחה.',
-    admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה',
+    admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה', tabProfile: 'פרופיל', profileTitle: 'הפרופיל שלי',
     today: 'היום', tomorrow: 'מחר', overdue: 'באיחור', tapToChoose: 'לחץ כדי לשנות',
     secWhat: 'המשימה', secWho: 'עבור מי?', secWhen: 'מתי, ובאיזה קצב?', secReminders: 'התזכורות',
     reminderExact: 'בדיוק בזמן', reminderM10: '10 דקות לפני', reminderM15: '15 דקות לפני',
@@ -637,6 +637,10 @@ async function refresh() {
 /* ---------------- Rendu principal ---------------- */
 function render() {
   if (!me) return renderAuth();
+  /* Ella/Yair (non-admins) ne voient pas l'onglet Famille : à la place,
+     un onglet Profil avec leurs réglages perso (notifications, langue). */
+  if (tab === 'famille' && !isAdmin()) tab = 'profil';
+  if (tab === 'profil' && isAdmin()) tab = 'famille';
   $app.innerHTML = `
     <header class="top">
       <div class="brand"><img class="brand-mark" src="/icons/icon-192.png?v=5" alt="">
@@ -651,12 +655,15 @@ function render() {
     <nav class="tabs"><div class="inner">
       <button data-tab="taches" class="${tab === 'taches' ? 'on' : ''}"><span class="ico">${icon('tasks')}</span>${t('tabTasks')}</button>
       <button data-tab="ajouter" class="${tab === 'ajouter' ? 'on' : ''}"><span class="ico">${icon('plus')}</span>${t('tabAdd')}</button>
-      <button data-tab="famille" class="${tab === 'famille' ? 'on' : ''}"><span class="ico">${icon('family')}</span>${t('tabFamily')}</button>
+      ${isAdmin()
+        ? `<button data-tab="famille" class="${tab === 'famille' ? 'on' : ''}"><span class="ico">${icon('family')}</span>${t('tabFamily')}</button>`
+        : `<button data-tab="profil" class="${tab === 'profil' ? 'on' : ''}"><span class="ico">${icon('bell')}</span>${t('tabProfile')}</button>`}
     </div></nav>`;
   document.querySelectorAll('nav.tabs button').forEach((b) =>
     b.addEventListener('click', () => { tab = b.dataset.tab; if (tab !== 'ajouter') editingTask = null; setMsg(null); render(); window.scrollTo(0, 0); }));
   if (tab === 'taches') renderTasks();
   else if (tab === 'ajouter') renderAdd();
+  else if (tab === 'profil' && !isAdmin()) renderProfile();
   else renderFamily();
 }
 
@@ -1044,19 +1051,11 @@ function pushDiagHtml(u) {
     ? '<br>' + esc(t('diagLastPayload', { title: u.lastPush.payloadTitle || '', body: u.lastPush.payloadBody })) : '';
   return `<div class="diag"><span class="dot ${u.pushDevices > 0 ? 'ok' : 'warn'}"></span>${esc(devices)}<br>${esc(last)}${u.lastPush?.context ? ' ' + esc(t('diagContext', { context: u.lastPush.context })) : ''}${payloadLine}${activation}</div>`;
 }
-function renderFamily() {
-  const el = document.getElementById('tab-content');
-  el.innerHTML = `
-    <h2>${t('familyTitle')}</h2>
-    ${users.map((u) => `<div class="card member">
-      <div class="member-main">
-        ${avatar(u)}
-        <div class="grow"><div class="name">${esc(displayName(u))} ${u.id === me.id ? t('you') : ''}</div>
-        <div class="user" dir="ltr">@${esc(u.username)}</div>
-        <div data-diag="${u.id}">${pushDiagHtml(u)}</div></div>
-      </div>
-      ${memberControls(u)}
-    </div>`).join('')}
+
+/* Réglages perso : notifications + langue. Dans Famille pour les admins,
+   dans Profil pour Ella/Yair (qui ne voient pas l'onglet Famille). */
+function selfSettingsHtml() {
+  return `
     <div class="card notif-card">
       <h3 style="margin-top:0">${icon('bell')}${t('notifTitle')}</h3>
       <p class="small-note" id="push-status">${t('checking')}</p>
@@ -1073,7 +1072,52 @@ function renderFamily() {
         <button type="button" data-my-lang="fr" class="${lang === 'fr' ? 'on' : ''}">Français</button>
         <button type="button" data-my-lang="he" class="${lang === 'he' ? 'on' : ''}">עברית</button>
       </div>
-    </div>
+    </div>`;
+}
+function bindSelfSettings(el) {
+  el.querySelectorAll('[data-my-lang]').forEach((b) => b.addEventListener('click', async () => {
+    try {
+      const data = await api('/api/users/' + me.id, { method: 'PATCH', body: { language: b.dataset.myLang } });
+      me = data.user; setLang(me.language);
+      await refresh(); setMsg('ok', t('languageChanged')); render();
+    } catch (err) { setMsg('err', err.message); render(); }
+  }));
+  document.getElementById('logout')?.addEventListener('click', async () => {
+    try { await api('/api/logout', { method: 'POST', body: {} }); } catch (_) {}
+    token = ''; localStorage.removeItem('famille-token'); me = null; authMode = 'login'; setMsg(null); renderAuth();
+  });
+  updatePushStatus();
+  document.getElementById('push-btn')?.addEventListener('click', enablePush);
+  document.getElementById('push-test')?.addEventListener('click', testPush);
+}
+function renderProfile() {
+  const el = document.getElementById('tab-content');
+  el.innerHTML = `
+    <h2>${t('profileTitle')}</h2>
+    <div class="card member"><div class="member-main">${avatar(me)}
+      <div class="grow"><div class="name">${esc(displayName(me))} ${t('you')}</div>
+      <div class="user" dir="ltr">@${esc(me.username || '')}</div></div></div></div>
+    ${selfSettingsHtml()}
+    ${installHelpHtml()}
+    <button class="btn ghost" id="logout">${t('logout', { name: displayName(me) })}</button>`;
+  bindInstallBtn();
+  bindSelfSettings(el);
+}
+
+function renderFamily() {
+  const el = document.getElementById('tab-content');
+  el.innerHTML = `
+    <h2>${t('familyTitle')}</h2>
+    ${users.map((u) => `<div class="card member">
+      <div class="member-main">
+        ${avatar(u)}
+        <div class="grow"><div class="name">${esc(displayName(u))} ${u.id === me.id ? t('you') : ''}</div>
+        <div class="user" dir="ltr">@${esc(u.username)}</div>
+        <div data-diag="${u.id}">${pushDiagHtml(u)}</div></div>
+      </div>
+      ${memberControls(u)}
+    </div>`).join('')}
+    ${selfSettingsHtml()}
     ${isAdmin() ? `
     <div class="card">
       <h3 style="margin-top:0">${t('addMemberTitle')}</h3>
@@ -1094,13 +1138,6 @@ function renderFamily() {
     ${installHelpHtml()}
     <button class="btn ghost" id="logout">${t('logout', { name: displayName(me) })}</button>`;
   bindEyes(); bindInstallBtn();
-  el.querySelectorAll('[data-my-lang]').forEach((b) => b.addEventListener('click', async () => {
-    try {
-      const data = await api('/api/users/' + me.id, { method: 'PATCH', body: { language: b.dataset.myLang } });
-      me = data.user; setLang(me.language);
-      await refresh(); setMsg('ok', t('languageChanged')); render();
-    } catch (err) { setMsg('err', err.message); render(); }
-  }));
   el.querySelectorAll('[data-role]').forEach((b) => b.addEventListener('click', async () => {
     const [id, role] = b.dataset.role.split(':');
     try { await api('/api/users/' + id, { method: 'PATCH', body: { role } }); await refresh(); render(); }
@@ -1149,13 +1186,7 @@ function renderFamily() {
       el.prepend(msg); msg.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   });
-  document.getElementById('logout').addEventListener('click', async () => {
-    try { await api('/api/logout', { method: 'POST', body: {} }); } catch (_) {}
-    token = ''; localStorage.removeItem('famille-token'); me = null; authMode = 'login'; setMsg(null); renderAuth();
-  });
-  updatePushStatus();
-  document.getElementById('push-btn').addEventListener('click', enablePush);
-  document.getElementById('push-test').addEventListener('click', testPush);
+  bindSelfSettings(el);
 }
 
 /* ---------------- Web Push côté client ---------------- */

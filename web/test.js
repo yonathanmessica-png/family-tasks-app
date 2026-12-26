@@ -232,6 +232,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('diagnostic : un normal ne voit pas celui des autres',
       yairView.json.users.find((u) => u.id === ellaId).pushDevices === undefined &&
       yairView.json.users.find((u) => u.id === yairId).pushDevices === 1);
+    check('non-admin : pas de code famille, ni identifiants/rôles/langues des autres',
+      yairView.json.inviteCode === null &&
+      yairView.json.users.find((u) => u.id === ellaId).username === undefined &&
+      yairView.json.users.find((u) => u.id === ellaId).role === undefined &&
+      yairView.json.users.find((u) => u.id === ellaId).language === undefined &&
+      !!yairView.json.users.find((u) => u.id === ellaId).nameHe &&
+      yairView.json.users.find((u) => u.id === yairId).username === 'yair',
+      JSON.stringify(yairView.json.users));
+    const appJsProfile = fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8');
+    check('UI : onglet Famille admin seulement, Profil pour les non-admins',
+      appJsProfile.includes("tab === 'famille' && !isAdmin()") &&
+      appJsProfile.includes('data-tab="profil"') && appJsProfile.includes('function renderProfile()') &&
+      appJsProfile.includes('selfSettingsHtml()'));
 
     /* --- Rappel non livré : pas marqué envoyé, réessai programmé --- */
     const lateTask = await req('/api/tasks', {

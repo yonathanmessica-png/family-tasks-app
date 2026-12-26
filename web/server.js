@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-13';
+const APP_VERSION = '2026-12-26-14';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -797,7 +797,17 @@ async function api(req, res, url) {
   if (p === '/api/users' && method === 'GET') {
     return sendJson(res, 200, {
       users: sortedUsers().map((u) => {
-        const base = publicUser(u);
+        /* Non-admin (Ella/Yair) : pas d'onglet Famille, et l'API ne donne
+           que le minimum pour créer une tâche (id, prénoms FR/HE, couleur,
+           ordre). Ni identifiants, ni rôles/langues des autres, ni code
+           famille, ni diagnostics des autres. Soi-même : fiche complète. */
+        const base = (isAdmin(me) || u.id === me.id) ? publicUser(u) : {
+          id: u.id, name: u.name,
+          nameFr: u.nameFr || knownNames(u)?.fr || u.name,
+          nameHe: u.nameHe || knownNames(u)?.he || u.name,
+          sortOrder: Number.isInteger(u.sortOrder) ? u.sortOrder : 999,
+          color: u.color || knownColor(u) || COLORS[0],
+        };
         /* Diagnostic notifications : admins pour tout le monde, chacun pour soi. */
         if (isAdmin(me) || u.id === me.id) {
           base.pushDevices = db.pushSubs.filter((sub) => sub.userId === u.id).length;
