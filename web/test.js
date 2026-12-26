@@ -237,6 +237,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('endpoint abonnement push répond', sub.status === 200 && sub.json.ok === true);
     const pushStatus = await req('/api/push/status', { token: yairToken });
     check('statut push : appareils + clé', pushStatus.status === 200 && pushStatus.json.devices === 1 && pushStatus.json.publicKey.length > 20);
+    const pushStatusThis = await req('/api/push/status', { method: 'POST', token: yairToken, body: { endpoint: 'https://example.invalid/push/abc' } });
+    check('statut push : cet appareil précis reconnu', pushStatusThis.status === 200 && pushStatusThis.json.thisDevice === true);
+    const pushStatusOther = await req('/api/push/status', { method: 'POST', token: yairToken, body: { endpoint: 'https://example.invalid/push/autre' } });
+    check('statut push : autre appareil non confondu', pushStatusOther.status === 200 && pushStatusOther.json.thisDevice === false && pushStatusOther.json.devices === 1);
     const badSub = await req('/api/push/subscribe', {
       method: 'POST', token: yairToken, body: { subscription: { endpoint: 'https://example.invalid/x' } },
     });

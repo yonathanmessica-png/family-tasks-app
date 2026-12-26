@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-75';
+const APP_VERSION = '2026-12-26-76';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -689,30 +689,34 @@ function bindInstallBtn() {
 /* ---------------- Données ---------------- */
 let pushSyncedFor = '';
 let pushSyncAttemptAt = 0;
+let pushSyncPromise = null;
 /* Si cet appareil est déjà abonné aux notifications (autorisation accordée)
    mais sous un autre compte (ex. Papa a activé, puis Ella se connecte sur
    le même téléphone), on ré-enregistre l'abonnement au compte connecté.
    Sans ça, Ella croit avoir tout autorisé mais ne reçoit rien. */
-async function syncPushSubscription() {
-  try {
-    if (!me || pushSyncedFor === me.id) return;
-    if (Date.now() - pushSyncAttemptAt < 60000) return;
-    pushSyncAttemptAt = Date.now();
-    if (!pushSupported()) return;
-    if (Notification.permission !== 'granted') return;
-    /* Autorisation déjà accordée : on répare tout seul, sans geste.
-       Abonnement absent, périmé ou attaché à un autre compte :
-       syncSubscription refait l'abonnement et l'enregistre au
-       compte connecté. En cas d'échec (geste requis par le
-       navigateur), le bouton « Activer / réparer » reste le recours,
-       avec un seul message clair dans l'onglet Famille. */
-    const reg = await swReady();
-    const { publicKey } = await api('/api/push/public-key');
-    await syncSubscription(reg, publicKey, { quiet: true });
-    pushSyncedFor = me.id;
-    refreshDiagnostics();
-    updatePushStatus();
-  } catch (_) { /* silencieux : le bouton Activer reste là */ }
+async function syncPushSubscription({ force = false } = {}) {
+  if (!me || !pushSupported() || Notification.permission !== 'granted') return false;
+  if (pushSyncPromise) return pushSyncPromise;
+  if (!force && pushSyncedFor === me.id) return true;
+  if (!force && Date.now() - pushSyncAttemptAt < 60000) return false;
+  pushSyncAttemptAt = Date.now();
+  const userId = me.id;
+  pushSyncPromise = (async () => {
+    try {
+      const reg = await swReady();
+      const { publicKey } = await api('/api/push/public-key');
+      await syncSubscription(reg, publicKey, { quiet: true });
+      if (me?.id === userId) pushSyncedFor = userId;
+      refreshDiagnostics();
+      return true;
+    } catch (_) {
+      if (me?.id === userId) pushSyncedFor = '';
+      return false;
+    } finally {
+      pushSyncPromise = null;
+    }
+  })();
+  return pushSyncPromise;
 }
 async function loadAll() {
   try {
@@ -2204,14 +2208,21 @@ async function updatePushStatus() {
     return;
   }
   try {
-    await syncPushSubscription();
+    if (Notification.permission === 'denied') { el.textContent = '🔕 ' + deniedHelp(); return; }
+    /* Attendre la resynchronisation déjà lancée au chargement avant de
+       conclure. Sinon, juste après un déploiement/rechargement, cet écran
+       pouvait annoncer « pas activées » alors que l'abonnement existait
+       et était en train d'être réenregistré : faux positif Xiaomi. */
+    if (Notification.permission === 'granted') await syncPushSubscription({ force: true });
     const reg = await swReady();
     const sub = await reg.pushManager.getSubscription();
-    const status = await api('/api/push/status').catch(() => null);
-    if (Notification.permission === 'denied') el.textContent = '🔕 ' + deniedHelp();
-    else if (sub && status && !keyMatches(sub, status.publicKey)) el.textContent = t('pushOutdated');
-    else if (sub && status?.devices > 0) el.textContent = t('pushOn', { n: status.devices });
-    else if (sub) el.textContent = t('pushLocalOnly');
+    const status = await api('/api/push/status', {
+      method: 'POST', body: { endpoint: sub?.endpoint || null },
+    }).catch(() => null);
+    if (sub && status && !keyMatches(sub, status.publicKey)) el.textContent = t('pushOutdated');
+    else if (sub && status?.thisDevice) el.textContent = t('pushOn', { n: status.devices });
+    else if (sub && status) el.textContent = t('pushLocalOnly');
+    else if (sub) el.textContent = t('pushOn', { n: 1 });
     else el.textContent = t('pushOff');
   } catch (err) { el.textContent = t('checkImpossible', { msg: err.message }); }
 }

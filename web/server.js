@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-75';
+const APP_VERSION = '2026-12-26-76';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -2302,10 +2302,14 @@ async function api(req, res, url) {
     await saveDb();
     return sendJson(res, 200, { ok: true });
   }
-  if (p === '/api/push/status' && method === 'GET') {
+  if (p === '/api/push/status' && (method === 'GET' || method === 'POST')) {
+    const mine = db.pushSubs.filter((s) => s.userId === me.id);
     return sendJson(res, 200, {
       ok: true,
-      devices: db.pushSubs.filter((s) => s.userId === me.id).length,
+      devices: mine.length,
+      /* L'écran doit savoir si CET appareil précis est enregistré, pas
+         seulement si le compte a un autre téléphone abonné. */
+      thisDevice: Boolean(body.endpoint && mine.some((s) => s.subscription.endpoint === body.endpoint)),
       publicKey: db.vapid.publicKey,
     });
   }
