@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-37';
+const APP_VERSION = '2026-12-26-38';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) pour que
@@ -49,7 +49,7 @@ const STR = {
     examDay: 'Quel jour ?', examTime: 'Heure (optionnel)',
     examAdd: 'Ajouter', examSave: 'Enregistrer', examAdded: 'Contrôle ajouté avec tes rappels choisis.',
     examUpdated: 'Changements enregistrés.', examDeleted: 'Contrôle supprimé.',
-    examConfirmDelete: 'Supprimer ce contrôle ?', examErrSubject: 'Écris la matière.',
+    examConfirmDelete: 'Supprimer ce contrôle ?', examErrSubject: 'Écris la matière.', examErrChild: 'Choisis Yair ou Ella.',
     examErrDay: 'Choisis le jour.', examEmptyTitle: 'Aucun contrôle à venir, bravo !',
     examPastTitle: 'Déjà passés', examInDays: 'dans {n} jours', examInOneDay: 'dans 1 jour',
 examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant', examRemD5: '5 jours avant', examRemD4: '4 jours avant', examRemD3: '3 jours avant', examRemD2: '2 jours avant', examRemVeille: '1 jour avant (veille 20h)',
@@ -207,7 +207,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     examDay: 'באיזה יום?', examTime: 'שעה (לא חובה)',
     examAdd: 'הוסף', examSave: 'שמור', examAdded: 'המבחן נוסף עם התזכורות שבחרת.',
     examUpdated: 'השינויים נשמרו.', examDeleted: 'המבחן נמחק.',
-    examConfirmDelete: 'למחוק את המבחן הזה?', examErrSubject: 'כתוב את המקצוע.',
+    examConfirmDelete: 'למחוק את המבחן הזה?', examErrSubject: 'כתוב את המקצוע.', examErrChild: 'בחר יאיר או אלה.',
     examErrDay: 'בחר את היום.', examEmptyTitle: 'אין מבחנים קרובים, כל הכבוד!',
     examPastTitle: 'כבר עברו', examInDays: 'בעוד {n} ימים', examInOneDay: 'בעוד יום אחד',
 examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6 ימים לפני', examRemD5: '5 ימים לפני', examRemD4: '4 ימים לפני', examRemD3: '3 ימים לפני', examRemD2: 'יומיים לפני', examRemVeille: 'יום אחד לפני (ערב לפני 20:00)',
@@ -1244,10 +1244,16 @@ function renderExams() {
   const upcoming = exams.filter((e) => examDayDiff(e) >= 0);
   const past = exams.filter((e) => examDayDiff(e) < 0).reverse();
   const upcoming7 = examsUpcoming7();
-  /* Contrôles : jamais pour les parents. Admin choisit parmi les
-     enfants (membres non-admin : Yair, Ella) ; un enfant, lui-même. */
-  const childOptions = isAdmin() ? users.filter((u) => u.role !== 'admin') : users.filter((u) => u.id === me.id);
-  const selectedChild = (editing && childOptions.some((u) => u.id === editing.childId)) ? editing.childId : (childOptions.find((u) => u.id === me.id)?.id || childOptions[0]?.id);
+  /* Contrôles : Yair et Ella seulement, jamais les parents.
+     Deborah peut être non-admin : exclusion explicite par prénom. */
+  const isExamChild = (u) => {
+    const names = [u.username, u.name, u.nameFr].map((n) => String(n || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+    if (names.some((n) => ['yonathan','yonatan','jonathan','deborah'].includes(n))) return false;
+    if (['יונתן','דבורה'].includes(u.nameHe) || ['יונתן','דבורה'].includes(u.name)) return false;
+    return names.some((n) => ['yair','ella'].includes(n)) || ['יאיר','אלה'].includes(u.nameHe) || ['יאיר','אלה'].includes(u.name);
+  };
+  const childOptions = users.filter(isExamChild).filter((u) => isAdmin() || u.id === me.id);
+  const selectedChild = (editing && childOptions.some((u) => u.id === editing.childId)) ? editing.childId : null;
   const todayStr = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   el.innerHTML = `
     <h2>${t('examsTitle')} ${upcoming7 ? `<span class="badge">${t('examUpcomingBadge', { n: upcoming7 })}</span>` : ''}</h2>
@@ -1261,6 +1267,7 @@ function renderExams() {
       <div class="chips" id="exam-child">
         ${childOptions.map((u) => `<button type="button" class="chip ${u.id === selectedChild ? 'on' : ''}" data-exam-child="${u.id}">${avatar(u, true)}${esc(displayName(u))}</button>`).join('')}
       </div>
+      <p class="field-error" id="exam-child-err"></p>
       <label for="exam-subject">${t('examSubject')}</label>
       <div class="chips">
         ${EXAM_SUBJECT_CHIPS.map(([fr, he]) => `<button type="button" class="chip" data-exam-subject="${esc(lang === 'he' ? he : fr)}">${esc(lang === 'he' ? he : fr)}</button>`).join('')}
@@ -1310,6 +1317,7 @@ function renderExams() {
     const date = document.getElementById('exam-date').value;
     const time = document.getElementById('exam-time').value || null;
     let ok = true;
+    if (!examChild) { fieldError('exam-child', t('examErrChild')); ok = false; } else fieldError('exam-child', '');
     if (!subject) { fieldError('exam-subject', t('examErrSubject')); ok = false; } else fieldError('exam-subject', '');
     if (!date) { fieldError('exam-date', t('examErrDay')); ok = false; } else fieldError('exam-date', '');
     if (!ok || !examChild) return;

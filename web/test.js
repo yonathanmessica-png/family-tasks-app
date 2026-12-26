@@ -854,8 +854,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const examPatchParent = await req('/api/exams/' + exam1.json.exam.id,
       { method: 'PATCH', token: adminToken, body: { childId: admin.json.user.id } });
     check('contrôles : jamais pour un parent/admin (modification refusée)', examPatchParent.status === 400);
-    check('app.js : pour qui contrôles = enfants non-admin seulement (pas Yonathan/Deborah)',
-      appJs.text.includes("users.filter((u) => u.role !== 'admin')"));
+    const examForDeborah = await req('/api/exams', { method: 'POST', token: adminToken,
+      body: { type: 'exam', childId: deborah.json.user.id, subject: 'Maths', date: '2026-12-28' } });
+    check('contrôles : jamais pour Deborah même non-admin (création refusée)', examForDeborah.status === 400, JSON.stringify(examForDeborah.json));
+    const examPatchDeborah = await req('/api/exams/' + exam1.json.exam.id,
+      { method: 'PATCH', token: adminToken, body: { childId: deborah.json.user.id } });
+    check('contrôles : jamais pour Deborah même non-admin (modification refusée)', examPatchDeborah.status === 400);
+    check('app.js : pour qui contrôles = Yair/Ella seulement, aucun pré-choisi',
+      appJs.text.includes("['yair','ella']") && appJs.text.includes("['yonathan','yonatan','jonathan','deborah']")
+      && appJs.text.includes('examErrChild')
+      && !appJs.text.includes("childOptions.find((u) => u.id === me.id)?.id || childOptions[0]?.id"));
     check('app.js : textes explicatifs inutiles supprimés FR/HE (courses, vides, formulaires)',
       !appJs.text.includes('Tout le monde peut ajouter ce qui manque')
       && !appJs.text.includes('Papa vérifiera')

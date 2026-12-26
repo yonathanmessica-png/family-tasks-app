@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-37';
+const APP_VERSION = '2026-12-26-38';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -242,6 +242,16 @@ function readBody(req) {
   });
 }
 const isAdmin = (u) => u && u.role === 'admin';
+/* Contrôles : pour Yair et Ella seulement, jamais les parents.
+   Deborah peut être non-admin : le rôle ne suffit pas, on exclut
+   explicitement Yonathan et Deborah par nom/identifiant. */
+function isExamChild(u) {
+  if (!u) return false;
+  const names = [u.username, u.name, u.nameFr].map(normName);
+  if (names.some((n) => ['yonathan','yonatan','jonathan','deborah'].includes(n))) return false;
+  if (['יונתן','דבורה'].includes(u.nameHe) || ['יונתן','דבורה'].includes(u.name)) return false;
+  return names.some((n) => ['yair','ella'].includes(n)) || ['יאיר','אלה'].includes(u.nameHe) || ['יאיר','אלה'].includes(u.name);
+}
 /* Messages serveur / notifications dans la langue du destinataire. */
 const STR = {
   fr: {
@@ -1690,7 +1700,7 @@ async function api(req, res, url) {
       return errJson(res, 400, lang, 'examFields');
     }
     if (!isAdmin(me) && childId !== me.id) return errJson(res, 403, lang, 'cantAddExamForOther');
-    if (db.users.find((u) => u.id === childId)?.role === 'admin') return errJson(res, 400, lang, 'examForChildOnly');
+    if (!isExamChild(db.users.find((u) => u.id === childId))) return errJson(res, 400, lang, 'examForChildOnly');
     const subjectLang = normLang(me.language);
     const localized = await localizedSubject(subject, subjectLang);
     const exam = {
@@ -1737,7 +1747,7 @@ async function api(req, res, url) {
       return errJson(res, 400, lang, 'examFields');
     }
     if (!isAdmin(me) && childId !== me.id) return errJson(res, 403, lang, 'cantAddExamForOther');
-    if (db.users.find((u) => u.id === childId)?.role === 'admin') return errJson(res, 400, lang, 'examForChildOnly');
+    if (!isExamChild(db.users.find((u) => u.id === childId))) return errJson(res, 400, lang, 'examForChildOnly');
     if (subject !== exam.subject) {
       const subjectLang = normLang(me.language);
       const localized = await localizedSubject(subject, subjectLang);
@@ -1864,4 +1874,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, fixSeededBidiTitles };
+module.exports = { lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, fixSeededBidiTitles };
