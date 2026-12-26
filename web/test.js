@@ -47,7 +47,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('app.js : aucun grand rond (donebox) sur les tâches', !appJs.text.includes('donebox'));
     check('app.js : marque HomeFlow FR/HE', (appJs.text.match(/appName: 'HomeFlow'/g) || []).length === 2);
     check('app.js : aucun filtre membre sur la page Tâches', !appJs.text.includes('data-filter'));
-    check('app.js : aucun bandeau traduction en attente', !appJs.text.includes('translationPending'));
+    check('app.js : aucun bandeau traduction (réessai silencieux téléphone)', !appJs.text.includes('Traduction en attente') && appJs.text.includes('translatePendingTitlesFromPhone'));
 
     const boot0 = await req('/api/bootstrap');
     check('bootstrap : aucun compte au départ', boot0.status === 200 && boot0.json.hasUsers === false);
@@ -109,6 +109,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       deborah.json.user.color === '#ffe0b8'
       && ordered2.find((u) => u.name === 'Yair').color === '#ffd6dd'
       && ordered2.find((u) => u.name === 'Ella').color === '#c8ece7');
+    check('prénoms localisés : Deborah/Déborah -> Deborah / דבורה, Yair -> יאיר, Ella -> אלה',
+      deborah.json.user.nameFr === 'Deborah' && deborah.json.user.nameHe === 'דבורה'
+      && ordered2.find((u) => u.name === 'Yair').nameHe === 'יאיר'
+      && ordered2.find((u) => u.name === 'Ella').nameHe === 'אלה'
+      && appJs.text.includes('יונתן') && appJs.text.includes('displayName'));
     await req('/api/users/' + deborah.json.user.id, { method: 'DELETE', token: adminToken });
 
     const login = await req('/api/login', { method: 'POST', body: { username: 'yair', password: 'secret2' } });
@@ -149,6 +154,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const delNormal = await req('/api/tasks/' + taskId, { method: 'DELETE', token: yairToken });
     check('normal NE peut PAS supprimer', delNormal.status === 403, delNormal.json.error);
 
+    const editAdminTaskByNormal = await req('/api/tasks/' + taskId, { method: 'PATCH', token: yairToken, body: { title: 'Hack', dueAt: due, assigneeIds: [yairId] } });
+    check('normal NE peut PAS modifier la tâche de l’admin', editAdminTaskByNormal.status === 403);
     const done = await req('/api/tasks/' + taskId, { method: 'PATCH', token: yairToken, body: { done: true } });
     check('normal peut cocher fait', done.status === 200 && done.json.task.done === true);
 

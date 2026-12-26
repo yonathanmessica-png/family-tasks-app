@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-11';
+const APP_VERSION = '2026-12-26-12';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -65,8 +65,8 @@ async function loadDb() {
        « traduit » est identique à l'original dans la mauvaise écriture
        (ex. français stocké comme hébreu après un échec d'API) → en attente
        de réessai automatique. */
-    if (!Array.isArray(task.translationPending)) {
-      task.translationPending = [];
+    if (!Array.isArray(task.translationPending)) task.translationPending = [];
+    {
       const authorLang = normLang(task.titleLang);
       const other = authorLang === 'he' ? 'fr' : 'he';
       const otherTitle = task.titles?.[other];
@@ -75,7 +75,7 @@ async function loadDb() {
         ? !/[\u0590-\u05FF]/.test(original)
         : /[\u0590-\u05FF]/.test(original) && !/[A-Za-zÀ-ÿ]/.test(original);
       if (otherTitle && otherTitle === original && /\p{L}{3,}/u.test(original) && scriptMismatch) {
-        task.translationPending = [other];
+        if (!task.translationPending.includes(other)) task.translationPending.push(other);
         task.translationStatus = { [authorLang]: 'ok', [other]: 'failed' };
         console.log(`[translation] tâche ${task.id} : titre ${other} suspect (identique à l'original), réessai programmé.`);
       }
@@ -117,11 +117,14 @@ const FAMILY_ORDER = { yonathan: 0, yonatan: 0, jonathan: 0, deborah: 1, yair: 2
    recalculées selon la position : réordonner ne mélange pas les couleurs. */
 const FAMILY_COLORS = { yonathan: '#cfe8fa', yonatan: '#cfe8fa', jonathan: '#cfe8fa',
   deborah: '#ffe0b8', yair: '#ffd6dd', ella: '#c8ece7' };
+const FAMILY_NAMES = { yonathan:{fr:'Yonathan',he:'יונתן'}, yonatan:{fr:'Yonathan',he:'יונתן'}, jonathan:{fr:'Yonathan',he:'יונתן'}, deborah:{fr:'Deborah',he:'דבורה'}, yair:{fr:'Yair',he:'יאיר'}, ella:{fr:'Ella',he:'אלה'} };
 function normName(name) {
   return String(name || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 function knownOrder(u) { const v = FAMILY_ORDER[normName(u.name)]; return v === undefined ? null : v; }
 function knownColor(u) { return FAMILY_COLORS[normName(u.name)] || null; }
+function knownNames(u) { return FAMILY_NAMES[normName(u.name)] || FAMILY_NAMES[normName(u.nameFr)] || null; }
+function displayName(u, lang) { if (!u) return ''; const k=knownNames(u); return (lang==='he' ? (u.nameHe||k?.he) : (u.nameFr||k?.fr)) || u.name; }
 function migrateUserOrderAndColors() {
   const byCreation = [...db.users].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   byCreation.forEach((u, i) => {
@@ -129,6 +132,7 @@ function migrateUserOrderAndColors() {
       const k = knownOrder(u);
       u.sortOrder = k === null ? 100 + i : k;
     }
+    const kn = knownNames(u); if (kn) { u.nameFr ||= kn.fr; u.nameHe ||= kn.he; }
     const kc = knownColor(u);
     if (kc) u.color = kc;
     else if (!u.color) u.color = COLORS[i % COLORS.length];
@@ -157,7 +161,7 @@ function checkPassword(pw, user) {
 }
 const tokenHash = (t) => crypto.createHash('sha256').update(t).digest('hex');
 function publicUser(u) {
-  return { id: u.id, name: u.name, username: u.username, role: u.role,
+  return { id: u.id, name: u.name, nameFr: u.nameFr || knownNames(u)?.fr || u.name, nameHe: u.nameHe || knownNames(u)?.he || u.name, username: u.username, role: u.role,
     sortOrder: Number.isInteger(u.sortOrder) ? u.sortOrder : 999,
     color: u.color || knownColor(u) || COLORS[0], language: normLang(u.language) };
 }
@@ -193,7 +197,7 @@ const STR = {
     adminRemoveMember: 'Seuls les admins peuvent retirer un membre.', cantRemoveSelf: 'Tu ne peux pas te retirer toi-même.',
     taskFields: 'Titre, date et au moins un destinataire requis.', taskNotFound: 'Tâche introuvable.',
     adminDeleteTask: 'Seuls les admins (Papa et Maman) peuvent supprimer une tâche.',
-    cantEditTask: 'Tu ne peux modifier que tes propres tâches. Demande à un admin pour celle-ci.',
+    cantEditTask: 'Tu ne peux modifier que tes propres tâches. Demande à un admin pour celle-ci.', cantDoneTask: 'Seuls les destinataires peuvent cocher cette tâche.',
     pushIncomplete: 'Abonnement push incomplet (endpoint ou clés manquants). Réessaie « Activer les notifications ».',
     notFound: 'Introuvable.', serverError: 'Erreur serveur.',
     reminderTitle: 'HomeFlow',
@@ -211,7 +215,7 @@ const STR = {
     adminRemoveMember: 'רק מנהלים יכולים להסיר חבר.', cantRemoveSelf: 'אי אפשר להסיר את עצמך.',
     taskFields: 'צריך כותרת, תאריך ולפחות נמען אחד.', taskNotFound: 'המשימה לא נמצאה.',
     adminDeleteTask: 'רק מנהלים (אבא ואמא) יכולים למחוק משימה.',
-    cantEditTask: 'אפשר לערוך רק משימות שיצרת. בקש ממנהל לערוך את זו.',
+    cantEditTask: 'אפשר לערוך רק משימות שיצרת. בקש ממנהל לערוך את זו.', cantDoneTask: 'רק הנמענים יכולים לסמן את המשימה הזו.',
     pushIncomplete: 'המנוי להתראות לא שלם (חסר endpoint או מפתחות). נסה שוב « הפעל התראות ».',
     notFound: 'לא נמצא.', serverError: 'שגיאת שרת.',
     reminderTitle: 'HomeFlow',
@@ -614,7 +618,7 @@ function taskPayload(task, kind, occurrenceDueAt = task.dueAt) {
   return (recipient) => {
     const lang = normLang(recipient?.language);
     const names = task.assigneeIds
-      .map((id) => db.users.find((u) => u.id === id)?.name).filter(Boolean).join(', ');
+      .map((id) => displayName(db.users.find((u) => u.id === id), lang)).filter(Boolean).join(', ');
     const when = new Date(occurrenceDueAt).toLocaleString(lang === 'he' ? 'he-IL' : 'fr-FR', {
       weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
       timeZone: 'Asia/Jerusalem',
@@ -707,7 +711,7 @@ async function api(req, res, url) {
     const user = {
       id: uid(), name, username, salt, passwordHash: hash,
       role: first ? 'admin' : 'normal', language: normLang(body.language),
-      ...newUserOrderAndColor(name),
+      ...newUserOrderAndColor(name), nameFr: knownNames({name})?.fr || name, nameHe: knownNames({name})?.he || name,
       createdAt: Date.now(),
     };
     db.users.push(user); await saveDb();
@@ -764,7 +768,7 @@ async function api(req, res, url) {
     const user = {
       id: uid(), name, username, salt, passwordHash: hash,
       role: body.role === 'admin' ? 'admin' : 'normal', language: normLang(body.language),
-      ...newUserOrderAndColor(name), createdAt: Date.now(),
+      ...newUserOrderAndColor(name), nameFr: knownNames({name})?.fr || name, nameHe: knownNames({name})?.he || name, createdAt: Date.now(),
     };
     db.users.push(user); await saveDb();
     return sendJson(res, 201, { user: publicUser(user) });
@@ -776,10 +780,11 @@ async function api(req, res, url) {
     const wantsRole = body.role === 'admin' || body.role === 'normal';
     const wantsLanguage = body.language === 'fr' || body.language === 'he';
     const wantsOrder = Number.isInteger(body.sortOrder);
+    const wantsNames = typeof body.nameFr === 'string' || typeof body.nameHe === 'string';
     /* Rôle : admins seulement. Langue : admin pour les autres, chacun pour soi. */
-    if ((wantsRole || wantsOrder) && !isAdmin(me)) return errJson(res, 403, lang, 'adminRoles');
+    if ((wantsRole || wantsOrder || wantsNames) && !isAdmin(me)) return errJson(res, 403, lang, 'adminRoles');
     if (wantsLanguage && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
-    if (!wantsRole && !wantsLanguage && !wantsOrder && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
+    if (!wantsRole && !wantsLanguage && !wantsOrder && !wantsNames && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
     if (wantsRole) {
       if (target.role === 'admin' && body.role === 'normal' &&
           db.users.filter((u) => u.role === 'admin').length <= 1) {
@@ -789,6 +794,8 @@ async function api(req, res, url) {
     }
     if (wantsLanguage) target.language = normLang(body.language);
     if (wantsOrder) target.sortOrder = body.sortOrder;
+    if (typeof body.nameFr === 'string' && body.nameFr.trim()) target.nameFr = body.nameFr.trim().slice(0,40);
+    if (typeof body.nameHe === 'string' && body.nameHe.trim()) target.nameHe = body.nameHe.trim().slice(0,40);
     await saveDb();
     return sendJson(res, 200, { user: publicUser(target) });
   }
@@ -856,8 +863,24 @@ async function api(req, res, url) {
        On signale juste, sans envoyer, les destinataires sans appareil. */
     const noDeviceAssignees = assigneeIds
       .filter((id) => !db.pushSubs.some((sub) => sub.userId === id))
-      .map((id) => db.users.find((u) => u.id === id)?.name).filter(Boolean);
+      .map((id) => displayName(db.users.find((u) => u.id === id), lang)).filter(Boolean);
     return sendJson(res, 201, { task: taskForUser(task, lang), pushed: 0, noDeviceAssignees });
+  }
+  const transMatch = /^\/api\/tasks\/([^/]+)\/translation$/.exec(p);
+  if (transMatch && method === 'POST') {
+    const task = db.tasks.find((x) => x.id === transMatch[1]);
+    if (!task) return errJson(res, 404, lang, 'taskNotFound');
+    const to = normLang(body.lang); const text = String(body.text || '').trim().slice(0,500);
+    const scriptOk = to === 'he' ? /[\u0590-\u05FF]/.test(text) : /[A-Za-zÀ-ÿ]/.test(text);
+    if (!text || text === task.title || !scriptOk || to === normLang(task.titleLang)) return errJson(res, 400, lang, 'invalidRequest');
+    task.titles = task.titles || { fr: task.title, he: task.title };
+    task.titles[to] = text;
+    task.translationPending = (task.translationPending || []).filter((l) => l !== to);
+    task.translationStatus = { ...(task.translationStatus||{}), [to]: 'ok' };
+    db.translations[`${normLang(task.titleLang)}|${to}|${task.title}`] = text;
+    await saveDb();
+    console.log(`[translation] reçue du téléphone ${task.titleLang}->${to} tâche ${task.id}`);
+    return sendJson(res, 200, { ok: true, task: taskForUser(task, lang) });
   }
   const taskMatch = /^\/api\/tasks\/([^/]+)$/.exec(p);
   if (taskMatch && method === 'PATCH') {
@@ -918,11 +941,12 @@ async function api(req, res, url) {
       await saveDb();
       const noDeviceAssignees = assigneeIds
         .filter((id) => !db.pushSubs.some((sub) => sub.userId === id))
-        .map((id) => db.users.find((u) => u.id === id)?.name).filter(Boolean);
+        .map((id) => displayName(db.users.find((u) => u.id === id), lang)).filter(Boolean);
       return sendJson(res, 200, { task: taskForUser(task, lang), pushed: 0, noDeviceAssignees });
     }
     let completedOccurrenceDueAt = null;
     if (typeof body.done === 'boolean') {
+      if (!isAdmin(me) && !task.assigneeIds.includes(me.id)) return errJson(res, 403, lang, 'cantDoneTask');
       if (body.done) {
         completedOccurrenceDueAt = task.dueAt;
         task.done = true;
@@ -932,7 +956,7 @@ async function api(req, res, url) {
         const admins = db.users.filter((u) => u.role === 'admin' && u.id !== me.id).map((u) => u.id);
         pushToUsers([...new Set([...others, ...admins])],
           (recipient) => { const l = normLang(recipient?.language);
-            return { title: t(l, 'doneTitle'), body: `${(task.titles && task.titles[l]) || task.title} — ${STR[l].doneBy(me.name)}`, url: '/', tag: 'task-' + task.id + '-' + completedOccurrenceDueAt }; }, 'tache-faite')
+            return { title: t(l, 'doneTitle'), body: `${(task.titles && task.titles[l]) || task.title} — ${STR[l].doneBy(displayName(me,l))}`, url: '/', tag: 'task-' + task.id + '-' + completedOccurrenceDueAt }; }, 'tache-faite')
           .catch((e) => console.error(e));
         /* Récurrente : « fait » complète l'occurrence courante et programme
            automatiquement la suivante, pas toute la série. */

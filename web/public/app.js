@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-11';
+const APP_VERSION = '2026-12-26-12';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -368,9 +368,11 @@ const ICONS = {
 const icon = (name) => ICONS[name] || '';
 const emptyArt = `<svg class="art" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="#fffbe0"/><path d="M30 52 60 28l30 24" fill="none" stroke="#fd0000" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 72 60 48l30 24" fill="none" stroke="#fee400" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 92 60 68l30 24" fill="none" stroke="#00e147" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
+const KNOWN_NAMES = { yonathan:['Yonathan','יונתן'], yonatan:['Yonathan','יונתן'], jonathan:['Yonathan','יונתן'], deborah:['Deborah','דבורה'], yair:['Yair','יאיר'], ella:['Ella','אלה'] };
+function displayName(u) { if (!u) return ''; const k = KNOWN_NAMES[String(u.name||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')]; return (lang==='he' ? (u.nameHe || k?.[1]) : (u.nameFr || k?.[0])) || u.name; }
 function avatar(u, sm) {
   if (!u) return '';
-  return `<span class="avatar ${sm ? 'sm' : ''}" style="background:${esc(u.color)}">${esc(u.name.trim().charAt(0).toUpperCase())}</span>`;
+  return `<span class="avatar ${sm ? 'sm' : ''}" style="background:${esc(u.color)}">${esc(displayName(u).trim().charAt(0).toUpperCase())}</span>`;
 }
 function msgHtml() { return message ? `<div class="msg ${message.kind}" role="alert">${esc(message.text)}</div>` : ''; }
 function setMsg(kind, text) { message = text ? { kind, text } : null; }
@@ -521,8 +523,8 @@ async function submitAuth(register, firstAdmin) {
     token = data.token; localStorage.setItem('famille-token', token);
     setLang(data.user.language || chosenLang);
     setMsg('ok', register
-      ? t('accountCreated', { name: data.user.name }) + (firstAdmin ? t('adminHint') : '')
-      : t('welcome', { name: data.user.name }));
+      ? t('accountCreated', { name: displayName(data.user) }) + (firstAdmin ? t('adminHint') : '')
+      : t('welcome', { name: displayName(data.user) }));
     await loadAll();
   } catch (err) {
     setBusy(btn, false);
@@ -595,11 +597,36 @@ async function loadAll() {
     renderAuth();
   }
 }
+let translatingTitles = false;
+async function translatePendingTitlesFromPhone() {
+  if (translatingTitles || !tasks?.length) return;
+  const need = tasks.filter((task) => (task.translationPending || []).includes(lang) && task.titleLang !== lang);
+  if (!need.length) return;
+  translatingTitles = true;
+  try {
+    let changed = false;
+    for (const task of need) {
+      try {
+        const q = encodeURIComponent(task.titleOriginal || task.title);
+        const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${task.titleLang}&tl=${lang}&dt=t&q=${q}`);
+        if (!r.ok) continue;
+        const g = await r.json().catch(() => null);
+        const out = Array.isArray(g?.[0]) ? g[0].map((s) => s?.[0] || '').join('').trim() : '';
+        if (out && out !== (task.titleOriginal || task.title)) {
+          await api('/api/tasks/' + task.id + '/translation', { method: 'POST', body: { lang, text: out } });
+          changed = true;
+        }
+      } catch (_) {}
+    }
+    if (changed) { tasks = (await api('/api/tasks')).tasks; render(); }
+  } finally { translatingTitles = false; }
+}
 async function refresh() {
   const u = await api('/api/users'); users = sortFamily(u.users); inviteCode = u.inviteCode;
   tasks = (await api('/api/tasks')).tasks;
   me = userById(me.id) || me;
   if (me.language && me.language !== lang) setLang(me.language);
+  translatePendingTitlesFromPhone();
 }
 
 /* ---------------- Rendu principal ---------------- */
@@ -610,7 +637,7 @@ function render() {
       <div class="brand"><img class="brand-mark" src="/icons/icon-192.png?v=5" alt="">
         <div><h1>${t('appName')}</h1></div></div>
       <div class="me-chip">${avatar(me)}
-        <div><div class="me-name">${esc(me.name)}</div>
+        <div><div class="me-name">${esc(displayName(me))}</div>
         <span class="badge ${isAdmin() ? '' : 'normal'}">${isAdmin() ? t('admin') : t('normal')}</span></div>
       </div>
     </header>
@@ -664,7 +691,7 @@ function renderTasks() {
     ${visible.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('emptyTitle')}</span>${t('emptyTasks')}</div>` : ''}
     ${visible.map((task) => {
       const assignees = users.filter((u) => task.assigneeIds.includes(u.id));
-      const names = assignees.map((u) => u.name).join(', ');
+      const names = assignees.map((u) => displayName(u)).join(', ');
       const overdue = !task.done && task.dueAt < Date.now();
       const reminderKinds = task.reminderSpecs?.length ? task.reminderSpecs : [...new Set((task.reminders || []).map((r) => r.kind))];
       const reminders = reminderKinds.map(reminderLabel).join(' · ');
@@ -677,11 +704,11 @@ function renderTasks() {
             <span class="pill ${overdue ? 'overdue' : 'when'}">${icon('cal')}${esc(recur ? t('nextOccurrence', { when: dayLabel(task.dueAt) }) : dayLabel(task.dueAt))}${overdue ? ' · ' + esc(t('overdue')) : ''}</span>
             ${recur ? `<span class="pill recur">${icon('repeat')}${esc(recur)}</span>` : ''}
             ${reminders ? `<span class="pill">${icon('bell')}${esc(reminders)}</span>` : ''}
-            ${task.done && task.doneBy ? `<span class="pill">${icon('check')}${esc(t('doneBy', { name: userById(task.doneBy)?.name || '' }))}</span>` : ''}
+            ${task.done && task.doneBy ? `<span class="pill">${icon('check')}${esc(t('doneBy', { name: displayName(userById(task.doneBy)) }))}</span>` : ''}
           </div>
         </div>
         <div class="task-actions">
-          <button class="action-btn done-btn ${task.done ? 'on' : ''}" data-done="${task.id}">${icon('check')}${esc(task.done ? t('notDoneBtn') : t('doneBtn'))}</button>
+          ${(isAdmin() || task.assigneeIds.includes(me.id)) ? `<button class="action-btn done-btn ${task.done ? 'on' : ''}" data-done="${task.id}">${icon('check')}${esc(task.done ? t('notDoneBtn') : t('doneBtn'))}</button>` : ''}
           ${(isAdmin() || task.createdBy === me.id) ? `<button class="action-btn" data-edit="${task.id}">${icon('pencil')}${esc(t('edit'))}</button>` : ''}
           ${isAdmin() ? `<button class="action-btn danger" data-delete="${task.id}">${icon('trash')}${esc(t('delete'))}</button>` : ''}
         </div>
@@ -735,7 +762,7 @@ function renderAdd() {
       <label>${t('forWho')}</label>
       <div class="chips" id="assignees">
         <button type="button" class="chip" id="all-family">${t('allFamily')}</button>
-        ${users.map((u) => `<button type="button" class="chip" data-user="${u.id}">${avatar(u, true)} ${esc(u.name)}</button>`).join('')}
+        ${users.map((u) => `<button type="button" class="chip" data-user="${u.id}">${avatar(u, true)} ${esc(displayName(u))}</button>`).join('')}
       </div>
       <p class="field-error" id="assignees-err"></p>
     </div>
@@ -964,6 +991,7 @@ function memberControls(u) {
       <button data-member-lang="${u.id}:fr" class="${u.language !== 'he' ? 'on' : ''}">FR</button>
       <button data-member-lang="${u.id}:he" class="${u.language === 'he' ? 'on' : ''}">עב</button>
     </div>
+    <span class="name-edit"><input data-name-fr="${u.id}" value="${esc(u.nameFr || u.name)}" aria-label="Prénom français" size="9"><input data-name-he="${u.id}" value="${esc(u.nameHe || u.name)}" aria-label="שם בעברית" size="9" dir="rtl"></span>
     ${u.id !== me.id ? `<button class="iconbtn" data-remove="${u.id}" title="${esc(t('remove'))}" aria-label="${esc(t('remove'))}">${icon('trash')}</button>` : ''}
   </div>`;
 }
@@ -1002,7 +1030,7 @@ function renderFamily() {
     ${users.map((u) => `<div class="card member">
       <div class="member-main">
         ${avatar(u)}
-        <div class="grow"><div class="name">${esc(u.name)} ${u.id === me.id ? t('you') : ''}</div>
+        <div class="grow"><div class="name">${esc(displayName(u))} ${u.id === me.id ? t('you') : ''}</div>
         <div class="user" dir="ltr">@${esc(u.username)}</div>
         <div data-diag="${u.id}">${pushDiagHtml(u)}</div></div>
       </div>
@@ -1043,7 +1071,7 @@ function renderFamily() {
       ${inviteCode ? `<p class="small-note" style="margin-top:16px;text-align:center">${t('inviteFree')} <code dir="ltr">${esc(inviteCode)}</code></p>` : ''}
     </div>` : `<div class="msg info">${t('onlyAdminsMembers')}</div>`}
     ${installHelpHtml()}
-    <button class="btn ghost" id="logout">${t('logout', { name: me.name })}</button>`;
+    <button class="btn ghost" id="logout">${t('logout', { name: displayName(me) })}</button>`;
   bindEyes(); bindInstallBtn();
   el.querySelectorAll('[data-my-lang]').forEach((b) => b.addEventListener('click', async () => {
     try {
@@ -1063,6 +1091,12 @@ function renderFamily() {
       await api('/api/users/' + id, { method: 'PATCH', body: { language } });
       await refresh(); setMsg('ok', t('languageChanged')); render();
     } catch (err) { setMsg('err', err.message); render(); }
+  }));
+  el.querySelectorAll('[data-name-fr],[data-name-he]').forEach((inp) => inp.addEventListener('change', async () => {
+    const id = inp.dataset.nameFr || inp.dataset.nameHe;
+    const body = inp.dataset.nameFr ? { nameFr: inp.value.trim() } : { nameHe: inp.value.trim() };
+    try { await api('/api/users/' + id, { method: 'PATCH', body }); await refresh(); render(); }
+    catch (err) { setMsg('err', err.message); render(); }
   }));
   el.querySelectorAll('[data-remove]').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm(t('confirmRemoveMember'))) return;
