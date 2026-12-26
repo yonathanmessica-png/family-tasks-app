@@ -3,17 +3,41 @@ import type { Member, ReminderChoice, Task } from './types';
 
 const MEMBERS_KEY = 'family-tasks/members';
 const TASKS_KEY = 'family-tasks/tasks';
+const ACTIVE_MEMBER_KEY = 'family-tasks/active-member';
 
 export const DEFAULT_MEMBERS: Member[] = [
-  { id: 'papa', name: 'Papa', color: '#4f46e5' },
-  { id: 'maman', name: 'Maman', color: '#db2777' },
+  { id: 'papa', name: 'Papa', color: '#0f766e', role: 'admin' },
+  { id: 'maman', name: 'Maman', color: '#be185d', role: 'admin' },
 ];
+
+/** Members saved before roles existed: Papa/Maman become admins. */
+function migrateMember(raw: Record<string, unknown>): Member {
+  const id = String(raw.id ?? Math.random().toString(36).slice(2));
+  const name = String(raw.name ?? '?');
+  const role =
+    raw.role === 'admin' || raw.role === 'normal'
+      ? raw.role
+      : id === 'papa' || id === 'maman' || /^(papa|maman)$/i.test(name.trim())
+        ? 'admin'
+        : 'normal';
+  return {
+    id,
+    name,
+    color: String(raw.color ?? '#0f766e'),
+    role,
+  };
+}
 
 export async function loadMembers(): Promise<Member[]> {
   try {
     const raw = await AsyncStorage.getItem(MEMBERS_KEY);
-    const parsed = raw ? (JSON.parse(raw) as Member[]) : DEFAULT_MEMBERS;
-    return parsed.length > 0 ? parsed : DEFAULT_MEMBERS;
+    if (!raw) return DEFAULT_MEMBERS;
+    const parsed = JSON.parse(raw) as Record<string, unknown>[];
+    if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_MEMBERS;
+    const members = parsed.map(migrateMember);
+    // Never end up with zero admins: nobody could manage anything.
+    if (!members.some((m) => m.role === 'admin')) members[0].role = 'admin';
+    return members;
   } catch {
     return DEFAULT_MEMBERS;
   }
@@ -21,6 +45,19 @@ export async function loadMembers(): Promise<Member[]> {
 
 export async function saveMembers(members: Member[]): Promise<void> {
   await AsyncStorage.setItem(MEMBERS_KEY, JSON.stringify(members));
+}
+
+/** Who is using the app on this phone (drives admin/normal rights). */
+export async function loadActiveMemberId(): Promise<string | null> {
+  try {
+    return await AsyncStorage.getItem(ACTIVE_MEMBER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export async function saveActiveMemberId(id: string): Promise<void> {
+  await AsyncStorage.setItem(ACTIVE_MEMBER_KEY, id);
 }
 
 /** Migrate tasks saved by the first prototype (single member / single reminder). */

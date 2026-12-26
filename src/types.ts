@@ -1,9 +1,23 @@
 export type ReminderChoice = 'veille' | 'matin' | 'heure-avant';
 
+/**
+ * admin  = parents: can delete tasks and manage members/roles.
+ * normal = children: can see tasks and tick them done, cannot delete.
+ * Local role on this phone for now; real enforcement needs accounts
+ * + server sync between family phones.
+ */
+export type MemberRole = 'admin' | 'normal';
+
+export const ROLE_LABELS: Record<MemberRole, string> = {
+  admin: 'Admin',
+  normal: 'Normal',
+};
+
 export interface Member {
   id: string;
   name: string;
   color: string;
+  role: MemberRole;
 }
 
 export interface Task {

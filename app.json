@@ -1,1 +1,27 @@
-{"expo":{"android":{"package":"com.yonathanmessica.familytasks"},"ios":{"bundleIdentifier":"com.yonathanmessica.familytasks","supportsTablet":true},"name":"Famille — Qui fait quoi","orientation":"portrait","plugins":["expo-notifications"],"scheme":"familytasks","slug":"family-tasks-app","userInterfaceStyle":"automatic","version":"0.1.0"}}
+{
+  "expo": {
+    "android": {
+      "package": "com.yonathanmessica.familytasks"
+    },
+    "ios": {
+      "bundleIdentifier": "com.yonathanmessica.familytasks",
+      "supportsTablet": true
+    },
+    "name": "Famille — Qui fait quoi",
+    "orientation": "portrait",
+    "plugins": [
+      "expo-notifications",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Autoriser Famille à utiliser le micro pour dicter une tâche.",
+          "speechRecognitionPermission": "Autoriser Famille à utiliser la reconnaissance vocale pour dicter une tâche."
+        }
+      ]
+    ],
+    "scheme": "familytasks",
+    "slug": "family-tasks-app",
+    "userInterfaceStyle": "automatic",
+    "version": "0.1.0"
+  }
+}
