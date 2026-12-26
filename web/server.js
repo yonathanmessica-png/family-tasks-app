@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-100';
+const APP_VERSION = '2026-12-26-101';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -833,9 +833,92 @@ function backfillMissingShoppingPhotosAsync() {
     }).catch(() => {}).finally(() => productPhotoInFlight.delete(item.id));
   }
 }
+/* Quantités courses FR <-> HE (יונתן, 2026-12-26 23:38) : la quantité
+   est saisie en texte libre (« 1 boite », « 2 חבילות », « 1 kg ») et
+   doit s'afficher dans la langue de chacun, jamais « boite 1 » en
+   interface hébreu. On traduit les unités et les petits nombres en
+   lettres, dans les deux sens, singulier/pluriel selon le nombre.
+   Le texte original reste stocké tel quel en base. */
+const QUANTITY_UNITS = [
+  // [fr singulier, fr pluriel, he singulier, he pluriel, alias FR, alias HE]
+  ['boîte', 'boîtes', 'קופסה', 'קופסאות', ['boite', 'boites', 'boîte', 'boîtes'], ['קופסא', 'קופסאות']],
+  ['paquet', 'paquets', 'חבילה', 'חבילות', ['paquet', 'paquets'], ['חבילות']],
+  ['sachet', 'sachets', 'שקית', 'שקיות', ['sachet', 'sachets'], ['שקיות']],
+  ['sac', 'sacs', 'שק', 'שקים', ['sac', 'sacs'], ['שקים']],
+  ['bouteille', 'bouteilles', 'בקבוק', 'בקבוקים', ['bouteille', 'bouteilles'], ['בקבוקים']],
+  ['pot', 'pots', 'מיכל', 'מיכלים', ['pot', 'pots'], ['מיכלים']],
+  ['bocal', 'bocaux', 'צנצנת', 'צנצנות', ['bocal', 'bocaux'], ['צנצנות']],
+  ['conserve', 'conserves', 'שימורים', 'שימורים', ['conserve', 'conserves'], []],
+  ['pack', 'packs', 'מארז', 'מארזים', ['pack', 'packs'], ['מארזים']],
+  ['rouleau', 'rouleaux', 'גליל', 'גלילים', ['rouleau', 'rouleaux'], ['גלילים']],
+  ['pièce', 'pièces', 'יחידה', 'יחידות', ['piece', 'pieces', 'pièce', 'pièces'], ['יחידות']],
+  ['tranche', 'tranches', 'פרוסה', 'פרוסות', ['tranche', 'tranches'], ['פרוסות']],
+  ['douzaine', 'douzaines', 'תריסר', 'תריסרים', ['douzaine', 'douzaines'], ['תריסרים']],
+  ['kg', 'kg', 'קילו', 'קילו', ['kg', 'kilo', 'kilos', 'kilogramme', 'kilogrammes'], ['ק״ג', 'קג', 'קילוגרם']],
+  ['g', 'g', 'גרם', 'גרם', ['g', 'gr', 'gramme', 'grammes'], ['גרמים']],
+  ['litre', 'litres', 'ליטר', 'ליטר', ['l', 'litre', 'litres'], ['ליטרים']],
+  ['ml', 'ml', 'מ״ל', 'מ״ל', ['ml', 'millilitre', 'millilitres'], ['מל', 'מיליליטר']],
+  ['cl', 'cl', 'ס״ל', 'ס״ל', ['cl', 'centilitre', 'centilitres'], []],
+];
+const QUANTITY_NUMBERS = {
+  fr: { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, demi: 'חצי', demie: 'חצי' },
+  he: { 'אחד': 1, 'אחת': 1, 'שניים': 2, 'שתיים': 2, 'שתי': 2, 'שני': 2, 'שלושה': 3, 'שלוש': 3, 'ארבעה': 4, 'ארבע': 4, 'חמישה': 5, 'חמש': 5, 'שישה': 6, 'שש': 6, 'שבעה': 7, 'שבע': 7, 'שמונה': 8, 'תשעה': 9, 'תשע': 9, 'עשרה': 10, 'עשר': 10, 'חצי': 'demi' },
+};
+function translateShoppingQuantity(quantity, lang) {
+  const target = normLang(lang);
+  let text = String(quantity || '').trim();
+  if (!text) return text;
+  // Phrases naturelles du singulier : « une boîte » <-> « קופסה אחת ».
+  if (target === 'he') {
+    text = text
+      .replace(/\bune\s+(bo[iî]te|sachet|bouteille|tranche|pi[eè]ce|douzaine)\b/gi, (m, u) => {
+        const unit = QUANTITY_UNITS.find((x) => x[4].includes(u.toLowerCase()));
+        return unit ? `${unit[2]} אחת` : m;
+      })
+      .replace(/\bun\s+(paquet|sac|pot|bocal|pack|rouleau|kilo|litre)\b/gi, (m, u) => {
+        const unit = QUANTITY_UNITS.find((x) => x[4].includes(u.toLowerCase()));
+        return unit ? `${unit[2]} אחד` : m;
+      });
+  } else {
+    text = text.replace(/(קופסה|חבילה|שקית|צנצנת|יחידה|פרוסה)\s+אחת/g, '1 $1')
+      .replace(/(שק|בקבוק|מיכל|מארז|גליל|תריסר)\s+אחד/g, '1 $1');
+  }
+  // Nombre de référence pour le singulier/pluriel (chiffre ou lettres).
+  let amount = null;
+  const digit = text.match(/\d+(?:[.,]\d+)?/);
+  if (digit) amount = parseFloat(digit[0].replace(',', '.'));
+  else {
+    const words = QUANTITY_NUMBERS[target === 'he' ? 'fr' : 'he'];
+    for (const [w, v] of Object.entries(words)) {
+      if (new RegExp(`(^|[^\\p{L}])${w}([^\\p{L}]|$)`, 'iu').test(text)) { amount = typeof v === 'number' ? v : null; break; }
+    }
+  }
+  const plural = amount !== null ? amount > 1 : null;
+  // Petits nombres en lettres -> chiffres (sauf demi/חצי, traduit en mot).
+  const numbers = QUANTITY_NUMBERS[target === 'he' ? 'fr' : 'he'];
+  for (const [w, v] of Object.entries(numbers)) {
+    text = text.replace(new RegExp(`(^|[^\\p{L}])${w}(?=[^\\p{L}]|$)`, 'giu'), `$1${v}`);
+  }
+  // Unités, plus longues d'abord, collées ou non au nombre (1kg, 500g).
+  const forms = [];
+  for (const [frS, frP, heS, heP, aliasFr, aliasHe] of QUANTITY_UNITS) {
+    if (target === 'he') {
+      for (const a of new Set([frS, frP, ...aliasFr])) forms.push([a, plural === null ? (a === frP || a.endsWith('s') ? heP : heS) : (plural ? heP : heS)]);
+    } else {
+      for (const a of new Set([heS, heP, ...aliasHe])) forms.push([a, plural === null ? (a === heP ? frP : frS) : (plural ? frP : frS)]);
+    }
+  }
+  forms.sort((a, b) => b[0].length - a[0].length);
+  for (const [from, to] of forms) {
+    const escaped = from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    text = text.replace(new RegExp(`(^|[^\\p{L}])${escaped}(?=[^\\p{L}]|$)`, 'giu'), (m, pre) => `${pre}${/\d/.test(pre) ? ' ' : ''}${to}`);
+  }
+  return text.replace(/\s+/g, ' ').trim();
+}
 function shoppingForUser(item, lang) {
   const names = item.names || { fr: item.name, he: item.name };
   return { ...item, name: names[normLang(lang)] || item.name, nameOriginal: item.name, names,
+    quantity: translateShoppingQuantity(item.quantity, lang), quantityOriginal: item.quantity || '',
     imageUrl: validProductImageUrl(item.imageUrl) };
 }
 function sortShopping(items) {
@@ -2271,7 +2354,7 @@ async function api(req, res, url) {
       await pushToUsers(adminIds, (recipient) => {
         const l = normLang(recipient?.language);
         const shown = (item.names && item.names[l]) || item.name;
-        const label = item.quantity ? `${shown} (${item.quantity})` : shown;
+        const label = item.quantity ? `${shown} (${translateShoppingQuantity(item.quantity, l)})` : shown;
         return { title: t(l, 'shoppingAddedTitle'),
           body: STR[l].shoppingAddedBody(displayName(me, l, recipient), label, STR[l].storeNames[item.store] || item.store),
           url: '/', tag: 'courses-' + item.id };
@@ -2617,4 +2700,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct };
+module.exports = { isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, translateShoppingQuantity };

@@ -953,6 +953,36 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('courses : admin vide les achetés', clearByAdmin.status === 200 && clearByAdmin.json.removed === 1);
     const delShopOwn = await req('/api/shopping/' + shop1.json.item.id, { method: 'DELETE', token: ellaShopToken });
     check('courses : celle qui a ajouté peut supprimer', delShopOwn.status === 200);
+    /* Quantités traduites FR <-> HE (יונתן, 2026-12-26 23:38) :
+       « 1 boite » ne doit jamais s'afficher en français en hébreu. */
+    const { translateShoppingQuantity } = require('./server');
+    check('courses quantités : unités traduites FR->HE singulier/pluriel/kg',
+      translateShoppingQuantity('1 boite', 'he') === '1 קופסה'
+      && translateShoppingQuantity('4 boîtes', 'he') === '4 קופסאות'
+      && translateShoppingQuantity('une boîte', 'he') === 'קופסה אחת'
+      && translateShoppingQuantity('2 paquets', 'he') === '2 חבילות'
+      && translateShoppingQuantity('1 kg', 'he') === '1 קילו'
+      && translateShoppingQuantity('1kg', 'he') === '1 קילו'
+      && translateShoppingQuantity('500 g', 'he') === '500 גרם'
+      && translateShoppingQuantity('4 litres', 'he') === '4 ליטר');
+    check('courses quantités : unités traduites HE->FR singulier/pluriel/kg',
+      translateShoppingQuantity('1 קופסה', 'fr') === '1 boîte'
+      && translateShoppingQuantity('4 קופסאות', 'fr') === '4 boîtes'
+      && translateShoppingQuantity('קופסה אחת', 'fr') === '1 boîte'
+      && translateShoppingQuantity('2 חבילות', 'fr') === '2 paquets'
+      && translateShoppingQuantity('1 קילו', 'fr') === '1 kg'
+      && translateShoppingQuantity('500 גרם', 'fr') === '500 g'
+      && translateShoppingQuantity('2 ליטר', 'fr') === '2 litres');
+    const qtyShop = await req('/api/shopping', { method: 'POST', token: adminToken,
+      body: { name: 'couscous', quantity: '1 boite', store: 'carrefour' } });
+    const qtyListHe = await req('/api/shopping', { token: yairToken });
+    const qtySeenHe = qtyListHe.json.items.find((i) => i.id === qtyShop.json.item.id);
+    check('courses quantités : article FR vu en hébreu = 1 קופסה, original conservé',
+      qtyShop.json.item.quantity === '1 boîte' || qtyShop.json.item.quantity === '1 boite'
+        ? qtySeenHe?.quantity === '1 קופסה' && qtySeenHe?.quantityOriginal === '1 boite'
+        : false,
+      JSON.stringify(qtySeenHe));
+    await req('/api/shopping/' + qtyShop.json.item.id, { method: 'DELETE', token: adminToken });
     /* Photos produits petites vignettes : dictionnaire connu, URL seule
        en base (jamais data:), repli sans photo si inconnu. */
     const photoCases = [
