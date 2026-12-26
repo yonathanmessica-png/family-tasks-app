@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-86';
+const APP_VERSION = '2026-12-26-87';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -21,7 +21,7 @@ const STR = {
     appName: 'HomeFlow', loading: 'On ouvre la maison…',
     noConnection: 'Pas de connexion au serveur. Vérifie ton internet et réessaie. (Le serveur gratuit peut mettre ~1 minute à se réveiller la première fois.)',
     error: 'Erreur', moment: 'Un instant…', showPassword: 'Voir le mot de passe',
-    language: 'Langue de l’application', french: 'Français', hebrew: 'עברית',
+    language: 'Langue de l’application', languageShort: 'Langue', nameFrLabel: 'Nom en français', nameHeLabel: 'Nom en hébreu', french: 'Français', hebrew: 'עברית',
     createAdminTitle: 'Bienvenue à la maison',
     createAdminSub: 'C’est la première fois : tu deviens l’<b>admin</b> de la famille. Tu ajouteras ensuite Maman, Yair, Ella… depuis l’onglet Paramètres.',
     emptyDbWarning: '⚠️ Aucun compte n’existe encore sur le serveur, et la base persistante n’est pas configurée (DATABASE_URL manquant) : les comptes créés ici risquent de disparaître au prochain redéploiement. Configure d’abord la base gratuite Neon dans Render (voir README), puis reviens créer ton compte admin une dernière fois.',
@@ -50,7 +50,7 @@ const STR = {
     installIosNote: 'Sur iPhone, les notifications ne marchent que depuis l’icône ajoutée à l’écran d’accueil (iOS 16.4 ou plus récent).',
     installTitle: 'Installer sur le téléphone', installApp: 'Installer l’appli',
     installAndroidNote: 'Sur Android : menu <b>⋮</b> de Chrome → <b>« Installer l’application »</b> ou « Ajouter à l’écran d’accueil ». Ensuite ouvre l’appli depuis son icône et active les notifications dans l’onglet Paramètres.',
-    admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille', tabProfile: 'Paramètres', profileTitle: 'Paramètres', photoAdd: '📷 Ajouter une photo', photoChange: '📷 Changer la photo', photoRemove: 'Retirer la photo', photoSaved: 'Photo de profil enregistrée.', photoRemoved: 'Photo retirée.', photoError: 'Impossible de lire cette image.', tabCalendar: 'Calendrier', calendarTitle: 'Calendrier',
+    admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille', tabProfile: 'Paramètres', profileTitle: 'Paramètres', photoAdd: 'Ajouter une photo', photoChange: 'Changer la photo', photoRemove: 'Retirer la photo', photoSaved: 'Photo de profil enregistrée.', photoRemoved: 'Photo retirée.', photoError: 'Impossible de lire cette image.', tabCalendar: 'Calendrier', calendarTitle: 'Calendrier',
     tabShopping: 'Courses', shoppingTitle: 'Liste de courses', shopAdd: 'Ajouter à la liste', shopAddTitle: 'Ajouter un article',
     tabExams: 'Contrôles', examsTitle: 'Contrôles et devoirs importants',
     tabLocation: 'Position', locationTitle: 'Localisation',
@@ -191,7 +191,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     appName: 'HomeFlow', loading: 'פותחים את הבית…',
     noConnection: 'אין חיבור לשרת. בדוק את האינטרנט ונסה שוב. (השרת החינמי יכול לקחת כדקה להתעורר בפעם הראשונה.)',
     error: 'שגיאה', moment: 'רגע…', showPassword: 'הצג סיסמה',
-    language: 'שפת האפליקציה', french: 'Français', hebrew: 'עברית',
+    language: 'שפת האפליקציה', languageShort: 'שפה', nameFrLabel: 'Nom en français', nameHeLabel: 'שם בעברית', french: 'Français', hebrew: 'עברית',
     createAdminTitle: 'ברוכים הבאים הביתה',
     createAdminSub: 'זו הפעם הראשונה: אתה הופך ל<b>מנהל</b> של המשפחה. אחר כך תוסיף את אמא, יאיר, אלה… מלשונית ההגדרות.',
     emptyDbWarning: '⚠️ עדיין אין חשבונות בשרת, והמסד הקבוע לא הוגדר (חסר DATABASE_URL): חשבונות שייווצרו כאן עלולים להיעלם בפריסה הבאה. קודם הגדר את מסד Neon החינמי ב-Render (ראה README), ואז חזור ליצור את חשבון המנהל בפעם האחרונה.',
@@ -220,7 +220,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     installIosNote: 'באייפון, ההתראות עובדות רק מהסמל שנוסף למסך הבית (iOS 16.4 ומעלה).',
     installTitle: 'התקנה בטלפון', installApp: 'התקן את האפליקציה',
     installAndroidNote: 'באנדרואיד: תפריט <b>⋮</b> של Chrome ← <b>« התקן את האפליקציה »</b> או « הוסף למסך הבית ». אחר כך פתח את האפליקציה מהסמל שלה והפעל התראות בלשונית ההגדרות.',
-    admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה', tabProfile: 'הגדרות', profileTitle: 'הגדרות', photoAdd: '📷 הוסף תמונה', photoChange: '📷 החלף תמונה', photoRemove: 'הסר תמונה', photoSaved: 'תמונת הפרופיל נשמרה.', photoRemoved: 'התמונה הוסרה.', photoError: 'אי אפשר לקרוא את התמונה הזו.', tabCalendar: 'לוח שנה', calendarTitle: 'לוח שנה',
+    admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה', tabProfile: 'הגדרות', profileTitle: 'הגדרות', photoAdd: 'הוסף תמונה', photoChange: 'החלף תמונה', photoRemove: 'הסר תמונה', photoSaved: 'תמונת הפרופיל נשמרה.', photoRemoved: 'התמונה הוסרה.', photoError: 'אי אפשר לקרוא את התמונה הזו.', tabCalendar: 'לוח שנה', calendarTitle: 'לוח שנה',
     tabShopping: 'קניות', shoppingTitle: 'רשימת קניות', shopAdd: 'הוסף לרשימה', shopAddTitle: 'הוספת פריט',
     tabExams: 'מבחנים', examsTitle: 'מבחנים / עבודת בית להגשה',
     tabLocation: 'מיקום', locationTitle: 'מיקום',
@@ -446,6 +446,7 @@ const ICONS = {
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   family: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 15c2.2.2 3.6 1.6 4 4.5"/></svg>',
   bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15Z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg>',
+  camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.5" r="3.4"/></svg>',
   cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
   repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2.5 3.5 3.5L17 9.5"/><path d="M20.5 6H8a4 4 0 0 0-4 4v1"/><path d="m7 21.5-3.5-3.5L7 14.5"/><path d="M3.5 18H16a4 4 0 0 0 4-4v-1"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>',
@@ -487,11 +488,13 @@ function displayName(u) {
   }
   return realDisplayName(u);
 }
-function avatar(u, sm, real) {
+function avatar(u, sm, real, badge) {
   if (!u) return '';
   const shown = real ? realDisplayName(u) : displayName(u);
-  if (u.photo) return `<span class="avatar ${sm ? 'sm' : ''} has-photo"><img src="${esc(u.photo)}" alt="${esc(shown)}"></span>`;
-  return `<span class="avatar ${sm ? 'sm' : ''}" style="background:${esc(u.color)}">${esc(shown.trim().charAt(0).toUpperCase())}</span>`;
+  const inner = u.photo
+    ? `<span class="avatar ${sm ? 'sm' : ''} has-photo"><img src="${esc(u.photo)}" alt="${esc(shown)}"></span>`
+    : `<span class="avatar ${sm ? 'sm' : ''}" style="background:${esc(u.color)}">${esc(shown.trim().charAt(0).toUpperCase())}</span>`;
+  return badge ? `<span class="avatar-wrap">${inner}<span class="avatar-badge" aria-hidden="true">${icon('camera')}</span></span>` : inner;
 }
 /* Même petit cercle que les photos des membres, avec l'icône famille. */
 function familyAvatar() {
@@ -499,9 +502,9 @@ function familyAvatar() {
 }
 function photoControlsHtml(u) {
   return `<span class="photo-controls">
-    <label class="btn ghost small photo-btn">${u.photo ? t('photoChange') : t('photoAdd')}
+    <label class="btn ghost small photo-btn">${icon('camera')}${u.photo ? t('photoChange') : t('photoAdd')}
       <input type="file" accept="image/*" data-photo-input="${u.id}" hidden></label>
-    ${u.photo ? `<button type="button" class="btn ghost small" data-photo-remove="${u.id}">${t('photoRemove')}</button>` : ''}
+    ${u.photo ? `<button type="button" class="btn ghost small photo-remove" data-photo-remove="${u.id}">${t('photoRemove')}</button>` : ''}
   </span>`;
 }
 async function resizePhotoFile(file) {
@@ -1938,17 +1941,25 @@ function memberControls(u) {
       <span class="badge normal">${u.language === 'he' ? 'עברית' : 'Français'}</span>`;
   }
   return `<div class="member-controls">
-    <div class="seg">
-      <button data-role="${u.id}:admin" class="${u.role === 'admin' ? 'on' : ''}">${t('admin')}</button>
-      <button data-role="${u.id}:normal" class="${u.role === 'normal' ? 'on' : ''}">${t('normal')}</button>
-    </div>
-    <div class="seg" aria-label="${esc(t('language'))}">
-      <button data-member-lang="${u.id}:fr" class="${u.language !== 'he' ? 'on' : ''}">FR</button>
-      <button data-member-lang="${u.id}:he" class="${u.language === 'he' ? 'on' : ''}">עב</button>
-    </div>
-    <span class="name-edit"><input data-name-fr="${u.id}" value="${esc(u.nameFr || u.name)}" aria-label="Prénom français" size="9"><input data-name-he="${u.id}" value="${esc(u.nameHe || u.name)}" aria-label="שם בעברית" size="9" dir="rtl"></span>
-    ${u.id !== me.id ? `<button class="iconbtn" data-remove="${u.id}" title="${esc(t('remove'))}" aria-label="${esc(t('remove'))}">${icon('trash')}</button>` : ''}
     ${photoControlsHtml(u)}
+    <div class="name-fields">
+      <label class="name-field"><span>${esc(t('nameHeLabel'))}</span>
+        <input data-name-he="${u.id}" value="${esc(u.nameHe || u.name)}" aria-label="${esc(t('nameHeLabel'))}" dir="rtl"></label>
+      <label class="name-field"><span>${esc(t('nameFrLabel'))}</span>
+        <input data-name-fr="${u.id}" value="${esc(u.nameFr || u.name)}" aria-label="${esc(t('nameFrLabel'))}" dir="ltr"></label>
+    </div>
+    <div class="member-seg-row"><span class="member-seg-label">${esc(t('languageShort'))}</span>
+      <div class="seg seg-wide" aria-label="${esc(t('language'))}">
+        <button data-member-lang="${u.id}:he" class="${u.language === 'he' ? 'on' : ''}">עברית</button>
+        <button data-member-lang="${u.id}:fr" class="${u.language !== 'he' ? 'on' : ''}">Français</button>
+      </div></div>
+    <div class="member-seg-row"><span class="member-seg-label">${esc(t('role'))}</span>
+      <div class="seg seg-wide" aria-label="${esc(t('role'))}">
+        <button data-role="${u.id}:admin" class="${u.role === 'admin' ? 'on' : ''}">${t('admin')}</button>
+        <button data-role="${u.id}:normal" class="${u.role === 'normal' ? 'on' : ''}">${t('normal')}</button>
+      </div>
+      ${u.id !== me.id ? `<button class="iconbtn member-remove" data-remove="${u.id}" title="${esc(t('remove'))}" aria-label="${esc(t('remove'))}">${icon('trash')}</button>` : ''}
+    </div>
   </div>`;
 }
 function pushDiagHtml(u) {
@@ -2001,7 +2012,7 @@ function renderProfile() {
   const el = document.getElementById('tab-content');
   el.innerHTML = `
     <h2>${t('profileTitle')}</h2>
-    <div class="card member"><div class="member-main">${avatar(me)}
+    <div class="card member"><div class="member-main">${avatar(me, false, false, true)}
       <div class="grow"><div class="name">${esc(displayName(me))}</div>
       <div class="user" dir="ltr">@${esc(me.username || '')}</div></div></div>
       <div style="margin-top:10px">${photoControlsHtml(me)}</div></div>
@@ -2022,7 +2033,7 @@ function renderFamily() {
     <h3 class="shop-store-title">${esc(t('membersPhotosTitle'))}</h3>
     ${users.map((u) => `<div class="card member">
       <div class="member-main">
-        ${avatar(u, false, true)}
+        ${avatar(u, false, true, true)}
         <div class="grow"><div class="name">${esc(realDisplayName(u))} ${u.id === me.id ? t('you') : ''}</div>
         <div class="user" dir="ltr">@${esc(u.username)}</div>
         <div data-diag="${u.id}">${pushDiagHtml(u)}</div></div>

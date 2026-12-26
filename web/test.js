@@ -1341,7 +1341,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('noms client : displayName selon spectateur + vrais noms en gestion admin',
       appJsPush.includes('isChildViewer') && appJsPush.includes("lang === 'he' ? 'אבא' : 'Papa'")
       && appJsPush.includes("lang === 'he' ? 'אמא' : 'Maman'")
-      && appJsPush.includes('realDisplayName(u)') && appJsPush.includes('avatar(u, false, true)'));
+      && appJsPush.includes('realDisplayName(u)') && appJsPush.includes('avatar(u, false, true, true)'));
+    check('paramètres membre proposition A : champs doux étiquetés + toggles שפה/תפקיד + badge photo',
+      appJsPush.includes("nameHeLabel: 'שם בעברית'") && appJsPush.includes("nameFrLabel: 'Nom en français'")
+      && appJsPush.includes("languageShort: 'שפה'") && appJsPush.includes('name-fields')
+      && appJsPush.includes('member-seg-row') && appJsPush.includes('avatar-badge')
+      && appJsPush.includes('photo-remove'));
     check('noms serveur : notifications selon destinataire (tâches, claim, fait, courses, contrôles, localisation)',
       serverJsPush.includes('function displayName(u, lang, viewer)')
       && serverJsPush.includes('displayName(claimer, l, recipient)')
