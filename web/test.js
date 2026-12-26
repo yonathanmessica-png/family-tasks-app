@@ -278,6 +278,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('localisation : Ella ne voit pas la position de Yair',
       locElla.json.locations.length === 1 && locElla.json.locations[0].userId === ellaId
       && locElla.json.locations[0].position === null);
+    const locShareNoReq = await req('/api/locations/share', { method: 'POST', token: yairToken, body: { lat: 32.09, lng: 34.79, accuracy: 20 } });
+    check('localisation : pas de partage spontané sans demande admin', locShareNoReq.status === 403);
+    await req('/api/locations/request', { method: 'POST', token: adminToken, body: { userId: yairId } });
     const locShare2 = await req('/api/locations/share', { method: 'POST', token: yairToken, body: { lat: 32.09, lng: 34.79, accuracy: 20 } });
     const locAdmin2 = await req('/api/locations', { token: adminToken });
     check('localisation : seul le dernier partage est gardé (pas d’historique)',
@@ -290,7 +293,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       appJs.text.includes("tabLocation: 'Position'") && appJs.text.includes("tabLocation: 'מיקום'")
       && appJs.text.includes('navigator.geolocation.getCurrentPosition')
       && appJs.text.includes('google.com/maps/search')
-      && appJs.text.includes("data-tab=\"localisation\""));
+      && appJs.text.includes("data-tab=\"localisation\"") && appJs.text.includes("from ? `<p class=\"loc-request-from\""));
 
     /* --- Fuseau : serveur en UTC, rappels en heure d'Israël ---
        Tâche due dimanche 27/12/2026 à 09:39 en Israël = 07:39 UTC.

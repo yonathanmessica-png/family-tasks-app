@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-66';
+const APP_VERSION = '2026-12-26-67';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -335,6 +335,7 @@ const STR = {
     locChildOnly: 'Seuls Ella et Yair peuvent partager leur position.',
     locTargetOnly: 'On peut demander la position seulement à Ella ou Yair.',
     locInvalid: 'Position invalide. Réessaie dehors ou près d’une fenêtre.',
+    locNoRequest: 'Tu peux partager ta position seulement quand Papa ou Maman te le demande.',
     locTitle: 'HomeFlow — Localisation',
     locRequestBody: (name) => `${name} te demande où tu es. Ouvre HomeFlow et appuie sur « Partager ma position ».`,
     locSharedBody: (name) => `${name} a partagé sa position. Ouvre HomeFlow pour la voir sur la carte.`,
@@ -381,6 +382,7 @@ const STR = {
     locChildOnly: 'רק אלה ויאיר יכולים לשתף את המיקום שלהם.',
     locTargetOnly: 'אפשר לבקש מיקום רק מאלה או מיאיר.',
     locInvalid: 'מיקום לא תקין. נסה שוב בחוץ או ליד חלון.',
+    locNoRequest: 'אפשר לשתף את המיקום רק כשאבא או אמא מבקשים.',
     locTitle: 'HomeFlow — מיקום',
     locRequestBody: (name) => `${name} שואל/ת איפה אתה/את. פתח/י את HomeFlow ולחץ/י על « שתף את המיקום שלי ».`,
     locSharedBody: (name) => `${name} שיתף/ה את המיקום. פתח/י את HomeFlow כדי לראות אותו על המפה.`,
@@ -1975,6 +1977,11 @@ async function api(req, res, url) {
   }
   if (p === '/api/locations/share' && method === 'POST') {
     if (!isExamChild(me)) return errJson(res, 403, lang, 'locChildOnly');
+    /* Réponse seulement : pas de partage spontané, il faut une demande
+       en attente d'un admin (clarification יונתן 2026-12-26 20:09). */
+    if (!db.locationRequests.some((r) => r.toId === me.id && r.status === 'pending')) {
+      return errJson(res, 403, lang, 'locNoRequest');
+    }
     const lat = Number(body.lat), lng = Number(body.lng), accuracy = Number(body.accuracy);
     if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180
         || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 10000) {
