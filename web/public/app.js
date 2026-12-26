@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-54';
+const APP_VERSION = '2026-12-26-55';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -904,7 +904,7 @@ function taskCardHtml(task, occurrenceDueAt) {
         ${assignees.map((u) => `<option value="${u.id}" ${claimer && claimer.id === u.id ? 'selected' : ''}>${esc(displayName(u))}</option>`).join('')}
       </select>` : ''}
       ${(isAdmin() || task.createdBy === me.id) ? `<button class="action-btn" data-edit="${task.id}">${icon('pencil')}${esc(t('edit'))}</button>` : ''}
-      ${task.createdBy === me.id ? `<button class="action-btn danger" data-delete="${task.id}">${icon('trash')}${esc(t('delete'))}</button>` : ''}
+      ${isAdmin() ? `<button class="action-btn danger" data-delete="${task.id}">${icon('trash')}${esc(t('delete'))}</button>` : ''}
     </div>
   </div>`;
 }

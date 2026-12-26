@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-54';
+const APP_VERSION = '2026-12-26-55';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -271,7 +271,7 @@ const STR = {
     memberNotFound: 'Membre introuvable.', lastAdmin: 'Impossible de retirer le dernier admin.',
     adminRemoveMember: 'Seuls les admins peuvent retirer un membre.', cantRemoveSelf: 'Tu ne peux pas te retirer toi-même.',
     taskFields: 'Titre, date et au moins un destinataire requis.', taskNotFound: 'Tâche introuvable.',
-    adminDeleteTask: 'Seul celui qui a créé la tâche peut la supprimer.',
+    adminDeleteTask: 'Seuls les admins peuvent supprimer une tâche.',
     cantEditTask: 'Tu ne peux modifier que tes propres tâches. Demande à un admin pour celle-ci.', cantDoneTask: 'Seuls les destinataires peuvent cocher cette tâche.',
     cantClaimTask: 'Seuls les destinataires peuvent dire « je m’en occupe ».', claimSingleTask: 'Cette tâche n’a qu’un destinataire, pas besoin de la prendre.',
     alreadyClaimed: 'Cette tâche est déjà prise par {name}.', cantReleaseClaim: 'Seul celui qui s’en occupe (ou un admin) peut la libérer.',
@@ -310,7 +310,7 @@ const STR = {
     memberNotFound: 'החבר לא נמצא.', lastAdmin: 'אי אפשר להסיר את המנהל האחרון.',
     adminRemoveMember: 'רק מנהלים יכולים להסיר חבר.', cantRemoveSelf: 'אי אפשר להסיר את עצמך.',
     taskFields: 'צריך כותרת, תאריך ולפחות נמען אחד.', taskNotFound: 'המשימה לא נמצאה.',
-    adminDeleteTask: 'רק מי שיצר את המשימה יכול למחוק אותה.',
+    adminDeleteTask: 'רק מנהלים יכולים למחוק משימה.',
     cantEditTask: 'אפשר לערוך רק משימות שיצרת. בקש ממנהל לערוך את זו.', cantDoneTask: 'רק הנמענים יכולים לסמן את המשימה הזו.',
     cantClaimTask: 'רק הנמענים יכולים להגיד « אני מטפל בזה ».', claimSingleTask: 'למשימה הזו יש נמען אחד בלבד, אין צורך לקחת אותה.',
     alreadyClaimed: 'המשימה הזו כבר נלקחה על ידי {name}.', cantReleaseClaim: 'רק מי שמטפל בזה (או מנהל) יכול לשחרר אותה.',
@@ -1599,9 +1599,9 @@ async function api(req, res, url) {
   if (taskMatch && method === 'DELETE') {
     const task = db.tasks.find((t) => t.id === taskMatch[1]);
     if (!task) return errJson(res, 404, lang, 'taskNotFound');
-    /* Règle יונתן 2026-12-26 : seul le créateur supprime sa tâche.
-       Personne d'autre, même admin, ne supprime celle de Yonathan. */
-    if (task.createdBy !== me.id) {
+    /* Règle יונתן 2026-12-26 (clarifiée) : suppression des tâches
+       réservée aux admins. Non-admins : pas de bouton, serveur 403. */
+    if (!isAdmin(me)) {
       return errJson(res, 403, lang, 'adminDeleteTask');
     }
     db.tasks = db.tasks.filter((t) => t.id !== taskMatch[1]);
