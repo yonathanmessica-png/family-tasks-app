@@ -889,11 +889,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('courses photos : backfill anciens articles + data: rejeté',
       backfillShoppingPhotos(legacy) === 1 && /^https:/.test(legacy.shopping[0].imageUrl)
       && legacy.shopping[1].imageUrl === null && validProductImageUrl('data:image/png;base64,AAAA') === null
-      && !!dictionaryProductPhoto({ name: 'Milky différentes saveurs' }));
+      && !!dictionaryProductPhoto({ name: 'Milky différentes saveurs' })
+      && dictionaryProductPhoto({ name: 'תותים' }).includes('Three_Strawberries_on_White')
+      && !dictionaryProductPhoto({ name: 'תותים' }).includes('Strawberries.jpg/1280px'));
     check('app.js/css : petite vignette produit 44px, lazy, onerror retire, rond 30px inchangé',
       appJs.text.includes('shop-product-photo') && appJs.text.includes('loading="lazy"')
       && appJs.text.includes('onerror="this.remove()"')
       && stylesCss.text.includes('.shop-product-photo{width:44px;height:44px')
+      && stylesCss.text.includes('object-fit:contain;background:#fff')
       && stylesCss.text.includes('.shop-check{width:30px;height:30px'));
     for (const i of [...photoItems, unknownPhoto.json.item]) {
       if (i?.id) await req('/api/shopping/' + i.id, { method: 'DELETE', token: adminToken });

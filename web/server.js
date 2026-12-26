@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-90';
+const APP_VERSION = '2026-12-26-91';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -658,17 +658,19 @@ function shopCategory(name, requested) {
   return 'other';
 }
 /* Photos produits (יונתן 2026-12-26 22:40, maquette petites vignettes
-   validée) : on ne stocke JAMAIS l'image en base, seulement une petite
+   validée ; 22:44 fond blanc TOUJOURS, fraises catastrophiques remplacées) :
+   uniquement des packshots / photos sur fond blanc, affichés en
+   object-fit:contain sur fond blanc. On ne stocke JAMAIS l'image en base, seulement une petite
    URL https. Dictionnaire produits connus d'abord (dont les 5 articles
    actuels), puis recherche sûre Open Food Facts (domaine d'images en
    liste blanche, correspondance de nom exigée), cache borné d'URL,
    repli sans photo si rien de fiable. */
 const PRODUCT_PHOTO_DICT = [
-  [/לחם\s*(ה)?מבורגר|hamburger\s*bun|pain\s*(à|a)?\s*hamburger|burger\s*bun/, 'https://megag.com.br/v21/wp-content/uploads/2025/01/16304-1.jpg'],
+  [/לחם\s*(ה)?מבורגר|hamburger\s*bun|pain\s*(à|a)?\s*hamburger|burger\s*bun/, 'https://bakkerijkamstra.nl/wp-content/uploads/2019/05/902-zak.jpg'],
   [/milky|מילקי/, 'https://d25t2285lxl5rf.cloudfront.net/images/dishes/a435e12d-08c9-40af-91a6-ea07bf9cf8c5.jpg'],
   [/קוטג|cottage/, 'https://m.pricez.co.il/ProductPictures/7290004127077.jpg'],
   [/בננה|banane|banana/, 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1c/Bananas_white_background.jpg/960px-Bananas_white_background.jpg'],
-  [/תותים|תות|fraise|strawberr/, 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Strawberries.jpg/1280px-Strawberries.jpg'],
+  [/תותים|תות|fraise|strawberr/, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Three_Strawberries_on_White.jpg/120px-Three_Strawberries_on_White.jpg?utm_source=commons.wikimedia.org&utm_campaign=gallery&utm_content=thumbnail'],
 ];
 const PRODUCT_SEARCH_TERMS = [
   [/חלב|\blait\b|\bmilk\b/, 'milk'], [/ביצים|oeufs|œufs|\beggs?\b/, 'eggs'],
