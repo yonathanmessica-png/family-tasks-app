@@ -239,3 +239,34 @@ input[dir="ltr"]{text-align:left}
   opacity:0;cursor:pointer;border:0;padding:0;min-height:0}
 .due-quick{margin-top:10px}
 .due-quick .chip{min-height:42px;padding:8px 14px;font-size:14.5px}
+
+/* ---------- « Je m'en occupe » ---------- */
+.pill.claim-pill{background:var(--accent-soft);border-color:var(--line-strong);color:var(--accent-dark)}
+.action-btn.claim-btn{color:var(--accent-dark);border-color:var(--accent)}
+.claim-assign{width:auto;min-height:46px;padding:9px 12px;font-size:14.5px;border-radius:11px;flex:1;min-width:140px}
+
+/* ---------- Calendrier semaine ---------- */
+.cal-nav{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 8px}
+.cal-nav .btn{flex:1}
+.cal-range{text-align:center;color:var(--muted);font-weight:700;margin:2px 0 10px;text-transform:capitalize}
+.cal-day{padding:13px 14px}
+.cal-day.today{border-color:var(--accent);box-shadow:0 0 0 2px rgba(1,118,211,.18),var(--shadow)}
+.cal-day-head{display:flex;align-items:center;gap:9px;font-weight:700;color:var(--navy);text-transform:capitalize;margin-bottom:8px}
+.cal-date{color:var(--muted);font-weight:600;font-size:13.5px}
+.cal-empty{color:var(--muted);margin:2px 0;font-size:14px}
+.cal-item{display:flex;gap:12px;align-items:center;width:100%;text-align:start;background:var(--bg);
+  border:1px solid var(--line);border-radius:13px;padding:11px 13px;margin:7px 0;cursor:pointer;color:var(--ink)}
+.cal-item:active{background:var(--accent-soft)}
+.cal-item.done{opacity:.6}
+.cal-item.done .cal-item-title{text-decoration:line-through}
+.cal-time{font-weight:800;color:var(--accent-dark);font-size:15px;flex:0 0 auto;direction:ltr}
+.cal-item-main{display:flex;flex-direction:column;gap:3px;min-width:0}
+.cal-item-title{font-weight:700;font-size:15.5px;line-height:1.35}
+.cal-item-who{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:13.5px;font-weight:600}
+.cal-detail-title{margin:16px 2px 4px;color:var(--navy)}
+
+/* ---------- Ajout vocal complet ---------- */
+.voice-card{padding:16px}
+.voice-big{min-height:58px;font-size:17.5px}
+.voice-big svg{width:25px;height:25px}
+.voice-big.listening{background:var(--danger-soft);color:var(--danger-ink);animation:pulse 1s ease-in-out infinite}

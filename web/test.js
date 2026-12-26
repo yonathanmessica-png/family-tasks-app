@@ -639,6 +639,87 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('titres manuels refusés pour un non-admin', manualDenied.status === 403);
 
 
+
+    /* --- « Je m'en occupe » + calendrier + ajout vocal complet --- */
+    const ellaLogin = await req('/api/login', { method: 'POST', body: { username: 'ella', password: 'secret3' } });
+    const ellaToken = ellaLogin.json.token;
+    const claimTask = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: { title: 'Recuperer Liroy', dueAt: Date.UTC(2027, 2, 1, 15, 45), assigneeIds: [yairId, ellaId], reminderSpecs: ['m15'] },
+    });
+    const claimId = claimTask.json.task.id;
+    const claimed = await req('/api/tasks/' + claimId, { method: 'PATCH', token: yairToken, body: { claim: true } });
+    check('je m’en occupe : premier destinataire prend la tâche',
+      claimed.status === 200 && claimed.json.task.claim?.userId === yairId
+      && claimed.json.task.claim?.occurrenceDueAt === claimed.json.task.dueAt, JSON.stringify(claimed.json.task?.claim));
+    const claimAgain = await req('/api/tasks/' + claimId, { method: 'PATCH', token: ellaToken, body: { claim: true } });
+    check('je m’en occupe : déjà prise -> 409 avec le prénom', claimAgain.status === 409 && /Yair|יאיר/.test(claimAgain.json.error || ''), claimAgain.json.error);
+    const releaseByOther = await req('/api/tasks/' + claimId, { method: 'PATCH', token: ellaToken, body: { claim: false } });
+    check('je m’en occupe : autre destinataire ne peut pas libérer', releaseByOther.status === 403);
+    const reassignByNormal = await req('/api/tasks/' + claimId, { method: 'PATCH', token: ellaToken, body: { claimUserId: ellaId } });
+    check('je m’en occupe : réassignation réservée admin', reassignByNormal.status === 403);
+    const reassigned = await req('/api/tasks/' + claimId, { method: 'PATCH', token: adminToken, body: { claimUserId: ellaId } });
+    check('je m’en occupe : admin réassigne à Ella', reassigned.status === 200 && reassigned.json.task.claim?.userId === ellaId);
+    const released = await req('/api/tasks/' + claimId, { method: 'PATCH', token: ellaToken, body: { claim: false } });
+    check('je m’en occupe : le preneur libère', released.status === 200 && released.json.task.claim === null);
+    const singleTask = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: { title: 'Solo', dueAt: Date.UTC(2027, 2, 2, 10, 0), assigneeIds: [yairId], reminderSpecs: [] },
+    });
+    const claimSingle = await req('/api/tasks/' + singleTask.json.task.id, { method: 'PATCH', token: yairToken, body: { claim: true } });
+    check('je m’en occupe : refusé si un seul destinataire', claimSingle.status === 400);
+    const claimRecur = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: { title: 'Basket hebdo', dueAt: Date.UTC(2027, 2, 7, 15, 45), assigneeIds: [yairId, ellaId], reminderSpecs: ['m15'], recurrence: { type: 'weekly', days: [0] } },
+    });
+    await req('/api/tasks/' + claimRecur.json.task.id, { method: 'PATCH', token: yairToken, body: { claim: true } });
+    const claimDone = await req('/api/tasks/' + claimRecur.json.task.id, { method: 'PATCH', token: yairToken, body: { done: true } });
+    check('je m’en occupe : reset à l’occurrence suivante', claimDone.status === 200 && claimDone.json.task.claim === null
+      && claimDone.json.task.dueAt > claimRecur.json.task.dueAt, JSON.stringify(claimDone.json.task?.claim));
+    check('app.js : bouton je m’en occupe + calendrier + vocal complet FR/HE',
+      (appJs.text.match(/claimBtn:/g) || []).length === 2
+      && (appJs.text.match(/tabCalendar:/g) || []).length === 2
+      && appJs.text.includes("data-tab=\"calendrier\"") && appJs.text.includes('renderCalendar')
+      && appJs.text.includes('occurrencesInWeek') && appJs.text.includes('weekStartSunday')
+      && (appJs.text.match(/voiceFullBtn:/g) || []).length === 2
+      && appJs.text.includes('parseVoiceTask') && appJs.text.includes('voice-parse-btn'));
+    /* Parseur vocal FR + HE (fonction pure extraite de app.js) */
+    const voiceFn = appJs.text.match(/function parseVoiceTask[\s\S]*?\n}\n/)?.[0];
+    const parseVoiceTask = voiceFn ? eval('(' + voiceFn.replace('function parseVoiceTask', 'function') + ')') : null;
+    const voiceUsers = [
+      { id: 'y', name: 'Yonathan', nameFr: 'Yonathan', nameHe: 'יונתן' },
+      { id: 'd', name: 'Deborah', nameFr: 'Deborah', nameHe: 'דבורה' },
+      { id: 'ya', name: 'Yair', nameFr: 'Yair', nameHe: 'יאיר' },
+      { id: 'e', name: 'Ella', nameFr: 'Ella', nameHe: 'אלה' },
+    ];
+    const voiceNow = new Date(2026, 11, 26, 12, 35); // samedi
+    const vFr = parseVoiceTask && parseVoiceTask('Demain 17h, Yair récupère Liroy, rappel 30 minutes avant', voiceUsers, voiceNow);
+    check('vocal FR : demain 17h Yair rappel 30 min',
+      !!vFr && vFr.title === 'Récupère Liroy' && vFr.assigneeIds.join() === 'ya'
+      && new Date(vFr.dueAt).getDate() === 27 && new Date(vFr.dueAt).getHours() === 17
+      && vFr.reminderSpecs.join() === 'm30' && !vFr.recurrence, JSON.stringify(vFr));
+    const vHe = parseVoiceTask && parseVoiceTask('מחר בשעה 17 יאיר אוסף את לירוי, תזכורת 30 דקות לפני', voiceUsers, voiceNow);
+    check('vocal HE : מחר 17 יאיר תזכורת 30',
+      !!vHe && vHe.title === 'אוסף את לירוי' && vHe.assigneeIds.join() === 'ya'
+      && new Date(vHe.dueAt).getDate() === 27 && new Date(vHe.dueAt).getHours() === 17
+      && vHe.reminderSpecs.join() === 'm30', JSON.stringify(vHe));
+    const vWeekly = parseVoiceTask && parseVoiceTask('Tous les lundis et jeudis, Ella sort les poubelles à 19h, rappel 15 minutes avant', voiceUsers, voiceNow);
+    check('vocal FR : hebdo lundi+jeudi Ella 19h',
+      !!vWeekly && vWeekly.recurrence?.type === 'weekly' && vWeekly.recurrence.days.join() === '1,4'
+      && vWeekly.assigneeIds.join() === 'e' && vWeekly.title === 'Sort les poubelles', JSON.stringify(vWeekly));
+    const vWeeklyHe = parseVoiceTask && parseVoiceTask('כל יום שני ויום חמישי אלה מוציאה את הפח בשעה 19, תזכורת 15 דקות לפני', voiceUsers, voiceNow);
+    check('vocal HE : כל יום שני וחמישי אלה 19',
+      !!vWeeklyHe && vWeeklyHe.recurrence?.type === 'weekly' && vWeeklyHe.recurrence.days.join() === '1,4'
+      && vWeeklyHe.assigneeIds.join() === 'e' && vWeeklyHe.title === 'מוציאה את הפח', JSON.stringify(vWeeklyHe));
+    const vDaily = parseVoiceTask && parseVoiceTask('כל יום דבורה מכינה ארוחת ערב בשעה 18', voiceUsers, voiceNow);
+    check('vocal HE : כל יום = quotidien Deborah',
+      !!vDaily && vDaily.recurrence?.type === 'daily' && vDaily.assigneeIds.join() === 'd', JSON.stringify(vDaily));
+    const vMonthly = parseVoiceTask && parseVoiceTask('Le 15 de chaque mois Yonathan paie les factures à 9h', voiceUsers, voiceNow);
+    check('vocal FR : mensuel le 15 Yonathan',
+      !!vMonthly && vMonthly.recurrence?.type === 'monthly' && vMonthly.recurrence.day === 15
+      && vMonthly.assigneeIds.join() === 'y' && new Date(vMonthly.dueAt).getDate() === 15, JSON.stringify(vMonthly));
+
+
     const delAdmin = await req('/api/tasks/' + taskId, { method: 'DELETE', token: adminToken });
     check('admin peut supprimer', delAdmin.status === 200);
 

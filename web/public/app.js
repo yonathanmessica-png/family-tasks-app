@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-15';
+const APP_VERSION = '2026-12-26-16';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -39,7 +39,12 @@ const STR = {
     installIosNote: 'Sur iPhone, les notifications ne marchent que depuis l’icône ajoutée à l’écran d’accueil (iOS 16.4 ou plus récent).',
     installTitle: 'Installer sur le téléphone', installApp: 'Installer l’appli',
     installAndroidNote: 'Sur Android : menu <b>⋮</b> de Chrome → <b>« Installer l’application »</b> ou « Ajouter à l’écran d’accueil ». Ensuite ouvre l’appli depuis son icône et active les notifications dans l’onglet Famille.',
-    admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille', tabProfile: 'Profil', profileTitle: 'Mon profil',
+    admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille', tabProfile: 'Profil', profileTitle: 'Mon profil', tabCalendar: 'Calendrier', calendarTitle: 'Calendrier',
+    claimBtn: 'Je m’en occupe', claimedBy: '{name} s’en occupe', claimRelease: 'Je ne m’en occupe plus', claimAssign: 'Assigner à…', claimNobody: 'Personne', claimYou: 'Tu t’en occupes',
+    calPrev: 'Semaine précédente', calNext: 'Semaine suivante', calThisWeek: 'Cette semaine', calEmptyDay: 'Rien', calDetail: 'Détail de la tâche',
+    voiceFullBtn: 'Dicter toute la tâche', voiceFullNote: 'Ex. « Demain 17h, Yair récupère Liroy, rappel 30 minutes avant » ou « Tous les lundis, Ella sort les poubelles à 19h ». Le formulaire se remplit, tu vérifies, puis tu appuies sur Ajouter.',
+    voiceParseBtn: 'Remplir le formulaire depuis le texte', voiceParsed: 'Formulaire rempli depuis ta dictée. Vérifie tout, corrige si besoin, puis appuie sur Ajouter.',
+    voiceIosNote: 'Sur iPhone, dicte avec le micro 🎙️ du clavier dans le champ ci-dessous, puis appuie sur « Remplir le formulaire depuis le texte ».',
     today: 'Aujourd’hui', tomorrow: 'Demain', overdue: 'En retard', tapToChoose: 'Appuie pour changer',
     secWhat: 'La tâche', secWho: 'Pour qui ?', secWhen: 'Quand, et à quel rythme ?', secReminders: 'Les rappels',
     reminderExact: 'À l’heure même', reminderM10: '10 min avant', reminderM15: '15 min avant',
@@ -178,7 +183,12 @@ const STR = {
     installIosNote: 'באייפון, ההתראות עובדות רק מהסמל שנוסף למסך הבית (iOS 16.4 ומעלה).',
     installTitle: 'התקנה בטלפון', installApp: 'התקן את האפליקציה',
     installAndroidNote: 'באנדרואיד: תפריט <b>⋮</b> של Chrome ← <b>« התקן את האפליקציה »</b> או « הוסף למסך הבית ». אחר כך פתח את האפליקציה מהסמל שלה והפעל התראות בלשונית המשפחה.',
-    admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה', tabProfile: 'פרופיל', profileTitle: 'הפרופיל שלי',
+    admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה', tabProfile: 'פרופיל', profileTitle: 'הפרופיל שלי', tabCalendar: 'לוח שנה', calendarTitle: 'לוח שנה',
+    claimBtn: 'אני מטפל/ת בזה', claimedBy: '{name} מטפל/ת בזה', claimRelease: 'אני כבר לא מטפל/ת בזה', claimAssign: 'להעביר אל…', claimNobody: 'אף אחד', claimYou: 'אתה מטפל/ת בזה',
+    calPrev: 'שבוע קודם', calNext: 'שבוע הבא', calThisWeek: 'השבוע', calEmptyDay: 'אין כלום', calDetail: 'פרטי המשימה',
+    voiceFullBtn: 'הכתב את כל המשימה', voiceFullNote: 'לדוגמה « מחר בשעה 17 יאיר אוסף את לירוי, תזכורת 30 דקות לפני » או « כל יום שני אלה מוציאה את הפח בשעה 19 ». הטופס מתמלא, אתה בודק, ואז לוחץ על הוסף.',
+    voiceParseBtn: 'מלא את הטופס מהטקסט', voiceParsed: 'הטופס מולא מההכתבה שלך. בדוק הכול, תקן אם צריך, ואז לחץ על הוסף.',
+    voiceIosNote: 'באייפון, הכתב עם מיקרופון המקלדת 🎙️ בשדה למטה, ואז לחץ על « מלא את הטופס מהטקסט ».',
     today: 'היום', tomorrow: 'מחר', overdue: 'באיחור', tapToChoose: 'לחץ כדי לשנות',
     secWhat: 'המשימה', secWho: 'עבור מי?', secWhen: 'מתי, ובאיזה קצב?', secReminders: 'התזכורות',
     reminderExact: 'בדיוק בזמן', reminderM10: '10 דקות לפני', reminderM15: '15 דקות לפני',
@@ -322,6 +332,7 @@ function bindLangToggle(rerender) {
 let token = localStorage.getItem('famille-token') || '';
 let me = null, users = [], tasks = [], inviteCode = null;
 let tab = 'taches', message = null, editingTask = null;
+let calWeekOffset = 0, calSelected = null;
 let authMode = 'login';
 let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; if (me) render(); });
@@ -654,6 +665,7 @@ function render() {
     <main id="tab-content"></main>
     <nav class="tabs"><div class="inner">
       <button data-tab="taches" class="${tab === 'taches' ? 'on' : ''}"><span class="ico">${icon('tasks')}</span>${t('tabTasks')}</button>
+      <button data-tab="calendrier" class="${tab === 'calendrier' ? 'on' : ''}"><span class="ico">${icon('cal')}</span>${t('tabCalendar')}</button>
       <button data-tab="ajouter" class="${tab === 'ajouter' ? 'on' : ''}"><span class="ico">${icon('plus')}</span>${t('tabAdd')}</button>
       ${isAdmin()
         ? `<button data-tab="famille" class="${tab === 'famille' ? 'on' : ''}"><span class="ico">${icon('family')}</span>${t('tabFamily')}</button>`
@@ -662,6 +674,7 @@ function render() {
   document.querySelectorAll('nav.tabs button').forEach((b) =>
     b.addEventListener('click', () => { tab = b.dataset.tab; if (tab !== 'ajouter') editingTask = null; setMsg(null); render(); window.scrollTo(0, 0); }));
   if (tab === 'taches') renderTasks();
+  else if (tab === 'calendrier') renderCalendar();
   else if (tab === 'ajouter') renderAdd();
   else if (tab === 'profil' && !isAdmin()) renderProfile();
   else renderFamily();
@@ -694,38 +707,44 @@ function recurrenceLabel(task) {
   return '';
 }
 
-function renderTasks() {
-  const el = document.getElementById('tab-content');
-  const visible = tasks;
-  const todo = visible.filter((task) => !task.done).length;
-  el.innerHTML = `
-    <h2>${t('tasksTitle')} ${visible.length ? `<span class="badge">${t('todoCount', { n: todo })}</span>` : ''}</h2>
-    ${visible.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('emptyTitle')}</span>${t('emptyTasks')}</div>` : ''}
-    ${visible.map((task) => {
-      const assignees = users.filter((u) => task.assigneeIds.includes(u.id));
-      const names = assignees.map((u) => displayName(u)).join(', ');
-      const overdue = !task.done && task.dueAt < Date.now();
-      const reminderKinds = task.reminderSpecs?.length ? task.reminderSpecs : [...new Set((task.reminders || []).map((r) => r.kind))];
-      const reminders = reminderKinds.map(reminderLabel).join(' · ');
-      const recur = recurrenceLabel(task);
-      return `<div class="card task ${task.done ? 'done' : ''} ${overdue ? 'overdue' : ''}">
-        <div class="task-main">
-          <div class="title">${esc(task.title)}</div>
-          <div class="task-meta">
-            <span class="pill"><span class="avatar-stack">${assignees.map((u) => avatar(u, true)).join('')}</span>${esc(names)}</span>
-            <span class="pill ${overdue ? 'overdue' : 'when'}">${icon('cal')}${esc(recur ? t('nextOccurrence', { when: dayLabel(task.dueAt) }) : dayLabel(task.dueAt))}${overdue ? ' · ' + esc(t('overdue')) : ''}</span>
-            ${recur ? `<span class="pill recur">${icon('repeat')}${esc(recur)}</span>` : ''}
-            ${reminders ? `<span class="pill">${icon('bell')}${esc(reminders)}</span>` : ''}
-            ${task.done && task.doneBy ? `<span class="pill">${icon('check')}${esc(t('doneBy', { name: displayName(userById(task.doneBy)) }))}</span>` : ''}
-          </div>
-        </div>
-        <div class="task-actions">
-          ${(isAdmin() || task.assigneeIds.includes(me.id)) ? `<button class="action-btn done-btn ${task.done ? 'on' : ''}" data-done="${task.id}">${icon('check')}${esc(task.done ? t('notDoneBtn') : t('doneBtn'))}</button>` : ''}
-          ${(isAdmin() || task.createdBy === me.id) ? `<button class="action-btn" data-edit="${task.id}">${icon('pencil')}${esc(t('edit'))}</button>` : ''}
-          ${isAdmin() ? `<button class="action-btn danger" data-delete="${task.id}">${icon('trash')}${esc(t('delete'))}</button>` : ''}
-        </div>
-      </div>`;
-    }).join('')}`;
+function taskCardHtml(task, occurrenceDueAt) {
+  const assignees = users.filter((u) => task.assigneeIds.includes(u.id));
+  const names = assignees.map((u) => displayName(u)).join(', ');
+  const dueAt = occurrenceDueAt || task.dueAt;
+  const overdue = !task.done && dueAt < Date.now() && dueAt === task.dueAt;
+  const reminderKinds = task.reminderSpecs?.length ? task.reminderSpecs : [...new Set((task.reminders || []).map((r) => r.kind))];
+  const reminders = reminderKinds.map(reminderLabel).join(' · ');
+  const recur = recurrenceLabel(task);
+  const claim = (task.claim && task.claim.occurrenceDueAt === task.dueAt) ? task.claim : null;
+  const claimer = claim ? userById(claim.userId) : null;
+  const multi = task.assigneeIds.length > 1;
+  return `<div class="card task ${task.done ? 'done' : ''} ${overdue ? 'overdue' : ''}">
+    <div class="task-main">
+      <div class="title">${esc(task.title)}</div>
+      <div class="task-meta">
+        <span class="pill"><span class="avatar-stack">${assignees.map((u) => avatar(u, true)).join('')}</span>${esc(names)}</span>
+        <span class="pill ${overdue ? 'overdue' : 'when'}">${icon('cal')}${esc(recur && dueAt === task.dueAt ? t('nextOccurrence', { when: dayLabel(dueAt) }) : dayLabel(dueAt))}${overdue ? ' · ' + esc(t('overdue')) : ''}</span>
+        ${recur ? `<span class="pill recur">${icon('repeat')}${esc(recur)}</span>` : ''}
+        ${reminders ? `<span class="pill">${icon('bell')}${esc(reminders)}</span>` : ''}
+        ${multi && claimer ? `<span class="pill claim-pill">${avatar(claimer, true)}${esc(claimer.id === me.id ? t('claimYou') : t('claimedBy', { name: displayName(claimer) }))}</span>` : ''}
+        ${task.done && task.doneBy ? `<span class="pill">${icon('check')}${esc(t('doneBy', { name: displayName(userById(task.doneBy)) }))}</span>` : ''}
+      </div>
+    </div>
+    <div class="task-actions">
+      ${(isAdmin() || task.assigneeIds.includes(me.id)) ? `<button class="action-btn done-btn ${task.done ? 'on' : ''}" data-done="${task.id}">${icon('check')}${esc(task.done ? t('notDoneBtn') : t('doneBtn'))}</button>` : ''}
+      ${multi && !task.done && !claimer && task.assigneeIds.includes(me.id) ? `<button class="action-btn claim-btn" data-claim="${task.id}">🙋 ${esc(t('claimBtn'))}</button>` : ''}
+      ${multi && !task.done && claimer && (claimer.id === me.id || isAdmin()) ? `<button class="action-btn" data-claim-release="${task.id}">${esc(t('claimRelease'))}</button>` : ''}
+      ${multi && !task.done && isAdmin() ? `<select class="claim-assign" data-claim-assign="${task.id}" aria-label="${esc(t('claimAssign'))}">
+        <option value="">${esc(t('claimAssign'))}</option>
+        <option value="none">${esc(t('claimNobody'))}</option>
+        ${assignees.map((u) => `<option value="${u.id}" ${claimer && claimer.id === u.id ? 'selected' : ''}>${esc(displayName(u))}</option>`).join('')}
+      </select>` : ''}
+      ${(isAdmin() || task.createdBy === me.id) ? `<button class="action-btn" data-edit="${task.id}">${icon('pencil')}${esc(t('edit'))}</button>` : ''}
+      ${isAdmin() ? `<button class="action-btn danger" data-delete="${task.id}">${icon('trash')}${esc(t('delete'))}</button>` : ''}
+    </div>
+  </div>`;
+}
+function bindTaskActions(el) {
   el.querySelectorAll('[data-done]').forEach((b) => b.addEventListener('click', async () => {
     const task = tasks.find((x) => x.id === b.dataset.done);
     b.disabled = true;
@@ -736,6 +755,25 @@ function renderTasks() {
       render();
     }
     catch (err) { setMsg('err', err.message); render(); }
+  }));
+  el.querySelectorAll('[data-claim]').forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    try { await api('/api/tasks/' + b.dataset.claim, { method: 'PATCH', body: { claim: true } }); await refresh(); render(); }
+    catch (err) { setMsg('err', err.message); await refresh().catch(() => {}); render(); }
+  }));
+  el.querySelectorAll('[data-claim-release]').forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    try { await api('/api/tasks/' + b.dataset.claimRelease, { method: 'PATCH', body: { claim: false } }); await refresh(); render(); }
+    catch (err) { setMsg('err', err.message); render(); }
+  }));
+  el.querySelectorAll('[data-claim-assign]').forEach((sel) => sel.addEventListener('change', async () => {
+    if (!sel.value) return;
+    sel.disabled = true;
+    try {
+      await api('/api/tasks/' + sel.dataset.claimAssign, { method: 'PATCH',
+        body: { claimUserId: sel.value === 'none' ? null : sel.value } });
+      await refresh(); render();
+    } catch (err) { setMsg('err', err.message); render(); }
   }));
   el.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
     editingTask = tasks.find((x) => x.id === b.dataset.edit) || null;
@@ -748,6 +786,99 @@ function renderTasks() {
     try { await api('/api/tasks/' + b.dataset.delete, { method: 'DELETE' }); await refresh(); setMsg('ok', t('taskDeleted')); render(); }
     catch (err) { setMsg('err', err.message); render(); }
   }));
+}
+function renderTasks() {
+  const el = document.getElementById('tab-content');
+  const visible = tasks;
+  const todo = visible.filter((task) => !task.done).length;
+  el.innerHTML = `
+    <h2>${t('tasksTitle')} ${visible.length ? `<span class="badge">${t('todoCount', { n: todo })}</span>` : ''}</h2>
+    ${visible.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('emptyTitle')}</span>${t('emptyTasks')}</div>` : ''}
+    ${visible.map((task) => taskCardHtml(task)).join('')}`;
+  bindTaskActions(el);
+}
+
+/* ---------------- Calendrier semaine ----------------
+   Semaine dimanche → samedi (Israël), occurrences récurrentes
+   déployées sur la semaine affichée. Toucher une tâche ouvre son
+   détail (et Modifier selon les droits). */
+function weekStartSunday(offsetWeeks = 0, now = new Date()) {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  d.setDate(d.getDate() - d.getDay() + offsetWeeks * 7);
+  return d;
+}
+function occurrencesInWeek(task, weekStart) {
+  const out = [];
+  const due = new Date(task.dueAt);
+  const rec = task.recurrence;
+  for (let i = 0; i < 7; i++) {
+    const day = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + i,
+      due.getHours(), due.getMinutes(), 0, 0);
+    let match = false;
+    if (!rec) match = day.getFullYear() === due.getFullYear() && day.getMonth() === due.getMonth() && day.getDate() === due.getDate();
+    else if (rec.type === 'daily') match = true;
+    else if (rec.type === 'weekly') match = (rec.days || []).includes(day.getDay());
+    else if (rec.type === 'monthly') {
+      const last = new Date(day.getFullYear(), day.getMonth() + 1, 0).getDate();
+      match = day.getDate() === Math.min(rec.day, last);
+    }
+    if (match) out.push(day.getTime());
+  }
+  return out;
+}
+function renderCalendar() {
+  const el = document.getElementById('tab-content');
+  const start = weekStartSunday(calWeekOffset);
+  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+  const fmtDay = (d) => d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
+  const todayStr = new Date().toDateString();
+  const selectedTask = calSelected ? tasks.find((x) => x.id === calSelected.id) : null;
+  el.innerHTML = `
+    <h2>${t('calendarTitle')}</h2>
+    <div class="cal-nav">
+      <button class="btn ghost small" data-cal="-1">‹ ${esc(t('calPrev'))}</button>
+      <button class="btn secondary small" data-cal="0">${esc(t('calThisWeek'))}</button>
+      <button class="btn ghost small" data-cal="1">${esc(t('calNext'))} ›</button>
+    </div>
+    <p class="cal-range">${esc(fmtDay(start))} — ${esc(fmtDay(end))}</p>
+    ${selectedTask ? `<h3 class="cal-detail-title">${esc(t('calDetail'))}</h3>${taskCardHtml(selectedTask, calSelected.occurrenceDueAt)}` : ''}
+    ${[0,1,2,3,4,5,6].map((i) => {
+      const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      const items = [];
+      for (const task of tasks) {
+        for (const occ of occurrencesInWeek(task, start)) {
+          if (new Date(occ).getDate() === day.getDate() && new Date(occ).getMonth() === day.getMonth()) {
+            items.push({ task, occ });
+          }
+        }
+      }
+      items.sort((a, b) => a.occ - b.occ);
+      const dayName = (STR[lang].weekdaysLong || STR.fr.weekdaysLong)[day.getDay()];
+      return `<div class="card cal-day ${day.toDateString() === todayStr ? 'today' : ''}">
+        <div class="cal-day-head"><span>${esc(dayName)}</span><span class="cal-date">${esc(fmtDay(day))}</span>
+        ${day.toDateString() === todayStr ? `<span class="badge">${esc(t('today'))}</span>` : ''}</div>
+        ${items.length === 0 ? `<p class="cal-empty">${esc(t('calEmptyDay'))}</p>` : items.map(({ task, occ }) => {
+          const assignees = users.filter((u) => task.assigneeIds.includes(u.id));
+          const claimer = (task.claim && task.claim.occurrenceDueAt === task.dueAt) ? userById(task.claim.userId) : null;
+          const time = new Date(occ).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+          return `<button type="button" class="cal-item ${task.done && occ === task.dueAt ? 'done' : ''}" data-cal-task="${task.id}" data-cal-occ="${occ}">
+            <span class="cal-time">${esc(time)}</span>
+            <span class="cal-item-main"><span class="cal-item-title">${esc(task.title)}</span>
+            <span class="cal-item-who"><span class="avatar-stack">${assignees.map((u) => avatar(u, true)).join('')}</span>${esc(assignees.map((u) => displayName(u)).join(', '))}${claimer && task.assigneeIds.length > 1 ? ' · 🙋 ' + esc(displayName(claimer)) : ''}</span></span>
+          </button>`;
+        }).join('')}
+      </div>`;
+    }).join('')}`;
+  el.querySelectorAll('[data-cal]').forEach((b) => b.addEventListener('click', () => {
+    const v = Number(b.dataset.cal);
+    calWeekOffset = v === 0 ? 0 : calWeekOffset + v;
+    render();
+  }));
+  el.querySelectorAll('[data-cal-task]').forEach((b) => b.addEventListener('click', () => {
+    calSelected = { id: b.dataset.calTask, occurrenceDueAt: Number(b.dataset.calOcc) };
+    render(); window.scrollTo(0, 0);
+  }));
+  bindTaskActions(el);
 }
 
 /* ---------------- Ajouter ---------------- */
@@ -768,6 +899,213 @@ function nextSensibleDue(now = new Date()) {
   }
   return d;
 }
+/* ---------------- Ajout vocal complet ----------------
+   « Demain 17h, Yair récupère Liroy, rappel 30 minutes avant »
+   « מחר בשעה 17 יאיר אוסף את לירוי, תזכורת 30 דקות לפני »
+   Le parseur remplit le formulaire pour relecture : il n'enregistre
+   JAMAIS tout seul. Fonction pure, testée en FR et en HE. */
+function parseVoiceTask(rawText, usersList, nowDate) {
+  const now = nowDate ? new Date(nowDate) : new Date();
+  let text = ' ' + String(rawText || '').trim() + ' ';
+  const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  let work = text;
+  const cut = (re) => { work = work.replace(re, ' '); };
+  const result = { title: '', assigneeIds: [], allFamily: false, dueAt: null,
+    recurrence: null, reminderSpecs: null, hasTime: false };
+
+  /* Toute la famille */
+  if (/toute la famille|tout le monde|כל המשפחה|כולם/.test(norm(work))) {
+    result.allFamily = true;
+    cut(/toute la famille|tout le monde|כל המשפחה|כולם/gi);
+  }
+  /* Destinataires : prénoms FR/HE + variantes connues */
+  const variants = {
+    yonathan: ['yonathan', 'yonatan', 'jonathan', 'יונתן'],
+    deborah: ['deborah', 'דבורה'],
+    yair: ['yair', 'יאיר'],
+    ella: ['ella', 'אלה'],
+  };
+  for (const u of (usersList || [])) {
+    const names = new Set([u.name, u.nameFr, u.nameHe,
+      ...(variants[norm(u.name)] || []), ...(variants[norm(u.nameFr)] || [])].filter(Boolean));
+    let found = false;
+    for (const name of names) {
+      const escRe = String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp('(^|[\\s,;:])' + escRe + '(?=$|[\\s,;:])', 'i');
+      if (re.test(work) || norm(work).includes(' ' + norm(name) + ' ') || norm(work).includes(' ' + norm(name) + ',')) {
+        found = true;
+        work = work.replace(new RegExp(escRe, 'gi'), ' ');
+      }
+    }
+    if (found && !result.assigneeIds.includes(u.id)) result.assigneeIds.push(u.id);
+  }
+
+  /* Rappels anticipés */
+  const reminders = [];
+  const low0 = norm(work);
+  const remMin = /(?:rappel|rappelle|previens|תזכורת|להזכיר)?\s*(\d{1,3})\s*(?:minutes?|min|דקות)\s*(?:avant|לפני)/.exec(low0)
+    || /(\d{1,3})\s*(?:minutes?|min|דקות)\s*(?:avant|לפני)/.exec(low0);
+  if (remMin) {
+    const m = Number(remMin[1]);
+    const kind = m <= 0 ? 'exact' : m <= 10 ? 'm10' : m <= 15 ? 'm15' : m <= 20 ? 'm20' : m <= 30 ? 'm30' : 'heure';
+    reminders.push(kind);
+    cut(new RegExp('(?:rappel|rappelle|previens|תזכורת|להזכיר)?\\s*' + m + '\\s*(?:minutes?|min|דקות)\\s*(?:avant|לפני)', 'gi'));
+  }
+  if (/une heure avant|1\s*heure avant|שעה לפני/.test(norm(work))) {
+    if (!reminders.includes('heure')) reminders.push('heure');
+    cut(/une heure avant|1\s*heure avant|שעה לפני/gi);
+  }
+  if (/veille|ערב לפני/.test(norm(work))) { reminders.push('veille'); cut(/(?:la\s+)?veille(?:\s+20\s*h)?|ערב לפני/gi); }
+  if (/matin\s*(?:7\s*h)?|בבוקר/.test(norm(work)) && /rappel|תזכורת|matin 7|בבוקר/.test(norm(work))) {
+    /* « matin » seul peut faire partie du titre : seulement si rappel explicite */
+    if (/rappel[^.]*matin|matin 7|תזכורת[^.]*בבוקר/.test(norm(work))) {
+      reminders.push('matin'); cut(/(?:rappel\s+)?(?:le\s+)?matin(?:\s+7\s*h)?|תזכורת\s+בבוקר|בבוקר/gi);
+    }
+  }
+  if (/a l'heure meme|בדיוק בזמן/.test(norm(work))) { reminders.push('exact'); cut(/a l'heure meme|בדיוק בזמן/gi); }
+  if (reminders.length) result.reminderSpecs = [...new Set(reminders)];
+
+  /* Récurrence */
+  const frDays = { dimanche: 0, lundi: 1, mardi: 2, mercredi: 3, jeudi: 4, vendredi: 5, samedi: 6 };
+  const heDays = { 'יום ראשון': 0, 'יום שני': 1, 'יום שלישי': 2, 'יום רביעי': 3, 'יום חמישי': 4, 'יום שישי': 5, 'שבת': 6 };
+  let recurrence = null;
+  const monthlyDay = /(?:le\s+)?(\d{1,2})\s+de chaque mois|ב-?(\d{1,2})\s+בכל חודש|כל חודש ב-?(\d{1,2})/.exec(norm(work));
+  if (monthlyDay) {
+    recurrence = { type: 'monthly', day: Number(monthlyDay[1] || monthlyDay[2] || monthlyDay[3]) };
+    cut(/(?:le\s+)?\d{1,2}\s+de chaque mois|ב-?\d{1,2}\s+בכל חודש|כל חודש ב-?\d{1,2}/gi);
+  } else if (/chaque mois|tous les mois|כל חודש/.test(norm(work))) {
+    recurrence = { type: 'monthly', day: now.getDate() };
+    cut(/chaque mois|tous les mois|כל חודש/gi);
+  } else if (/tous les jours|chaque jour/.test(norm(work)) || (/כל יום/.test(work) && !/כל יום (?:ראשון|שני|שלישי|רביעי|חמישי|שישי)/.test(work))) {
+    recurrence = { type: 'daily' };
+    cut(/tous les jours|chaque jour|כל יום/gi);
+  } else {
+    const days = [];
+    const weeklyFr = /(?:chaque|tous les)\s+((?:dimanches?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?)(?:\s*(?:et|,)\s*(?:dimanches?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?))*)/.exec(norm(work));
+    if (weeklyFr) {
+      for (const d0 of weeklyFr[1].split(/\s*(?:et|,)\s*/)) { const d = d0.replace(/s$/, ''); if (d in frDays) days.push(frDays[d]); }
+      cut(/(?:chaque|tous les)\s+(?:dimanches?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?)(?:\s*(?:et|,)\s*(?:dimanches?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?))*/gi);
+    }
+    const weeklyHe = /כל\s+((?:יום ראשון|יום שני|יום שלישי|יום רביעי|יום חמישי|יום שישי|שבת)(?:\s*(?:ו|,)\s*(?:יום ראשון|יום שני|יום שלישי|יום רביעי|יום חמישי|יום שישי|שבת))*)/.exec(work);
+    if (weeklyHe) {
+      for (const [name, d] of Object.entries(heDays)) if (weeklyHe[1].includes(name)) days.push(d);
+      cut(/כל\s+(?:יום ראשון|יום שני|יום שלישי|יום רביעי|יום חמישי|יום שישי|שבת)(?:\s*(?:ו|,)\s*(?:יום ראשון|יום שני|יום שלישי|יום רביעי|יום חמישי|יום שישי|שבת))*/g);
+    }
+    if (days.length) recurrence = { type: 'weekly', days: [...new Set(days)].sort((a, b) => a - b) };
+    else if (/chaque semaine|toutes les semaines|כל שבוע/.test(norm(work))) {
+      recurrence = { type: 'weekly', days: [now.getDay()] };
+      cut(/chaque semaine|toutes les semaines|כל שבוע/gi);
+    }
+  }
+  result.recurrence = recurrence;
+
+  /* Date */
+  let date = null;
+  const low = norm(work);
+  if (/apres[- ]demain|מחרתיים/.test(low)) { date = new Date(now); date.setDate(date.getDate() + 2); cut(/apres[- ]demain|מחרתיים/gi); }
+  else if (/demain|מחר/.test(low)) { date = new Date(now); date.setDate(date.getDate() + 1); cut(/demain|מחר/gi); }
+  else if (/aujourd\W?hui|היום/.test(low)) { date = new Date(now); cut(/aujourd\W?hui|היום/gi); }
+  if (!date) {
+    const inDays = /dans\s+(\d{1,2})\s+jours?|בעוד\s+(\d{1,2})\s+ימים/.exec(low);
+    if (inDays) {
+      date = new Date(now); date.setDate(date.getDate() + Number(inDays[1] || inDays[2]));
+      cut(/dans\s+\d{1,2}\s+jours?|בעוד\s+\d{1,2}\s+ימים/gi);
+    }
+  }
+  if (!date) {
+    const monthsFr = { janvier: 0, fevrier: 1, mars: 2, avril: 3, mai: 4, juin: 5, juillet: 6, aout: 7, septembre: 8, octobre: 9, novembre: 10, decembre: 11 };
+    const monthsHe = { 'ינואר': 0, 'פברואר': 1, 'מרץ': 2, 'אפריל': 3, 'מאי': 4, 'יוני': 5, 'יולי': 6, 'אוגוסט': 7, 'ספטמבר': 8, 'אוקטובר': 9, 'נובמבר': 10, 'דצמבר': 11 };
+    const dmFr = /(?:le\s+)?(\d{1,2})\s+(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)/.exec(low);
+    const dmHe = /(\d{1,2})\s+ב(ינואר|פברואר|מרץ|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר)/.exec(work);
+    if (dmFr || dmHe) {
+      const day = Number((dmFr || dmHe)[1]);
+      const month = dmFr ? monthsFr[dmFr[2]] : monthsHe[dmHe[2]];
+      date = new Date(now.getFullYear(), month, day);
+      if (date < new Date(now.getFullYear(), now.getMonth(), now.getDate())) date.setFullYear(date.getFullYear() + 1);
+      cut(/(?:le\s+)?\d{1,2}\s+(?:janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)/gi);
+      cut(/\d{1,2}\s+ב(?:ינואר|פברואר|מרץ|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר)/g);
+    }
+  }
+  if (!date) {
+    /* Jour de semaine seul : prochain occurrence (aujourd'hui si même jour) */
+    let wd = null;
+    for (const [name, d] of Object.entries(frDays)) {
+      if (new RegExp('(^|[\\s,])' + name + '(?=$|[\\s,])').test(low)) { wd = d; cut(new RegExp(name, 'gi')); break; }
+    }
+    if (wd === null) {
+      for (const [name, d] of Object.entries(heDays)) {
+        if (work.includes(name)) { wd = d; cut(new RegExp(name, 'g')); break; }
+      }
+    }
+    if (wd !== null) {
+      date = new Date(now);
+      let add = (wd - now.getDay() + 7) % 7;
+      date.setDate(date.getDate() + add);
+    }
+  }
+  if (!date && recurrence?.type === 'weekly' && recurrence.days.length) {
+    date = new Date(now);
+    let add = 7;
+    for (const d of recurrence.days) add = Math.min(add, (d - now.getDay() + 7) % 7);
+    date.setDate(date.getDate() + add);
+  }
+  if (!date) date = new Date(now);
+  if (recurrence?.type === 'monthly') {
+    const last = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+    date.setDate(Math.min(recurrence.day, last));
+  }
+
+  /* Heure */
+  let hour = null, minute = 0;
+  const timeMatch = /(?:a|à|בשעה|ב-?)\s*(\d{1,2})(?:\s*[:hH]\s*(\d{2})?)?\b/.exec(work)
+    || /\b(\d{1,2})\s*[:hH]\s*(\d{2})?\b/.exec(work)
+    || /\b(\d{1,2})\s+heures?(?:\s+(\d{1,2}))?\b/.exec(norm(work));
+  if (timeMatch && Number(timeMatch[1]) <= 23) {
+    hour = Number(timeMatch[1]); minute = Number(timeMatch[2] || 0);
+    if (minute > 59) minute = 0;
+    result.hasTime = true;
+    cut(/(?:à|a|בשעה|ב-?)\s*\d{1,2}(?:\s*[:hH]\s*\d{0,2})?\b/g);
+    cut(/\b\d{1,2}\s*[:hH]\s*\d{0,2}\b/g);
+    cut(/\b\d{1,2}\s+heures?(?:\s+\d{1,2})?\b/gi);
+  } else {
+    const wordsFr = { une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12 };
+    const wordsHe = { 'אחת': 1, 'שתיים': 2, 'שלוש': 3, 'ארבע': 4, 'חמש': 5, 'שש': 6, 'שבע': 7, 'שמונה': 8, 'תשע': 9, 'עשר': 10 };
+    const wmFr = /(?:a|à)\s+(une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze)\s+heures?/.exec(norm(work));
+    const wmHe = /בשעה\s+(אחת|שתיים|שלוש|ארבע|חמש|שש|שבע|שמונה|תשע|עשר)/.exec(work);
+    if (wmFr || wmHe) {
+      hour = wmFr ? wordsFr[wmFr[1]] : wordsHe[wmHe[1]];
+      /* « à 5 heures » l'après-midi pour une tâche famille : 17h si déjà passé le matin */
+      if (hour <= 7) hour += 12;
+      result.hasTime = true;
+      cut(/(?:à|a)\s+(?:une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze)\s+heures?/gi);
+      cut(/בשעה\s+(?:אחת|שתיים|שלוש|ארבע|חמש|שש|שבע|שמונה|תשע|עשר)/g);
+    }
+  }
+  if (hour === null) { hour = 17; minute = 0; }
+  date.setHours(hour, minute, 0, 0);
+  /* Aujourd'hui à une heure déjà passée, sans récurrence : demain même heure */
+  if (recurrence?.type === 'monthly' && date.getTime() <= now.getTime()) {
+    date.setMonth(date.getMonth() + 1);
+    const last = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+    date.setDate(Math.min(recurrence.day, last));
+  }
+  if (!recurrence && date.getTime() <= now.getTime()
+      && date.toDateString() === now.toDateString()) {
+    date.setDate(date.getDate() + 1);
+  }
+  result.dueAt = date.getTime();
+
+  /* Titre : ce qui reste, nettoyé */
+  let title = work
+    .replace(/[,;:]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^\s*(?:pour|à|a|de|le|la|les|et|בבקשה|צריך)\s+/i, '')
+    .trim();
+  if (title) title = title.charAt(0).toUpperCase() + title.slice(1);
+  result.title = title || String(rawText || '').trim();
+  return result;
+}
+
 function renderAdd() {
   const el = document.getElementById('tab-content');
   const editing = editingTask;
@@ -777,6 +1115,12 @@ function renderAdd() {
   const local = new Date(initialDue.getTime() - initialDue.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   el.innerHTML = `
     <h2>${editing ? t('editTask') : t('newTask')}</h2>
+    ${editing ? '' : `<div class="card voice-card">
+      <button type="button" class="btn voice-big" id="voice-full-btn">${icon('mic')}${esc(t('voiceFullBtn'))}</button>
+      <p class="small-note" style="margin-top:10px">${esc(t('voiceFullNote'))}</p>
+      <p class="small-note" id="voice-full-note"></p>
+      <button type="button" class="btn ghost" id="voice-parse-btn">${esc(t('voiceParseBtn'))}</button>
+    </div>`}
     <div class="card form-section">
       <div class="section-head"><span class="section-num">1</span><h3>${t('secWhat')}</h3></div>
       <label for="t-title">${t('whatToDo')}</label>
@@ -943,22 +1287,67 @@ function renderAdd() {
 
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const voiceNote = document.getElementById('voice-note');
-  voiceNote.textContent = SR ? t('voiceAvailable') : t('voiceUnavailable');
-  document.getElementById('mic-btn').addEventListener('click', () => {
-    if (!SR) { document.getElementById('t-title').focus(); return; }
+  voiceNote.textContent = SR ? t('voiceAvailable') : t('voiceIosNote');
+  /* Applique le résultat du parseur vocal au formulaire, pour relecture.
+     Jamais d'enregistrement automatique : l'utilisateur vérifie puis
+     appuie lui-même sur « Ajouter la tâche ». */
+  const applyVoice = (spoken) => {
+    const parsed = parseVoiceTask(spoken, users, new Date());
+    if (parsed.title) document.getElementById('t-title').value = parsed.title;
+    if (parsed.allFamily) { allFamily = true; }
+    else if (parsed.assigneeIds.length) {
+      allFamily = false; selected.clear();
+      parsed.assigneeIds.forEach((id) => selected.add(id));
+    }
+    syncChips();
+    if (parsed.dueAt) {
+      const d = new Date(parsed.dueAt);
+      dueInput.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    }
+    if (parsed.recurrence) {
+      recurrenceSelect.value = parsed.recurrence.type;
+      selectedDays.clear();
+      (parsed.recurrence.days || []).forEach((d) => selectedDays.add(d));
+      el.querySelectorAll('[data-weekday]').forEach((c) =>
+        c.classList.toggle('on', selectedDays.has(Number(c.dataset.weekday))));
+      if (parsed.recurrence.type === 'monthly') {
+        document.getElementById('t-month-day').value = parsed.recurrence.day;
+      }
+    }
+    if (parsed.reminderSpecs) {
+      selectedReminders.clear();
+      parsed.reminderSpecs.forEach((k) => selectedReminders.add(k));
+      el.querySelectorAll('[data-reminder]').forEach((c) =>
+        c.classList.toggle('on', selectedReminders.has(c.dataset.reminder)));
+    }
+    syncDue();
+    document.getElementById('recurrence-weekly').hidden = recurrenceSelect.value !== 'weekly';
+    document.getElementById('recurrence-monthly').hidden = recurrenceSelect.value !== 'monthly';
+    voiceNote.textContent = t('voiceParsed');
+    const fullNote = document.getElementById('voice-full-note');
+    if (fullNote) fullNote.textContent = '🎙️ « ' + spoken + ' » — ' + t('voiceParsed');
+    window.scrollTo(0, 0);
+  };
+  const dictateFull = (btn) => {
+    if (!SR) {
+      voiceNote.textContent = t('voiceIosNote');
+      document.getElementById('t-title').focus();
+      return;
+    }
     const rec = new SR();
     rec.lang = lang === 'he' ? 'he-IL' : 'fr-FR'; rec.interimResults = false;
-    const btn = document.getElementById('mic-btn');
-    btn.classList.add('listening'); voiceNote.textContent = t('listening');
-    rec.onresult = (e) => {
-      const text = e.results[0][0].transcript;
-      const input = document.getElementById('t-title');
-      input.value = (input.value ? input.value + ' ' : '') + text;
-      voiceNote.textContent = t('voiceNoted');
-    };
+    btn?.classList.add('listening'); voiceNote.textContent = t('listening');
+    rec.onresult = (e) => applyVoice(e.results[0][0].transcript);
     rec.onerror = () => { voiceNote.textContent = t('voiceNotHeard'); };
-    rec.onend = () => btn.classList.remove('listening');
+    rec.onend = () => btn?.classList.remove('listening');
     rec.start();
+  };
+  document.getElementById('mic-btn').addEventListener('click', (e) => dictateFull(e.currentTarget));
+  document.getElementById('voice-full-btn')?.addEventListener('click', (e) => dictateFull(e.currentTarget));
+  document.getElementById('voice-parse-btn')?.addEventListener('click', () => {
+    const text = document.getElementById('t-title').value.trim();
+    if (text) applyVoice(text);
+    else { voiceNote.textContent = t('voiceIosNote'); document.getElementById('t-title').focus(); }
   });
 
   document.getElementById('cancel-edit')?.addEventListener('click', () => {

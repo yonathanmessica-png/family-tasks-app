@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-15';
+const APP_VERSION = '2026-12-26-16';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -65,6 +65,8 @@ async function loadDb() {
     /* Migration récurrence/rappels flexibles : les anciennes tâches
        deviennent non récurrentes, leurs kinds deviennent les specs. */
     task.recurrence = normalizeRecurrence(task.recurrence);
+    if (!('claim' in task)) task.claim = null;
+    if (task.claim && task.claim.occurrenceDueAt !== task.dueAt) task.claim = null;
     /* Migration traduction : anciennes tâches sans statut dont le titre
        « traduit » est identique à l'original dans la mauvaise écriture
        (ex. français stocké comme hébreu après un échec d'API) → en attente
@@ -218,6 +220,10 @@ const STR = {
     taskFields: 'Titre, date et au moins un destinataire requis.', taskNotFound: 'Tâche introuvable.',
     adminDeleteTask: 'Seuls les admins (Papa et Maman) peuvent supprimer une tâche.',
     cantEditTask: 'Tu ne peux modifier que tes propres tâches. Demande à un admin pour celle-ci.', cantDoneTask: 'Seuls les destinataires peuvent cocher cette tâche.',
+    cantClaimTask: 'Seuls les destinataires peuvent dire « je m’en occupe ».', claimSingleTask: 'Cette tâche n’a qu’un destinataire, pas besoin de la prendre.',
+    alreadyClaimed: 'Cette tâche est déjà prise par {name}.', cantReleaseClaim: 'Seul celui qui s’en occupe (ou un admin) peut la libérer.',
+    adminReassignClaim: 'Seuls les admins peuvent réassigner cette tâche.', claimTitle: 'HomeFlow',
+    claimBody: (name, title) => `${title} — ${name} s’en occupe.`,
     pushIncomplete: 'Abonnement push incomplet (endpoint ou clés manquants). Réessaie « Activer les notifications ».',
     notFound: 'Introuvable.', serverError: 'Erreur serveur.',
     reminderTitle: 'HomeFlow',
@@ -236,6 +242,10 @@ const STR = {
     taskFields: 'צריך כותרת, תאריך ולפחות נמען אחד.', taskNotFound: 'המשימה לא נמצאה.',
     adminDeleteTask: 'רק מנהלים (אבא ואמא) יכולים למחוק משימה.',
     cantEditTask: 'אפשר לערוך רק משימות שיצרת. בקש ממנהל לערוך את זו.', cantDoneTask: 'רק הנמענים יכולים לסמן את המשימה הזו.',
+    cantClaimTask: 'רק הנמענים יכולים להגיד « אני מטפל בזה ».', claimSingleTask: 'למשימה הזו יש נמען אחד בלבד, אין צורך לקחת אותה.',
+    alreadyClaimed: 'המשימה הזו כבר נלקחה על ידי {name}.', cantReleaseClaim: 'רק מי שמטפל בזה (או מנהל) יכול לשחרר אותה.',
+    adminReassignClaim: 'רק מנהלים יכולים להעביר את המשימה הזו למישהו אחר.', claimTitle: 'HomeFlow',
+    claimBody: (name, title) => `${title} — ${name} מטפל/ת בזה.`,
     pushIncomplete: 'המנוי להתראות לא שלם (חסר endpoint או מפתחות). נסה שוב « הפעל התראות ».',
     notFound: 'לא נמצא.', serverError: 'שגיאת שרת.',
     reminderTitle: 'HomeFlow',
@@ -592,6 +602,7 @@ function advanceRecurringTask(task, now = Date.now(), { completed = false } = {}
   task.done = false;
   task.doneBy = null;
   delete task.doneAt;
+  task.claim = null; // « je m'en occupe » repart à zéro à chaque occurrence
   task.lastOccurrenceDueAt = previousDue;
   /* Retirer les rappels des occurrences passées/complétées, garder ceux
      de la nouvelle occurrence courante et générer la suivante. */
@@ -921,7 +932,7 @@ async function api(req, res, url) {
       translationLastAttemptAt: Date.now(),
       dueAt, startAt, recurrence, reminderSpecs,
       assigneeIds, reminders: legacy,
-      done: false, doneBy: null, createdBy: me.id, createdAt: Date.now(),
+      done: false, doneBy: null, claim: null, createdBy: me.id, createdAt: Date.now(),
     };
     ensureOccurrenceReminders(task);
     db.tasks.push(task); await saveDb();
@@ -1040,6 +1051,7 @@ async function api(req, res, url) {
       task.reminders = [];
       ensureOccurrenceReminders(task);
       if (recurrence) advanceRecurringTask(task, Date.now());
+      if (task.claim && (!assigneeIds.includes(task.claim.userId) || task.claim.occurrenceDueAt !== task.dueAt)) task.claim = null;
       task.updatedAt = Date.now();
       task.updatedBy = me.id;
       await saveDb();
@@ -1047,6 +1059,57 @@ async function api(req, res, url) {
         .filter((id) => !db.pushSubs.some((sub) => sub.userId === id))
         .map((id) => displayName(db.users.find((u) => u.id === id), lang)).filter(Boolean);
       return sendJson(res, 200, { task: taskForUser(task, lang), pushed: 0, noDeviceAssignees });
+    }
+    /* « Je m'en occupe » : tâche à plusieurs destinataires, le premier
+       qui la prend la réserve pour l'occurrence courante. Les autres
+       voient qui s'en occupe. Libération par le preneur ou un admin,
+       réassignation par un admin. Notification aux autres destinataires
+       + créateur, dans la langue de chacun. */
+    if ('claim' in body || 'claimUserId' in body) {
+      const notifyClaim = (claimer) => {
+        const targets = [...new Set([...task.assigneeIds.filter((id) => id !== claimer.id),
+          ...(task.createdBy && task.createdBy !== claimer.id ? [task.createdBy] : [])])];
+        if (!targets.length) return;
+        pushToUsers(targets, (recipient) => {
+          const l = normLang(recipient?.language);
+          const shown = (task.titles && task.titles[l]) || task.title;
+          return { title: t(l, 'claimTitle'), body: STR[l].claimBody(displayName(claimer, l), shown),
+            url: '/', tag: 'claim-' + task.id + '-' + task.dueAt };
+        }, 'je-m-en-occupe').catch((e) => console.error(e));
+      };
+      if ('claimUserId' in body) {
+        if (!isAdmin(me)) return errJson(res, 403, lang, 'adminReassignClaim');
+        if (body.claimUserId === null) {
+          task.claim = null;
+        } else {
+          const target = db.users.find((u) => u.id === body.claimUserId);
+          if (!target || !task.assigneeIds.includes(target.id)) return errJson(res, 400, lang, 'cantClaimTask');
+          task.claim = { userId: target.id, occurrenceDueAt: task.dueAt, at: Date.now(), assignedBy: me.id };
+          await saveDb(); notifyClaim(target);
+          return sendJson(res, 200, { task: taskForUser(task, lang) });
+        }
+        await saveDb();
+        return sendJson(res, 200, { task: taskForUser(task, lang) });
+      }
+      if (body.claim === true) {
+        if (!task.assigneeIds.includes(me.id)) return errJson(res, 403, lang, 'cantClaimTask');
+        if (task.assigneeIds.length < 2) return errJson(res, 400, lang, 'claimSingleTask');
+        if (task.claim && task.claim.occurrenceDueAt === task.dueAt && task.claim.userId !== me.id) {
+          const holder = db.users.find((u) => u.id === task.claim.userId);
+          return sendJson(res, 409, { error: STR[lang].alreadyClaimed.replace('{name}', displayName(holder, lang)), errorKey: 'alreadyClaimed' });
+        }
+        task.claim = { userId: me.id, occurrenceDueAt: task.dueAt, at: Date.now() };
+        await saveDb(); notifyClaim(me);
+        return sendJson(res, 200, { task: taskForUser(task, lang) });
+      }
+      if (body.claim === false) {
+        if (!task.claim) return sendJson(res, 200, { task: taskForUser(task, lang) });
+        if (task.claim.userId !== me.id && !isAdmin(me)) return errJson(res, 403, lang, 'cantReleaseClaim');
+        task.claim = null;
+        await saveDb();
+        return sendJson(res, 200, { task: taskForUser(task, lang) });
+      }
+      return errJson(res, 400, lang, 'invalidRequest');
     }
     let completedOccurrenceDueAt = null;
     if (typeof body.done === 'boolean') {
