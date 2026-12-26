@@ -50,6 +50,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('app.js : aucun bandeau traduction (réessai silencieux téléphone)', !appJs.text.includes('Traduction en attente') && appJs.text.includes('translatePendingTitlesFromPhone'));
     const stylesCss = await req('/styles.css');
     check('styles.css : icônes des boutons contraintes (plus de bouton géant)', stylesCss.text.includes('.btn svg{width:20px;height:20px'));
+    check('styles.css : je m’en occupe non réclamé = blanc neutre, réclamé par moi = bleu plein, autre = atténué',
+      stylesCss.text.includes('.action-btn.claim-btn{background:#fff')
+      && stylesCss.text.includes('.action-btn.claim-btn.on{background:var(--accent)')
+      && stylesCss.text.includes('.action-btn.claim-btn.muted{background:var(--bg)')
+      && !stylesCss.text.includes('.action-btn.claim-btn{background:var(--accent-soft)'));
     check('app.js : contrôles, aucun rappel pré-choisi + pas de texte explicatif rappels',
       !appJs.text.includes('examRemindersNote')
       && appJs.text.includes("(editing ? (editing.reminderSpecs || []) : [])")
@@ -949,6 +954,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       check('seed semaine : dates Jérusalem (dim. 27 08:00 = 06:00Z, jeu. 31 12:15 = 10:15Z)',
         state.tasks.some((t) => new Date(t.dueAt).toISOString() === '2026-12-27T06:00:00.000Z')
         && state.tasks.some((t) => new Date(t.dueAt).toISOString() === '2026-12-31T10:15:00.000Z'));
+      const { fixSeededBidiTitles } = require('./server');
+      const garbled = { tasks: [{ title: 'Devoirs de 5 : מקרא questions dans le cahier',
+        titles: { fr: 'Devoirs de 5 : מקרא questions dans le cahier', he: 'שיעורי בית במקרא: 5 שאלות במחברת' } }] };
+      check('seed מקרא : migration remet le titre FR dans le bon ordre',
+        fixSeededBidiTitles(garbled) === true
+        && garbled.tasks[0].title === 'Devoirs de מקרא : 5 questions dans le cahier'
+        && garbled.tasks[0].titles.fr === 'Devoirs de מקרא : 5 questions dans le cahier'
+        && fixSeededBidiTitles(garbled) === false);
+      const appJsBidi = fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8');
+      check('app.js : titres mixtes FR/HE isolés en bidi (<bdi> + dir=auto)',
+        appJsBidi.includes('const bidiText') && appJsBidi.includes('<bdi>')
+        && appJsBidi.includes('class="title" dir="auto">${bidiText(task.title)}')
+        && appJsBidi.includes('claim-btn on') && appJsBidi.includes('claim-btn muted'));
     }
 
     /* --- Persistance Postgres simulée (faux pool, aucun réseau) --- */

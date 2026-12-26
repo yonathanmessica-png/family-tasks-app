@@ -1,8 +1,11 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-31';
+const APP_VERSION = '2026-12-26-32';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) pour que
+   « Devoirs de מקרא : 5 questions » ne se réordonne pas à l'écran. */
+const bidiText = (v) => esc(v).replace(/[\u0590-\u05FF]+(?:[ \u0590-\u05FF]*[\u0590-\u05FF])?/g, (w) => `<bdi>${w}</bdi>`);
 
 const STR = {
   fr: {
@@ -856,7 +859,7 @@ function taskCardHtml(task, occurrenceDueAt) {
   const multi = task.assigneeIds.length > 1;
   return `<div class="card task ${task.done ? 'done' : ''} ${overdue ? 'overdue' : ''}">
     <div class="task-main">
-      <div class="title">${esc(task.title)}</div>
+      <div class="title" dir="auto">${bidiText(task.title)}</div>
       <div class="task-meta">
         <span class="pill"><span class="avatar-stack">${assignees.map((u) => avatar(u, true)).join('')}</span>${esc(names)}</span>
         <span class="pill ${overdue ? 'overdue' : 'when'}">${icon('cal')}${esc(recur && dueAt === task.dueAt ? t('nextOccurrence', { when: dayLabel(dueAt) }) : dayLabel(dueAt))}${overdue ? ' · ' + esc(t('overdue')) : ''}</span>
@@ -869,6 +872,8 @@ function taskCardHtml(task, occurrenceDueAt) {
     <div class="task-actions">
       ${(isAdmin() || task.assigneeIds.includes(me.id)) ? `<button class="action-btn done-btn ${task.done ? 'on' : ''}" data-done="${task.id}">${icon('check')}${esc(task.done ? t('notDoneBtn') : t('doneBtn'))}</button>` : ''}
       ${multi && !task.done && !claimer && task.assigneeIds.includes(me.id) ? `<button class="action-btn claim-btn" data-claim="${task.id}">🙋 ${esc(t('claimBtn'))}</button>` : ''}
+      ${multi && !task.done && claimer && claimer.id === me.id ? `<button class="action-btn claim-btn on" disabled>✓ ${esc(t('claimBtn'))}</button>` : ''}
+      ${multi && !task.done && claimer && claimer.id !== me.id ? `<button class="action-btn claim-btn muted" disabled>${avatar(claimer, true)}${esc(t('claimedBy', { name: displayName(claimer) }))}</button>` : ''}
       ${multi && !task.done && claimer && (claimer.id === me.id || isAdmin()) ? `<button class="action-btn" data-claim-release="${task.id}">${esc(t('claimRelease'))}</button>` : ''}
       ${multi && !task.done && isAdmin() ? `<select class="claim-assign" data-claim-assign="${task.id}" aria-label="${esc(t('claimAssign'))}">
         <option value="">${esc(t('claimAssign'))}</option>
@@ -981,7 +986,7 @@ function calDayCardHtml(day, items, fmtDay, todayStr) {
       const time = new Date(occ).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
       return `<button type="button" class="cal-item ${task.done && occ === task.dueAt ? 'done' : ''}" data-cal-task="${task.id}" data-cal-occ="${occ}">
         <span class="cal-time">${esc(time)}</span>
-        <span class="cal-item-main"><span class="cal-item-title">${esc(task.title)}</span>
+        <span class="cal-item-main"><span class="cal-item-title" dir="auto">${bidiText(task.title)}</span>
         <span class="cal-item-who"><span class="avatar-stack">${assignees.map((u) => avatar(u, true)).join('')}</span>${esc(assignees.map((u) => displayName(u)).join(', '))}${claimer && task.assigneeIds.length > 1 ? ' · 🙋 ' + esc(displayName(claimer)) : ''}</span></span>
       </button>`;
     }).join('')}
@@ -1093,7 +1098,7 @@ function shopItemHtml(item) {
   return `<div class="shop-item ${item.bought ? 'bought' : ''}">
     <button type="button" class="shop-check ${item.bought ? 'on' : ''}" data-shop-toggle="${item.id}" aria-label="${esc(item.name)}">${item.bought ? icon('check') : ''}</button>
     <div class="shop-main">
-      <div class="shop-name">${esc(item.name)}${item.quantity ? ` <span class="pill">${esc(item.quantity)}</span>` : ''}</div>
+      <div class="shop-name" dir="auto">${bidiText(item.name)}${item.quantity ? ` <span class="pill">${esc(item.quantity)}</span>` : ''}</div>
       <div class="shop-meta">${adder ? avatar(adder, true) + esc(t('shopAddedBy', { name: displayName(adder) })) : ''}${item.bought && buyer ? ' · ' + esc(t('shopBoughtBy', { name: displayName(buyer) })) : ''}</div>
     </div>
     ${canDelete ? `<button type="button" class="iconbtn" data-shop-delete="${item.id}" aria-label="${esc(t('delete'))}">${icon('trash')}</button>` : ''}
@@ -1213,7 +1218,7 @@ function examCardHtml(exam) {
   const canEdit = isAdmin() || exam.createdBy === me.id;
   return `<div class="card task exam-card ${d < 0 ? 'done' : ''} ${d === 0 || d === 1 ? 'exam-soon' : ''}">
     <div class="task-main">
-      <div class="title">${esc(exam.type === 'homework' ? t('examTypeHomework') : t('examTypeExam'))} · ${esc(exam.subject)}</div>
+      <div class="title" dir="auto">${esc(exam.type === 'homework' ? t('examTypeHomework') : t('examTypeExam'))} · ${bidiText(exam.subject)}</div>
       <div class="task-meta">
         <span class="pill">${child ? avatar(child, true) : ''}${esc(child ? displayName(child) : '')}</span>
         <span class="pill when">${icon('cal')}${esc(whenCap)}${exam.time ? ' · ' + esc(exam.time) : ''}</span>

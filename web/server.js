@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-31';
+const APP_VERSION = '2026-12-26-32';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -50,6 +50,7 @@ async function loadDb() {
   restoreOwnerAdmin(db);
   ensureAdminExists(db);
   seedWeekEllaYair(db);
+  fixSeededBidiTitles(db);
   for (const [k, v] of Object.entries(db.translations || {})) {
     const parts = k.split('|');
     if (parts.length >= 3) db.translations[k] = correctTranslation(v, parts.slice(2).join('|'), parts[0], parts[1]);
@@ -968,6 +969,26 @@ function seedWeekEllaYair(state, now = Date.now()) {
   return true;
 }
 
+
+/* Titre seed מקרא : corriger une éventuelle forme réordonnée stockée
+   (« Devoirs de 5 : מקרא questions… ») vers l'ordre logique. */
+function fixSeededBidiTitles(state) {
+  let changed = false;
+  for (const task of state?.tasks || []) {
+    const fix = (v) => typeof v === 'string'
+      ? v.replace('Devoirs de 5 : מקרא questions dans le cahier',
+          'Devoirs de מקרא : 5 questions dans le cahier') : v;
+    for (const key of ['title']) {
+      const f = fix(task[key]); if (f !== task[key]) { task[key] = f; changed = true; }
+    }
+    if (task.titles) for (const l of ['fr', 'he']) {
+      const f = fix(task.titles[l]); if (f !== task.titles[l]) { task.titles[l] = f; changed = true; }
+    }
+  }
+  if (changed) console.log('[migration] titre seed מקרא remis dans le bon ordre.');
+  return changed;
+}
+
 function examForUser(exam, lang) {
   const subjects = exam.subjects || { fr: exam.subject, he: exam.subject };
   return { ...exam, subject: subjects[normLang(lang)] || exam.subject,
@@ -1774,4 +1795,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY };
+module.exports = { lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, fixSeededBidiTitles };
