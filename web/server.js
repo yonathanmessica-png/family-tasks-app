@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-81';
+const APP_VERSION = '2026-12-26-82';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -152,7 +152,26 @@ function normName(name) {
 function knownOrder(u) { const v = FAMILY_ORDER[normName(u.name)]; return v === undefined ? null : v; }
 function knownColor(u) { return FAMILY_COLORS[normName(u.name)] || null; }
 function knownNames(u) { return FAMILY_NAMES[normName(u.name)] || FAMILY_NAMES[normName(u.nameFr)] || null; }
-function displayName(u, lang) { if (!u) return ''; const k=knownNames(u); return (lang==='he' ? (u.nameHe||k?.he) : (u.nameFr||k?.fr)) || u.name; }
+function isNamedUser(u, latin, hebrew) {
+  if (!u) return false;
+  const names = [u.username, u.name, u.nameFr].map(normName);
+  return names.some((n) => latin.includes(n)) || hebrew.includes(u.nameHe) || hebrew.includes(u.name);
+}
+const isFatherUser = (u) => isNamedUser(u, ['yonathan','yonatan','jonathan'], ['יונתן']);
+const isMotherUser = (u) => isNamedUser(u, ['deborah'], ['דבורה']);
+const isChildViewer = (u) => isNamedUser(u, ['yair','ella','liroy'], ['יאיר','אלה','לירוי']);
+/* Noms selon le destinataire/spectateur (יונתן 2026-12-26 21:21) :
+   Ella/Yair voient אבא/אמא (Papa/Maman en français) dans les
+   notifications et avertissements ; Yonathan/Deborah voient les
+   vrais prénoms. Sans viewer, vrai prénom. */
+function displayName(u, lang, viewer) {
+  if (!u) return '';
+  if (isChildViewer(viewer)) {
+    if (isFatherUser(u)) return lang === 'he' ? 'אבא' : 'Papa';
+    if (isMotherUser(u)) return lang === 'he' ? 'אמא' : 'Maman';
+  }
+  const k=knownNames(u); return (lang==='he' ? (u.nameHe||k?.he) : (u.nameFr||k?.fr)) || u.name;
+}
 /* Filet de sécurité : si plus aucun admin n'existe (rétrogradation
    accidentelle), la famille serait verrouillée hors de l'onglet
    Famille (membres, photos, rôles). On promeut le compte le plus
@@ -335,9 +354,9 @@ const STR = {
     locChildOnly: 'Seuls Ella et Yair peuvent partager leur position.',
     locTargetOnly: 'On peut demander la position seulement à Ella ou Yair.',
     locInvalid: 'Position invalide. Réessaie dehors ou près d’une fenêtre.',
-    locNoRequest: 'Tu peux partager ta position seulement quand Papa ou Maman te le demande.',
+    locNoRequest: 'Tu peux partager ta position seulement quand Papa et Maman te le demandent.',
     locTitle: 'HomeFlow — Localisation',
-    locRequestBody: (name) => `${name} te demande où tu es. Ouvre HomeFlow et appuie sur « Partager ma position ».`,
+    locRequestBody: () => 'Papa et Maman te demandent où tu es. Ouvre HomeFlow et appuie sur « Partager ma position ».',
     locSharedBody: (name) => `${name} a partagé sa position. Ouvre HomeFlow pour la voir sur la carte.`,
     weatherTitle: 'HomeFlow — Pluie aujourd’hui',
     weatherBody: 'Il va pleuvoir aujourd’hui à Tel Aviv. Prends un parapluie !',
@@ -387,9 +406,9 @@ const STR = {
     locChildOnly: 'רק אלה ויאיר יכולים לשתף את המיקום שלהם.',
     locTargetOnly: 'אפשר לבקש מיקום רק מאלה או מיאיר.',
     locInvalid: 'מיקום לא תקין. נסה שוב בחוץ או ליד חלון.',
-    locNoRequest: 'אפשר לשתף את המיקום רק כשאבא או אמא מבקשים.',
+    locNoRequest: 'אפשר לשתף את המיקום רק כשאבא ואמא מבקשים.',
     locTitle: 'HomeFlow — מיקום',
-    locRequestBody: (name) => `${name} שואל/ת איפה אתה/את. פתח/י את HomeFlow ולחץ/י על « שתף את המיקום שלי ».`,
+    locRequestBody: () => 'אבא ואמא שואלים איפה אתה/את. פתח/י את HomeFlow ולחץ/י על « שתף את המיקום שלי ».',
     locSharedBody: (name) => `${name} שיתף/ה את המיקום. פתח/י את HomeFlow כדי לראות אותו על המפה.`,
     weatherTitle: 'HomeFlow — גשם היום',
     weatherBody: 'היום צפוי גשם בתל אביב. קח/י מטרייה!',
@@ -960,7 +979,7 @@ function taskPayload(task, kind, occurrenceDueAt = task.dueAt) {
   return (recipient) => {
     const lang = normLang(recipient?.language);
     const names = task.assigneeIds
-      .map((id) => displayName(db.users.find((u) => u.id === id), lang)).filter(Boolean).join(', ');
+      .map((id) => displayName(db.users.find((u) => u.id === id), lang, recipient)).filter(Boolean).join(', ');
     const when = new Date(occurrenceDueAt).toLocaleString(lang === 'he' ? 'he-IL' : 'fr-FR', {
       weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
       timeZone: 'Asia/Jerusalem',
@@ -1281,7 +1300,7 @@ function examPayload(exam, reminder) {
     const subject = (exam.subjects && exam.subjects[l]) || exam.subject;
     return { title: t(l, 'examTitle'),
       body: STR[l].examReminderBody(STR[l].examTypeNames[exam.type] || exam.type, subject,
-        displayName(child, l), when, STR[l].examInDays(reminder.days)),
+        displayName(child, l, recipient), when, STR[l].examInDays(reminder.days)),
       url: '/', tag: 'exam-' + exam.id + '-' + reminder.kind };
   };
 }
@@ -1462,7 +1481,7 @@ async function checkHomeworkLateAlert(now = Date.now()) {
         const child = db.users.find((u) => u.id === exam.childId);
         const subject = (exam.subjects && exam.subjects[l]) || exam.subject;
         return { title: t(l, 'lateHomeworkTitle'),
-          body: STR[l].lateHomeworkBody(displayName(child, l), subject, STR[l].lateHomeworkWhen(days)),
+          body: STR[l].lateHomeworkBody(displayName(child, l, recipient), subject, STR[l].lateHomeworkWhen(days)),
           url: '/', tag: 'homework-late-' + exam.id + '-' + dateKey };
       }, 'alerte-retard-devoir');
       const attempts = (state.attempts || 0) + 1;
@@ -1820,7 +1839,7 @@ async function api(req, res, url) {
        On signale juste, sans envoyer, les destinataires sans appareil. */
     const noDeviceAssignees = assigneeIds
       .filter((id) => !db.pushSubs.some((sub) => sub.userId === id))
-      .map((id) => displayName(db.users.find((u) => u.id === id), lang)).filter(Boolean);
+      .map((id) => displayName(db.users.find((u) => u.id === id), lang, me)).filter(Boolean);
     return sendJson(res, 201, { task: taskForUser(task, lang), pushed: 0, noDeviceAssignees });
   }
   const transMatch = /^\/api\/tasks\/([^/]+)\/translation$/.exec(p);
@@ -1936,7 +1955,7 @@ async function api(req, res, url) {
       await saveDb();
       const noDeviceAssignees = assigneeIds
         .filter((id) => !db.pushSubs.some((sub) => sub.userId === id))
-        .map((id) => displayName(db.users.find((u) => u.id === id), lang)).filter(Boolean);
+        .map((id) => displayName(db.users.find((u) => u.id === id), lang, me)).filter(Boolean);
       return sendJson(res, 200, { task: taskForUser(task, lang), pushed: 0, noDeviceAssignees });
     }
     /* « Je m'en occupe » : tâche à plusieurs destinataires, le premier
@@ -1952,7 +1971,7 @@ async function api(req, res, url) {
         pushToUsers(targets, (recipient) => {
           const l = normLang(recipient?.language);
           const shown = (task.titles && task.titles[l]) || task.title;
-          return { title: t(l, 'claimTitle'), body: STR[l].claimBody(displayName(claimer, l), shown),
+          return { title: t(l, 'claimTitle'), body: STR[l].claimBody(displayName(claimer, l, recipient), shown),
             url: '/', tag: 'claim-' + task.id + '-' + task.dueAt };
         }, 'je-m-en-occupe').catch((e) => console.error(e));
       };
@@ -1979,7 +1998,7 @@ async function api(req, res, url) {
         if (task.assigneeIds.length < 2) return errJson(res, 400, lang, 'claimSingleTask');
         if (task.claim && task.claim.occurrenceDueAt === task.dueAt && task.claim.userId !== me.id) {
           const holder = db.users.find((u) => u.id === task.claim.userId);
-          return sendJson(res, 409, { error: STR[lang].alreadyClaimed.replace('{name}', displayName(holder, lang)), errorKey: 'alreadyClaimed' });
+          return sendJson(res, 409, { error: STR[lang].alreadyClaimed.replace('{name}', displayName(holder, lang, me)), errorKey: 'alreadyClaimed' });
         }
         task.claim = { userId: me.id, occurrenceDueAt: task.dueAt, at: Date.now() };
         await saveDb(); notifyClaim(me);
@@ -2006,7 +2025,7 @@ async function api(req, res, url) {
         const admins = db.users.filter((u) => isAdmin(u) && u.id !== me.id).map((u) => u.id);
         pushToUsers([...new Set([...others, ...admins])],
           (recipient) => { const l = normLang(recipient?.language);
-            return { title: t(l, 'doneTitle'), body: `${(task.titles && task.titles[l]) || task.title} — ${STR[l].doneBy(displayName(me,l))}`, url: '/', tag: 'task-' + task.id + '-' + completedOccurrenceDueAt }; }, 'tache-faite')
+            return { title: t(l, 'doneTitle'), body: `${(task.titles && task.titles[l]) || task.title} — ${STR[l].doneBy(displayName(me, l, recipient))}`, url: '/', tag: 'task-' + task.id + '-' + completedOccurrenceDueAt }; }, 'tache-faite')
           .catch((e) => console.error(e));
         /* Récurrente : « fait » complète l'occurrence courante et programme
            automatiquement la suivante, pas toute la série. */
@@ -2066,7 +2085,7 @@ async function api(req, res, url) {
         const shown = (item.names && item.names[l]) || item.name;
         const label = item.quantity ? `${shown} (${item.quantity})` : shown;
         return { title: t(l, 'shoppingAddedTitle'),
-          body: STR[l].shoppingAddedBody(displayName(me, l), label, STR[l].storeNames[item.store] || item.store),
+          body: STR[l].shoppingAddedBody(displayName(me, l, recipient), label, STR[l].storeNames[item.store] || item.store),
           url: '/', tag: 'courses-' + item.id };
       }, 'courses-ajout').catch((e) => console.error('courses push', e.message));
     }
@@ -2195,7 +2214,7 @@ async function api(req, res, url) {
         pushToUsers(targets, (recipient) => { const l = normLang(recipient?.language);
           const subject = (exam.subjects && exam.subjects[l]) || exam.subject;
           return { title: t(l, 'doneTitle'),
-            body: `${STR[l].examTypeNames[exam.type] || exam.type} · ${subject} — ${STR[l].doneBy(displayName(me, l))}`,
+            body: `${STR[l].examTypeNames[exam.type] || exam.type} · ${subject} — ${STR[l].doneBy(displayName(me, l, recipient))}`,
             url: '/', tag: 'exam-done-' + exam.id }; }, 'controle-fait').catch((e) => console.error(e));
       }
       return sendJson(res, 200, { exam: examForUser(exam, lang) });
@@ -2267,7 +2286,7 @@ async function api(req, res, url) {
     await saveDb();
     const result = await pushToUsers([target.id], (recipient) => {
       const l = normLang(recipient?.language);
-      return { title: t(l, 'locTitle'), body: STR[l].locRequestBody(displayName(me, l)),
+      return { title: t(l, 'locTitle'), body: STR[l].locRequestBody(),
         url: '/?tab=localisation', tag: 'location-request-' + target.id };
     }, 'localisation-demande').catch((e) => ({ sent: 0, devices: 0, error: e.message }));
     return sendJson(res, 200, { ok: true, request, pushed: result.sent || 0, devices: result.devices || 0 });
@@ -2292,7 +2311,7 @@ async function api(req, res, url) {
     const adminIds = db.users.filter((u) => isAdmin(u)).map((u) => u.id);
     pushToUsers(adminIds, (recipient) => {
       const l = normLang(recipient?.language);
-      return { title: t(l, 'locTitle'), body: STR[l].locSharedBody(displayName(me, l)),
+      return { title: t(l, 'locTitle'), body: STR[l].locSharedBody(displayName(me, l, recipient)),
         url: '/?tab=localisation', tag: 'location-shared-' + me.id };
     }, 'localisation-partagee').catch((e) => console.error('location push', e.message));
     return sendJson(res, 200, { ok: true, position });

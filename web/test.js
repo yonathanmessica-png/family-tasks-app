@@ -319,6 +319,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes('navigator.geolocation.getCurrentPosition')
       && appJs.text.includes('google.com/maps/search')
       && appJs.text.includes("data-tab=\"localisation\"") && appJs.text.includes("from ? `<p class=\"loc-request-from\""));
+    check('localisation : demande signée אבא ואמא / Papa et Maman, jamais Yonathan ou Deborah (push + UI)',
+      appJs.text.includes("locRequestFrom: 'Papa et Maman te demandent où tu es.'")
+      && appJs.text.includes("locRequestFrom: 'אבא ואמא שואלים איפה אתה/את.'")
+      && !appJs.text.includes("locRequestFrom: '{name}")
+      && serverJsPush.includes("locRequestBody: () => 'Papa et Maman te demandent où tu es.")
+      && serverJsPush.includes("locRequestBody: () => 'אבא ואמא שואלים איפה אתה/את.")
+      && !serverJsPush.includes('locRequestBody(displayName'));
     check('styles : icône de titre Position petite, jamais géante',
       stylesNav.text.includes('h2>svg{width:22px;height:22px;flex:0 0 auto'));
 
@@ -1249,6 +1256,42 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('courses : toujours partagées en famille (Yair voit l’article d’Ella)',
       shopShared.status === 201 && yairShop.json.items.some((i) => i.id === shopShared.json.item.id));
     if (shopShared.json.item) await req('/api/shopping/' + shopShared.json.item.id, { method: 'DELETE', token: adminToken });
+    /* Noms selon le spectateur (יונתן 21:21) : Ella/Yair voient
+       אבא/אמא (Papa/Maman), Yonathan/Deborah voient les vrais prénoms.
+       Vérifié en vrai via l'avertissement « sans appareil » à la
+       création d'une tâche pour les parents, + textes client/serveur. */
+    const yonVis = await req('/api/users', { method: 'POST', token: adminToken,
+      body: { name: 'Yonathan', username: 'yonathan-vis', password: 'secret7', role: 'admin' } });
+    const yonVisId = yonVis.json.user.id;
+    const nameTask = async (token) => req('/api/tasks', { method: 'POST', token,
+      body: { title: 'Noms parents test', dueAt: visDue, reminderSpecs: [], assigneeIds: [yonVisId, debVisId] } });
+    const nameByElla = await nameTask(ellaShopToken);
+    check('noms : Ella voit Papa/Maman (pas Yonathan/Deborah)',
+      nameByElla.json.noDeviceAssignees.includes('Papa') && nameByElla.json.noDeviceAssignees.includes('Maman')
+      && !nameByElla.json.noDeviceAssignees.includes('Yonathan') && !nameByElla.json.noDeviceAssignees.includes('Deborah'),
+      JSON.stringify(nameByElla.json.noDeviceAssignees));
+    const nameByYair = await nameTask(yairToken);
+    check('noms : Yair voit אבא/אמא (pas יונתן/דבורה)',
+      nameByYair.json.noDeviceAssignees.includes('אבא') && nameByYair.json.noDeviceAssignees.includes('אמא')
+      && !nameByYair.json.noDeviceAssignees.includes('יונתן') && !nameByYair.json.noDeviceAssignees.includes('דבורה'),
+      JSON.stringify(nameByYair.json.noDeviceAssignees));
+    const nameByParent = await nameTask(adminToken);
+    check('noms : parent voit Yonathan/Deborah normalement',
+      nameByParent.json.noDeviceAssignees.includes('Yonathan') && nameByParent.json.noDeviceAssignees.includes('Deborah'),
+      JSON.stringify(nameByParent.json.noDeviceAssignees));
+    for (const r of [nameByElla, nameByYair, nameByParent]) {
+      if (r.json.task) await req('/api/tasks/' + r.json.task.id, { method: 'DELETE', token: adminToken });
+    }
+    await req('/api/users/' + yonVisId, { method: 'DELETE', token: adminToken });
+    check('noms client : displayName selon spectateur + vrais noms en gestion admin',
+      appJsPush.includes('isChildViewer') && appJsPush.includes("lang === 'he' ? 'אבא' : 'Papa'")
+      && appJsPush.includes("lang === 'he' ? 'אמא' : 'Maman'")
+      && appJsPush.includes('realDisplayName(u)') && appJsPush.includes('avatar(u, false, true)'));
+    check('noms serveur : notifications selon destinataire (tâches, claim, fait, courses, contrôles, localisation)',
+      serverJsPush.includes('function displayName(u, lang, viewer)')
+      && serverJsPush.includes('displayName(claimer, l, recipient)')
+      && serverJsPush.includes('displayName(me, l, recipient)')
+      && serverJsPush.includes('lang, recipient)'));
     for (const t of [tEllaOnly, tYairOnly, tFamily, tParents]) {
       await req('/api/tasks/' + t.id, { method: 'DELETE', token: adminToken });
     }

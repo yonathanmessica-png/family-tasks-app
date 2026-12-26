@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-81';
+const APP_VERSION = '2026-12-26-82';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -59,7 +59,7 @@ const STR = {
     locNever: 'Aucune position partagée pour le moment.',
     locSharedAt: 'Partagée le {when}', locAccuracy: 'Précision : environ {n} m',
     locOpenMap: 'Ouvrir sur la carte', locWaiting: 'En attente de sa réponse…',
-    locRequestFrom: '{name} te demande où tu es.',
+    locRequestFrom: 'Papa et Maman te demandent où tu es.',
     locShareBtn: 'Partager ma position', locSharing: 'Localisation en cours…',
     locSharedOk: 'Position partagée. Papa et Maman peuvent la voir dans HomeFlow.',
     locMyLast: 'Ta dernière position partagée : {when}',
@@ -236,7 +236,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     locNever: 'עוד לא שותף מיקום.',
     locSharedAt: 'שותף ב{when}', locAccuracy: 'דיוק: כ-{n} מטר',
     locOpenMap: 'פתח במפה', locWaiting: 'מחכה לתשובה…',
-    locRequestFrom: '{name} שואל/ת איפה אתה/את.',
+    locRequestFrom: 'אבא ואמא שואלים איפה אתה/את.',
     locShareBtn: 'שתף את המיקום שלי', locSharing: 'מאתר מיקום…',
     locSharedOk: 'המיקום שותף. אבא ואמא יכולים לראות אותו ב-HomeFlow.',
     locMyLast: 'המיקום האחרון ששיתפת: {when}',
@@ -474,12 +474,35 @@ const ICONS = {
 const icon = (name) => ICONS[name] || '';
 const emptyArt = `<svg class="art" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="#fffbe0"/><path d="M30 52 60 28l30 24" fill="none" stroke="#fd0000" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 72 60 48l30 24" fill="none" stroke="#fee400" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 92 60 68l30 24" fill="none" stroke="#00e147" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-const KNOWN_NAMES = { yonathan:['Yonathan','יונתן'], yonatan:['Yonathan','יונתן'], jonathan:['Yonathan','יונתן'], deborah:['Deborah','דבורה'], yair:['Yair','יאיר'], ella:['Ella','אלה'] };
-function displayName(u) { if (!u) return ''; const k = KNOWN_NAMES[String(u.name||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')]; return (lang==='he' ? (u.nameHe || k?.[1]) : (u.nameFr || k?.[0])) || u.name; }
-function avatar(u, sm) {
+const KNOWN_NAMES = { yonathan:['Yonathan','יונתן'], yonatan:['Yonathan','יונתן'], jonathan:['Yonathan','יונתן'], deborah:['Deborah','דבורה'], yair:['Yair','יאיר'], ella:['Ella','אלה'], liroy:['Liroy','לירוי'] };
+/* Noms selon le spectateur (יונתן 2026-12-26 21:21) : Ella et Yair
+   (et לירוי) voient אבא/אמא, Papa/Maman en français, partout dans
+   l'appli. Yonathan et Deborah voient leurs vrais prénoms. La gestion
+   admin des membres garde les vrais noms (realDisplayName + champs
+   d'édition inchangés). */
+const normKey = (n) => String(n || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function isNamedUser(u, latin, hebrew) {
+  if (!u) return false;
+  const names = [u.username, u.name, u.nameFr].map(normKey);
+  return names.some((n) => latin.includes(n)) || hebrew.includes(u.nameHe) || hebrew.includes(u.name);
+}
+const isFatherUser = (u) => isNamedUser(u, ['yonathan','yonatan','jonathan'], ['יונתן']);
+const isMotherUser = (u) => isNamedUser(u, ['deborah'], ['דבורה']);
+const isChildViewer = () => isNamedUser(me, ['yair','ella','liroy'], ['יאיר','אלה','לירוי']);
+function realDisplayName(u) { if (!u) return ''; const k = KNOWN_NAMES[normKey(u.name)] || KNOWN_NAMES[normKey(u.nameFr)]; return (lang==='he' ? (u.nameHe || k?.[1]) : (u.nameFr || k?.[0])) || u.name; }
+function displayName(u) {
   if (!u) return '';
-  if (u.photo) return `<span class="avatar ${sm ? 'sm' : ''} has-photo"><img src="${esc(u.photo)}" alt="${esc(displayName(u))}"></span>`;
-  return `<span class="avatar ${sm ? 'sm' : ''}" style="background:${esc(u.color)}">${esc(displayName(u).trim().charAt(0).toUpperCase())}</span>`;
+  if (isChildViewer()) {
+    if (isFatherUser(u)) return lang === 'he' ? 'אבא' : 'Papa';
+    if (isMotherUser(u)) return lang === 'he' ? 'אמא' : 'Maman';
+  }
+  return realDisplayName(u);
+}
+function avatar(u, sm, real) {
+  if (!u) return '';
+  const shown = real ? realDisplayName(u) : displayName(u);
+  if (u.photo) return `<span class="avatar ${sm ? 'sm' : ''} has-photo"><img src="${esc(u.photo)}" alt="${esc(shown)}"></span>`;
+  return `<span class="avatar ${sm ? 'sm' : ''}" style="background:${esc(u.color)}">${esc(shown.trim().charAt(0).toUpperCase())}</span>`;
 }
 /* Même petit cercle que les photos des membres, avec l'icône famille. */
 function familyAvatar() {
@@ -1613,10 +1636,10 @@ function renderLocation() {
     return;
   }
   const mine = locations.find((l) => l.userId === me.id) || {};
-  const from = mine.pendingRequest ? userById(mine.pendingRequest.fromId) : null;
+  const from = mine.pendingRequest || null;
   el.innerHTML = `<h2>${icon('pin')} ${t('locationTitle')}</h2>
     <div class="card loc-card">
-      ${from ? `<p class="loc-request-from">${esc(t('locRequestFrom', { name: displayName(from) }))}</p>` : ''}
+      ${from ? `<p class="loc-request-from">${esc(t('locRequestFrom'))}</p>` : ''}
       <button class="btn" id="loc-share">${icon('pin')} ${t('locShareBtn')}</button>
       ${mine.position ? `<p class="meta" style="margin-top:12px">${t('locMyLast', { when: locWhen(mine.position.at) })}</p>
       <div class="task-actions"><button class="action-btn danger" id="loc-delete">${t('locDeleteMine')}</button></div>` : ''}
@@ -2015,8 +2038,8 @@ function renderFamily() {
     <h3 class="shop-store-title">${esc(t('membersPhotosTitle'))}</h3>
     ${users.map((u) => `<div class="card member">
       <div class="member-main">
-        ${avatar(u)}
-        <div class="grow"><div class="name">${esc(displayName(u))} ${u.id === me.id ? t('you') : ''}</div>
+        ${avatar(u, false, true)}
+        <div class="grow"><div class="name">${esc(realDisplayName(u))} ${u.id === me.id ? t('you') : ''}</div>
         <div class="user" dir="ltr">@${esc(u.username)}</div>
         <div data-diag="${u.id}">${pushDiagHtml(u)}</div></div>
       </div>
@@ -2045,7 +2068,7 @@ function renderFamily() {
   el.querySelectorAll('[data-role]').forEach((b) => b.addEventListener('click', async () => {
     const [id, role] = b.dataset.role.split(':');
     const target = userById(id);
-    if (target && target.role !== role && !confirm(t('confirmRoleChange', { name: displayName(target) }))) return;
+    if (target && target.role !== role && !confirm(t('confirmRoleChange', { name: realDisplayName(target) }))) return;
     try { await api('/api/users/' + id, { method: 'PATCH', body: { role } }); await refresh(); render(); }
     catch (err) { setMsg('err', err.message); render(); }
   }));
