@@ -56,13 +56,22 @@ async function loadDb() {
      créé la tâche ou celui du serveur (UTC sur Render). */
   let recomputed = 0;
   for (const task of db.tasks) {
-    if (task.done) continue;
-    for (const r of task.reminders || []) {
+    /* Migration récurrence/rappels flexibles : les anciennes tâches
+       deviennent non récurrentes, leurs kinds deviennent les specs. */
+    task.recurrence = normalizeRecurrence(task.recurrence);
+    if (!Array.isArray(task.reminderSpecs)) {
+      task.reminderSpecs = normalizeReminderSpecs(task.reminders);
+    }
+    task.reminders = Array.isArray(task.reminders) ? task.reminders : [];
+    for (const r of task.reminders) if (!r.occurrenceDueAt) r.occurrenceDueAt = task.dueAt;
+    if (task.done && !task.recurrence) continue;
+    for (const r of task.reminders) {
       if (!r.sent && REMINDER_KINDS.includes(r.kind)) {
-        const at = reminderInstant(task.dueAt, r.kind);
+        const at = reminderInstant(r.occurrenceDueAt || task.dueAt, r.kind);
         if (at && at !== r.at) { r.at = at; recomputed++; }
       }
     }
+    if (task.recurrence) ensureOccurrenceReminders(task);
   }
   if (recomputed) console.log(`Rappels recalculés en heure d'Israël : ${recomputed}.`);
   await saveDb();
@@ -121,7 +130,7 @@ const STR = {
     adminDeleteTask: 'Seuls les admins (Papa et Maman) peuvent supprimer une tâche.',
     pushIncomplete: 'Abonnement push incomplet (endpoint ou clés manquants). Réessaie « Activer les notifications ».',
     notFound: 'Introuvable.', serverError: 'Erreur serveur.',
-    reminderTitle: '🔔 Rappel famille', newTaskTitle: '📋 Nouvelle tâche famille',
+    reminderTitle: '🔔 Rappel famille',
     doneTitle: '✅ Tâche faite', testTitle: '🔔 Test famille',
     testBody: 'Les notifications marchent sur cet appareil. 🎉',
     forNames: (names) => `pour ${names || 'la famille'}`,
@@ -138,7 +147,7 @@ const STR = {
     adminDeleteTask: 'רק מנהלים (אבא ואמא) יכולים למחוק משימה.',
     pushIncomplete: 'המנוי להתראות לא שלם (חסר endpoint או מפתחות). נסה שוב « הפעל התראות ».',
     notFound: 'לא נמצא.', serverError: 'שגיאת שרת.',
-    reminderTitle: '🔔 תזכורת משפחתית', newTaskTitle: '📋 משימה משפחתית חדשה',
+    reminderTitle: '🔔 תזכורת משפחתית',
     doneTitle: '✅ המשימה בוצעה', testTitle: '🔔 בדיקת התראות',
     testBody: 'ההתראות עובדות במכשיר הזה. 🎉',
     forNames: (names) => `עבור ${names || 'המשפחה'}`,
@@ -213,7 +222,12 @@ function taskForUser(task, lang) {
    si le téléphone créateur est dans un autre fuseau. Le client envoie le
    type de rappel ; le serveur recalcule l'instant exact. */
 const FAMILY_TZ = 'Asia/Jerusalem';
-const REMINDER_KINDS = ['veille', 'matin', 'heure'];
+/* Rappels anticipés flexibles : à l'heure même, 10/15/20/30 min avant,
+   1 h avant, veille 20 h, matin 7 h. Multi-sélection possible.
+   Aucune notification n'est envoyée à la création de la tâche :
+   seuls ces rappels (et test / tâche faite) partent. */
+const REMINDER_KINDS = ['exact', 'm10', 'm15', 'm20', 'm30', 'heure', 'veille', 'matin'];
+const REMINDER_OFFSET_MIN = { exact: 0, m10: 10, m15: 15, m20: 20, m30: 30, heure: 60 };
 const tzFmt = new Intl.DateTimeFormat('en-CA', {
   timeZone: FAMILY_TZ, year: 'numeric', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
@@ -237,25 +251,189 @@ function jerusalemInstant(year, month, day, hour, minute = 0) {
 }
 function reminderInstant(dueAt, kind) {
   if (!Number(dueAt)) return null;
-  if (kind === 'heure') return Number(dueAt) - 3600000;
+  if (kind in REMINDER_OFFSET_MIN) return Number(dueAt) - REMINDER_OFFSET_MIN[kind] * 60000;
   const p = tzParts(Number(dueAt));
-  if (kind === 'matin') return jerusalemInstant(p.year, p.month, p.day, 7, 0);
+  if (kind === 'matin') {
+    const at = jerusalemInstant(p.year, p.month, p.day, 7, 0);
+    return at < Number(dueAt) ? at : null; // pas de « matin 7 h » après l'heure de la tâche
+  }
   if (kind === 'veille') {
     const prev = new Date(Date.UTC(p.year, p.month - 1, p.day) - 86400000);
     return jerusalemInstant(prev.getUTCFullYear(), prev.getUTCMonth() + 1, prev.getUTCDate(), 20, 0);
   }
   return null;
 }
-function normalizeReminders(reminders, dueAt) {
-  return (Array.isArray(reminders) ? reminders : [])
-    .map((r) => {
-      const kind = String(r?.kind || 'rappel');
-      /* Types connus : instant recalculé côté serveur en heure d'Israël,
-         on ignore l'instant envoyé par le téléphone. */
-      const at = REMINDER_KINDS.includes(kind) ? reminderInstant(dueAt, kind) : Number(r?.at);
-      return at > 0 ? { kind, at, sent: false, attempts: 0 } : null;
+/* Types de rappel demandés : accepte [{kind}, …] (ancien et nouveau client)
+   ou une simple liste de kinds. Types inconnus ignorés, doublons retirés. */
+function normalizeReminderSpecs(reminders) {
+  const kinds = (Array.isArray(reminders) ? reminders : [])
+    .map((r) => String(typeof r === 'string' ? r : r?.kind || ''))
+    .filter((kind) => REMINDER_KINDS.includes(kind));
+  return [...new Set(kinds)];
+}
+function buildReminders(specs, occurrenceDueAt) {
+  return specs
+    .map((kind) => {
+      const at = reminderInstant(occurrenceDueAt, kind);
+      return at > 0 ? { kind, at, sent: false, attempts: 0, occurrenceDueAt } : null;
     })
     .filter(Boolean);
+}
+function normalizeReminders(reminders, dueAt) {
+  /* Compatibilité : anciens rappels libres {kind:'rappel', at} des tests /
+     anciennes données. Les kinds connus sont recalculés côté serveur. */
+  const specs = normalizeReminderSpecs(reminders);
+  const built = buildReminders(specs, dueAt);
+  for (const r of Array.isArray(reminders) ? reminders : []) {
+    const kind = String(r?.kind || '');
+    if (!REMINDER_KINDS.includes(kind) && Number(r?.at) > 0) {
+      built.push({ kind: kind || 'rappel', at: Number(r.at), sent: false, attempts: 0, occurrenceDueAt: dueAt });
+    }
+  }
+  return built;
+}
+
+/* ---------------- Récurrence ----------------
+   recurrence = null
+     | { type:'daily' }
+     | { type:'weekly', days:[0..6] }   (0 = dimanche … 6 = samedi)
+     | { type:'monthly', day:1..31 }    (mois courts : dernier jour du mois)
+   dueAt = occurrence courante/prochaine, heure murale Asia/Jerusalem.
+   Les rappels sont générés pour l'occurrence courante ET la suivante,
+   pour qu'un rappel « 15 min avant » de demain existe déjà aujourd'hui
+   même si l'occurrence d'aujourd'hui n'est pas encore cochée faite. */
+function normalizeRecurrence(rec) {
+  if (!rec || typeof rec !== 'object') return null;
+  if (rec.type === 'daily') return { type: 'daily' };
+  if (rec.type === 'weekly') {
+    const days = [...new Set((Array.isArray(rec.days) ? rec.days : [])
+      .map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b);
+    return days.length ? { type: 'weekly', days } : null;
+  }
+  if (rec.type === 'monthly') {
+    const day = Number(rec.day);
+    return Number.isInteger(day) && day >= 1 && day <= 31 ? { type: 'monthly', day } : null;
+  }
+  return null;
+}
+const ymdWeekday = (y, m, d) => new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+const daysInMonth = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+function addDaysYmd(y, m, d, n) {
+  const dt = new Date(Date.UTC(y, m - 1, d) + n * 86400000);
+  return { year: dt.getUTCFullYear(), month: dt.getUTCMonth() + 1, day: dt.getUTCDate() };
+}
+/* Première occurrence à partir de l'instant de départ (inclus), à la même
+   heure murale. Ex. hebdo lun+jeu avec départ un mercredi → jeudi. */
+function firstOccurrence(startAt, recurrence) {
+  if (!recurrence) return startAt;
+  const p = tzParts(startAt);
+  if (recurrence.type === 'daily') return startAt;
+  if (recurrence.type === 'weekly') {
+    for (let i = 0; i < 8; i++) {
+      const d = addDaysYmd(p.year, p.month, p.day, i);
+      if (recurrence.days.includes(ymdWeekday(d.year, d.month, d.day))) {
+        const at = jerusalemInstant(d.year, d.month, d.day, p.hour, p.minute);
+        if (at >= startAt) return at;
+      }
+    }
+    return startAt;
+  }
+  if (recurrence.type === 'monthly') {
+    let { year, month } = p;
+    for (let i = 0; i < 3; i++) {
+      const day = Math.min(recurrence.day, daysInMonth(year, month));
+      const at = jerusalemInstant(year, month, day, p.hour, p.minute);
+      if (at >= startAt) return at;
+      month++; if (month > 12) { month = 1; year++; }
+    }
+    return startAt;
+  }
+  return startAt;
+}
+/* Occurrence strictement après celle donnée, même heure murale (DST géré). */
+function nextOccurrence(dueAt, recurrence) {
+  if (!recurrence) return null;
+  const p = tzParts(dueAt);
+  if (recurrence.type === 'daily') {
+    const d = addDaysYmd(p.year, p.month, p.day, 1);
+    return jerusalemInstant(d.year, d.month, d.day, p.hour, p.minute);
+  }
+  if (recurrence.type === 'weekly') {
+    for (let i = 1; i <= 7; i++) {
+      const d = addDaysYmd(p.year, p.month, p.day, i);
+      if (recurrence.days.includes(ymdWeekday(d.year, d.month, d.day))) {
+        return jerusalemInstant(d.year, d.month, d.day, p.hour, p.minute);
+      }
+    }
+    return null;
+  }
+  if (recurrence.type === 'monthly') {
+    let year = p.year, month = p.month + 1;
+    if (month > 12) { month = 1; year++; }
+    const day = Math.min(recurrence.day, daysInMonth(year, month));
+    return jerusalemInstant(year, month, day, p.hour, p.minute);
+  }
+  return null;
+}
+/* S'assure que les rappels existent pour l'occurrence courante et la
+   suivante, sans écraser ceux déjà envoyés / en cours de réessai. */
+function ensureOccurrenceReminders(task) {
+  if (!Array.isArray(task.reminderSpecs)) {
+    task.reminderSpecs = normalizeReminderSpecs(task.reminders);
+  }
+  task.reminders = Array.isArray(task.reminders) ? task.reminders : [];
+  const occurrences = [task.dueAt];
+  const next = nextOccurrence(task.dueAt, task.recurrence);
+  if (next) occurrences.push(next);
+  for (const occ of occurrences) {
+    for (const built of buildReminders(task.reminderSpecs, occ)) {
+      const exists = task.reminders.some((r) => r.kind === built.kind &&
+        (r.occurrenceDueAt === occ || (!r.occurrenceDueAt && occ === task.dueAt)));
+      if (!exists) task.reminders.push(built);
+    }
+  }
+  for (const r of task.reminders) if (!r.occurrenceDueAt) r.occurrenceDueAt = task.dueAt;
+  task.reminders.sort((a, b) => a.at - b.at);
+}
+/* Fait avancer une tâche récurrente : occurrence cochée faite, ou
+   occurrence suivante déjà arrivée (la précédente, non faite, est
+   remplacée par la courante). Renvoie true si dueAt a changé. */
+function advanceRecurringTask(task, now = Date.now(), { completed = false } = {}) {
+  const recurrence = normalizeRecurrence(task.recurrence);
+  if (!recurrence) return false;
+  task.recurrence = recurrence;
+  let due = task.dueAt;
+  if (completed || task.done) {
+    due = nextOccurrence(due, recurrence);
+    while (due && due <= now) due = nextOccurrence(due, recurrence); // sauter les occurrences manquées
+  } else {
+    let next = nextOccurrence(due, recurrence);
+    while (next && next <= now) { due = next; next = nextOccurrence(due, recurrence); }
+  }
+  if (!due || due === task.dueAt) { ensureOccurrenceReminders(task); return false; }
+  const previousDue = task.dueAt;
+  task.dueAt = due;
+  task.done = false;
+  task.doneBy = null;
+  delete task.doneAt;
+  task.lastOccurrenceDueAt = previousDue;
+  /* Retirer les rappels des occurrences passées/complétées, garder ceux
+     de la nouvelle occurrence courante et générer la suivante. */
+  task.reminders = (task.reminders || []).filter((r) => (r.occurrenceDueAt || previousDue) >= due);
+  ensureOccurrenceReminders(task);
+  return true;
+}
+function rollRecurringTasks(now = Date.now()) {
+  let changed = false;
+  for (const task of db.tasks) {
+    if (task.recurrence && advanceRecurringTask(task, now)) changed = true;
+    else if (task.recurrence) {
+      const before = (task.reminders || []).length;
+      ensureOccurrenceReminders(task);
+      if ((task.reminders || []).length !== before) changed = true;
+    }
+  }
+  return changed;
 }
 
 /* Diagnostic par membre : dernier envoi tenté (succès / échec / aucun
@@ -310,17 +488,17 @@ async function pushToUsers(userIds, payload, context = 'push') {
   await saveDb().catch((e) => console.error('pushLog save', e.message));
   return result;
 }
-function taskPayload(task, kind) {
+function taskPayload(task, kind, occurrenceDueAt = task.dueAt) {
   return (recipient) => {
     const lang = normLang(recipient?.language);
     const names = task.assigneeIds
       .map((id) => db.users.find((u) => u.id === id)?.name).filter(Boolean).join(', ');
-    const when = new Date(task.dueAt).toLocaleString(lang === 'he' ? 'he-IL' : 'fr-FR', {
+    const when = new Date(occurrenceDueAt).toLocaleString(lang === 'he' ? 'he-IL' : 'fr-FR', {
       weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
       timeZone: 'Asia/Jerusalem',
     });
     const shown = (task.titles && task.titles[lang]) || task.title;
-    return { title: t(lang, kind), body: `${shown} — ${STR[lang].forNames(names)}, ${when}`, url: '/', tag: 'task-' + task.id };
+    return { title: t(lang, kind), body: `${shown} — ${STR[lang].forNames(names)}, ${when}`, url: '/', tag: 'task-' + task.id + '-' + occurrenceDueAt };
   };
 }
 
@@ -336,9 +514,9 @@ async function checkReminders() {
   checkingReminders = true;
   try {
     const now = Date.now();
-    let changed = false;
+    let changed = rollRecurringTasks(now);
     for (const task of db.tasks) {
-      if (task.done) continue;
+      if (task.done && !task.recurrence) continue;
       for (const r of task.reminders || []) {
         if (r.sent || r.at > now) continue;
         if (r.at <= now - 24 * 3600 * 1000) {
@@ -347,7 +525,8 @@ async function checkReminders() {
           continue;
         }
         if (r.nextRetryAt && r.nextRetryAt > now) continue;
-        const result = await pushToUsers(task.assigneeIds, taskPayload(task, 'reminderTitle'), `rappel-${r.kind}`);
+        const result = await pushToUsers(task.assigneeIds,
+          taskPayload(task, 'reminderTitle', r.occurrenceDueAt || task.dueAt), `rappel-${r.kind}`);
         r.attempts = (r.attempts || 0) + 1;
         r.lastAttemptAt = now;
         if (result.sent > 0) {
@@ -498,48 +677,76 @@ async function api(req, res, url) {
   }
 
   if (p === '/api/tasks' && method === 'GET') {
+    if (rollRecurringTasks()) await saveDb().catch((e) => console.error(e));
     const tasks = [...db.tasks].sort((a, b) => a.dueAt - b.dueAt).map((task) => taskForUser(task, lang));
     return sendJson(res, 200, { tasks });
   }
   if (p === '/api/tasks' && method === 'POST') {
     const title = String(body.title || '').trim();
-    const dueAt = Number(body.dueAt);
+    const startAt = Number(body.dueAt);
     let assigneeIds = Array.isArray(body.assigneeIds) ? body.assigneeIds.filter((id) => db.users.some((u) => u.id === id)) : [];
     if (body.allFamily) assigneeIds = db.users.map((u) => u.id);
-    if (!title || !dueAt || assigneeIds.length === 0) {
+    if (!title || !startAt || assigneeIds.length === 0) {
       return errJson(res, 400, lang, 'taskFields');
     }
-    const reminders = normalizeReminders(body.reminders, dueAt);
+    const recurrence = normalizeRecurrence(body.recurrence);
+    if (body.recurrence && !recurrence) {
+      return errJson(res, 400, lang, 'taskFields');
+    }
+    const dueAt = firstOccurrence(startAt, recurrence);
+    const reminderSpecs = normalizeReminderSpecs(body.reminderSpecs || body.reminders);
+    /* Compatibilité anciens rappels libres {kind:'rappel', at} (tests). */
+    const legacy = normalizeReminders(body.reminders, dueAt)
+      .filter((r) => !REMINDER_KINDS.includes(r.kind));
     const titleLang = normLang(me.language);
     const titles = await localizedTitles(title, titleLang);
     const task = {
-      id: uid(), title, titleLang, titles, dueAt, assigneeIds, reminders,
+      id: uid(), title, titleLang, titles, dueAt, startAt, recurrence, reminderSpecs,
+      assigneeIds, reminders: legacy,
       done: false, doneBy: null, createdBy: me.id, createdAt: Date.now(),
     };
+    ensureOccurrenceReminders(task);
     db.tasks.push(task); await saveDb();
-    const recipients = assigneeIds.filter((id) => id !== me.id);
-    const push = recipients.length
-      ? await pushToUsers(recipients, taskPayload(task, 'newTaskTitle'), 'nouvelle-tache')
-      : { sent: 0, failed: 0, devices: 0, removed: 0, errors: [] };
-    return sendJson(res, 201, { task: taskForUser(task, lang), pushed: push.sent, push });
+    /* AUCUNE notification à la création (demande explicite de יונתן) :
+       seuls les rappels choisis partiront, au jour et à l'heure convenus.
+       On signale juste, sans envoyer, les destinataires sans appareil. */
+    const noDeviceAssignees = assigneeIds
+      .filter((id) => !db.pushSubs.some((sub) => sub.userId === id))
+      .map((id) => db.users.find((u) => u.id === id)?.name).filter(Boolean);
+    return sendJson(res, 201, { task: taskForUser(task, lang), pushed: 0, noDeviceAssignees });
   }
   const taskMatch = /^\/api\/tasks\/([^/]+)$/.exec(p);
   if (taskMatch && method === 'PATCH') {
     const task = db.tasks.find((t) => t.id === taskMatch[1]);
     if (!task) return errJson(res, 404, lang, 'taskNotFound');
+    let completedOccurrenceDueAt = null;
     if (typeof body.done === 'boolean') {
-      task.done = body.done;
-      task.doneBy = body.done ? me.id : null;
       if (body.done) {
+        completedOccurrenceDueAt = task.dueAt;
+        task.done = true;
+        task.doneBy = me.id;
+        task.doneAt = Date.now();
         const others = task.assigneeIds.filter((id) => id !== me.id);
         const admins = db.users.filter((u) => u.role === 'admin' && u.id !== me.id).map((u) => u.id);
         pushToUsers([...new Set([...others, ...admins])],
           (recipient) => { const l = normLang(recipient?.language);
-            return { title: t(l, 'doneTitle'), body: `${(task.titles && task.titles[l]) || task.title} — ${STR[l].doneBy(me.name)}`, url: '/', tag: 'task-' + task.id }; }, 'tache-faite')
+            return { title: t(l, 'doneTitle'), body: `${(task.titles && task.titles[l]) || task.title} — ${STR[l].doneBy(me.name)}`, url: '/', tag: 'task-' + task.id + '-' + completedOccurrenceDueAt }; }, 'tache-faite')
           .catch((e) => console.error(e));
+        /* Récurrente : « fait » complète l'occurrence courante et programme
+           automatiquement la suivante, pas toute la série. */
+        if (task.recurrence) advanceRecurringTask(task, Date.now(), { completed: true });
+      } else {
+        task.done = false;
+        task.doneBy = null;
+        delete task.doneAt;
       }
     }
-    await saveDb(); return sendJson(res, 200, { task: taskForUser(task, lang) });
+    await saveDb();
+    return sendJson(res, 200, {
+      task: taskForUser(task, lang),
+      completedOccurrenceDueAt,
+      nextDueAt: task.recurrence ? task.dueAt : null,
+    });
   }
   if (taskMatch && method === 'DELETE') {
     if (!isAdmin(me)) {

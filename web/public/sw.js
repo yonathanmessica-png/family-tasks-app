@@ -1,5 +1,5 @@
 /* Service worker — cache app shell + réception Web Push. */
-const CACHE = 'famille-v7';
+const CACHE = 'famille-v8';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest',
   '/icons/icon-192.png', '/icons/icon-512.png'];
 
@@ -27,7 +27,7 @@ self.addEventListener('fetch', (e) => {
   );
 });
 self.addEventListener('push', (e) => {
-  let data = { title: 'Famille', body: 'Nouvelle tâche ou rappel.', url: '/' };
+  let data = { title: 'Famille', body: 'Rappel famille.', url: '/' };
   try { data = { ...data, ...e.data.json() }; } catch (_) { if (e.data) data.body = e.data.text(); }
   e.waitUntil(self.registration.showNotification(data.title, {
     body: data.body,

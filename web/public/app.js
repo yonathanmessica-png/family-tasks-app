@@ -41,7 +41,9 @@ const STR = {
     installAndroidNote: 'Sur Android : menu <b>⋮</b> de Chrome → <b>« Installer l’application »</b> ou « Ajouter à l’écran d’accueil ». Ensuite ouvre l’appli depuis son icône et active les notifications dans l’onglet Famille.',
     admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille',
     today: 'Aujourd’hui', tomorrow: 'Demain',
-    reminderVeille: '🌙 Veille 20h', reminderMatin: '☀️ Matin 7h', reminderHeure: '⏰ 1h avant',
+    reminderExact: '🔔 À l’heure même', reminderM10: '⏰ 10 min avant', reminderM15: '⏰ 15 min avant',
+    reminderM20: '⏰ 20 min avant', reminderM30: '⏰ 30 min avant', reminderHeure: '⏰ 1h avant',
+    reminderVeille: '🌙 Veille 20h', reminderMatin: '☀️ Matin 7h',
     tasksTitle: 'Les tâches', todoCount: '{n} à faire', all: '👨‍👩‍👧‍👦 Tous',
     emptyTasks: 'Rien ici pour le moment.<br>Ajoute une tâche avec l’onglet <b>Ajouter</b> en bas.',
     markDone: 'Marquer fait', delete: 'Supprimer', doneBy: '✅ Fait par {name}',
@@ -51,10 +53,23 @@ const STR = {
     newTask: 'Nouvelle tâche', whatToDo: 'Quoi faire ?',
     taskPlaceholder: 'Ex. Devoirs de maths, sortir les poubelles…', dictate: 'Dicter la tâche',
     forWho: 'Pour qui ?', allFamily: '👨‍👩‍👧‍👦 Toute la famille', when: 'Quand ?',
-    remindersLabel: 'Rappels (coche-en plusieurs si tu veux)',
-    checkVeille: '🌙 La veille au soir · 20h', checkMatin: '☀️ Le matin même · 7h', checkHeure: '⏰ 1 heure avant',
+    remindersLabel: 'Rappels (choisis-en plusieurs si tu veux)',
+    checkExact: '🔔 À l’heure même', checkM10: '10 min avant', checkM15: '15 min avant',
+    checkM20: '20 min avant', checkM30: '30 min avant', checkHeure: '1 heure avant',
+    checkVeille: '🌙 Veille 20h', checkMatin: '☀️ Matin 7h',
+    recurrenceLabel: 'Répétition', recurrenceNone: 'Une seule fois', recurrenceDaily: '🔁 Tous les jours',
+    recurrenceWeekly: '🔁 Chaque semaine', recurrenceMonthly: '🔁 Chaque mois',
+    recurrenceDaysLabel: 'Quels jours ?', recurrenceDayOfMonth: 'Quel jour du mois ? (1 à 31)',
+    recurrenceMonthlyNote: 'Si le mois est plus court, ce sera le dernier jour du mois. Ex. le 31 devient le 28/30.',
+    errRecurrenceDays: 'Choisis au moins un jour de la semaine.',
+    errRecurrenceDay: 'Choisis un jour du mois entre 1 et 31.',
+    weekdaysShort: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'],
+    weekdaysLong: ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
+    recurDaily: '🔁 Tous les jours', recurWeekly: '🔁 Chaque {days}', recurMonthly: '🔁 Le {day} de chaque mois',
+    nextOccurrence: 'Prochaine : {when}', confirmDeleteSeries: 'Supprimer toute la série récurrente ?',
+    taskDoneNext: '✅ Fait ! Prochaine fois : {when}',
     addTask: '➕ Ajouter la tâche',
-    addTaskNote: 'Les destinataires reçoivent une notification tout de suite, puis les rappels cochés. La tâche est traduite automatiquement dans la langue de chacun.',
+    addTaskNote: 'Aucune notification à la création : les destinataires ne seront prévenus qu’aux rappels choisis, au jour et à l’heure convenus. La tâche est traduite automatiquement dans la langue de chacun.',
     voiceAvailable: 'Appuie sur le micro et dicte la tâche.',
     voiceUnavailable: 'Dictée directe non disponible dans ce navigateur : utilise le micro 🎙️ de ton clavier dans le champ ci-dessus.',
     listening: 'Je t’écoute… parle maintenant 🎙️', voiceNoted: 'Noté ! Tu peux corriger le texte si besoin.',
@@ -62,9 +77,8 @@ const STR = {
     errTaskTitle: 'Écris ou dicte la tâche d’abord.',
     errAssignees: 'Choisis pour qui est la tâche : une personne, plusieurs, ou toute la famille.',
     errDue: 'Choisis une date et une heure.', adding: 'Ajout en cours…',
-    taskAdded: '✅ Tâche ajoutée', taskAddedPush: ', notification envoyée ({n} appareil{s})',
-    taskAddedNoDevice: ' ⚠️ Mais aucun destinataire n’a d’appareil abonné aux notifications : ils ne seront pas prévenus. Vérifie dans l’onglet Famille.',
-    taskAddedPushFailed: ' ⚠️ Mais la notification n’a pas pu être envoyée (erreur {codes}). Le destinataire doit réactiver les notifications dans l’onglet Famille.',
+    taskAdded: '✅ Tâche ajoutée, sans notification immédiate',
+    taskAddedNoDevice: ' ⚠️ Attention : {names} n’a pas d’appareil abonné aux notifications, les rappels ne lui arriveront pas. Vérifie dans l’onglet Famille.',
     diagDevices: '📱 {n} appareil{s} abonné{s} aux notifications',
     diagNoDevice: '📱 Aucun appareil abonné aux notifications ⚠️',
     diagLastSent: 'Dernier envoi : ✅ envoyé le {when} ({n} appareil{s})',
@@ -176,7 +190,9 @@ const STR = {
     installAndroidNote: 'באנדרואיד: תפריט <b>⋮</b> של Chrome ← <b>« התקן את האפליקציה »</b> או « הוסף למסך הבית ». אחר כך פתח את האפליקציה מהסמל שלה והפעל התראות בלשונית המשפחה.',
     admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה',
     today: 'היום', tomorrow: 'מחר',
-    reminderVeille: '🌙 ערב לפני 20:00', reminderMatin: '☀️ בבוקר 7:00', reminderHeure: '⏰ שעה לפני',
+    reminderExact: '🔔 בדיוק בזמן', reminderM10: '⏰ 10 דקות לפני', reminderM15: '⏰ 15 דקות לפני',
+    reminderM20: '⏰ 20 דקות לפני', reminderM30: '⏰ 30 דקות לפני', reminderHeure: '⏰ שעה לפני',
+    reminderVeille: '🌙 ערב לפני 20:00', reminderMatin: '☀️ בבוקר 7:00',
     tasksTitle: 'המשימות', todoCount: '{n} לביצוע', all: '👨‍👩‍👧‍👦 כולם',
     emptyTasks: 'אין כאן כלום בינתיים.<br>הוסף משימה בלשונית <b>הוסף</b> למטה.',
     markDone: 'סמן כבוצע', delete: 'מחק', doneBy: '✅ בוצע על ידי {name}',
@@ -186,10 +202,23 @@ const STR = {
     newTask: 'משימה חדשה', whatToDo: 'מה צריך לעשות?',
     taskPlaceholder: 'לדוגמה שיעורי בית במתמטיקה, להוציא את הפח…', dictate: 'הכתב את המשימה',
     forWho: 'עבור מי?', allFamily: '👨‍👩‍👧‍👦 כל המשפחה', when: 'מתי?',
-    remindersLabel: 'תזכורות (אפשר לסמן כמה)',
-    checkVeille: '🌙 בערב לפני · 20:00', checkMatin: '☀️ בבוקר · 7:00', checkHeure: '⏰ שעה לפני',
+    remindersLabel: 'תזכורות (אפשר לבחור כמה)',
+    checkExact: '🔔 בדיוק בזמן', checkM10: '10 דקות לפני', checkM15: '15 דקות לפני',
+    checkM20: '20 דקות לפני', checkM30: '30 דקות לפני', checkHeure: 'שעה לפני',
+    checkVeille: '🌙 ערב לפני 20:00', checkMatin: '☀️ בבוקר 7:00',
+    recurrenceLabel: 'חזרה', recurrenceNone: 'פעם אחת בלבד', recurrenceDaily: '🔁 כל יום',
+    recurrenceWeekly: '🔁 כל שבוע', recurrenceMonthly: '🔁 כל חודש',
+    recurrenceDaysLabel: 'באילו ימים?', recurrenceDayOfMonth: 'באיזה יום בחודש? (1 עד 31)',
+    recurrenceMonthlyNote: 'אם החודש קצר יותר, זה יהיה היום האחרון של החודש. לדוגמה 31 הופך ל-28/30.',
+    errRecurrenceDays: 'בחר לפחות יום אחד בשבוע.',
+    errRecurrenceDay: 'בחר יום בחודש בין 1 ל-31.',
+    weekdaysShort: ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'שבת'],
+    weekdaysLong: ['יום ראשון', 'יום שני', 'יום שלישי', 'יום רביעי', 'יום חמישי', 'יום שישי', 'שבת'],
+    recurDaily: '🔁 כל יום', recurWeekly: '🔁 כל {days}', recurMonthly: '🔁 ב-{day} בכל חודש',
+    nextOccurrence: 'הבא: {when}', confirmDeleteSeries: 'למחוק את כל הסדרה החוזרת?',
+    taskDoneNext: '✅ בוצע! הפעם הבאה: {when}',
     addTask: '➕ הוסף את המשימה',
-    addTaskNote: 'הנמענים מקבלים התראה מיד, ואז את התזכורות שסומנו. המשימה מתורגמת אוטומטית לשפה של כל אחד.',
+    addTaskNote: 'אין התראה ביצירת המשימה: הנמענים יקבלו הודעה רק בתזכורות שנבחרו, ביום ובשעה שנקבעו. המשימה מתורגמת אוטומטית לשפה של כל אחד.',
     voiceAvailable: 'לחץ על המיקרופון והכתב את המשימה.',
     voiceUnavailable: 'הכתבה ישירה לא זמינה בדפדפן הזה: השתמש במיקרופון 🎙️ של המקלדת בשדה למעלה.',
     listening: 'אני מקשיב… דבר עכשיו 🎙️', voiceNoted: 'נרשם! אפשר לתקן את הטקסט אם צריך.',
@@ -197,9 +226,8 @@ const STR = {
     errTaskTitle: 'קודם כתוב או הכתב את המשימה.',
     errAssignees: 'בחר עבור מי המשימה: אדם אחד, כמה, או כל המשפחה.',
     errDue: 'בחר תאריך ושעה.', adding: 'מוסיף…',
-    taskAdded: '✅ המשימה נוספה', taskAddedPush: ', התראה נשלחה ({n} מכשירים)',
-    taskAddedNoDevice: ' ⚠️ אבל לאף נמען אין מכשיר מנוי להתראות: הם לא יקבלו הודעה. בדוק בלשונית המשפחה.',
-    taskAddedPushFailed: ' ⚠️ אבל ההתראה לא נשלחה (שגיאה {codes}). הנמען צריך להפעיל שוב התראות בלשונית המשפחה.',
+    taskAdded: '✅ המשימה נוספה, בלי התראה מיד',
+    taskAddedNoDevice: ' ⚠️ שים לב: ל-{names} אין מכשיר מנוי להתראות, התזכורות לא יגיעו אליו. בדוק בלשונית המשפחה.',
     diagDevices: '📱 {n} מכשירים מנויים להתראות',
     diagNoDevice: '📱 אין מכשיר מנוי להתראות ⚠️',
     diagLastSent: 'שליחה אחרונה: ✅ נשלחה ב-{when} ({n} מכשירים)',
@@ -577,7 +605,24 @@ function dayLabel(ts) {
   const s = d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
   return `${s.charAt(0).toUpperCase()}${s.slice(1)} · ${time}`;
 }
-const reminderLabel = (kind) => t(kind === 'veille' ? 'reminderVeille' : kind === 'matin' ? 'reminderMatin' : kind === 'heure' ? 'reminderHeure' : 'reminderVeille');
+const REMINDER_LABEL_KEYS = {
+  exact: 'reminderExact', m10: 'reminderM10', m15: 'reminderM15', m20: 'reminderM20',
+  m30: 'reminderM30', heure: 'reminderHeure', veille: 'reminderVeille', matin: 'reminderMatin',
+};
+const reminderLabel = (kind) => t(REMINDER_LABEL_KEYS[kind] || 'reminderExact');
+function recurrenceLabel(task) {
+  const rec = task.recurrence;
+  if (!rec) return '';
+  if (rec.type === 'daily') return t('recurDaily');
+  if (rec.type === 'monthly') return t('recurMonthly', { day: rec.day });
+  if (rec.type === 'weekly') {
+    const names = (STR[lang].weekdaysLong || STR.fr.weekdaysLong);
+    /* Ordre lundi → dimanche pour l'affichage. */
+    const ordered = [...(rec.days || [])].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+    return t('recurWeekly', { days: ordered.map((d) => names[d]).join(lang === 'he' ? ' ו' : ' et ') });
+  }
+  return '';
+}
 
 function renderTasks() {
   const el = document.getElementById('tab-content');
@@ -592,14 +637,16 @@ function renderTasks() {
     ${visible.length === 0 ? `<div class="empty"><span class="big">🎉</span>${t('emptyTasks')}</div>` : ''}
     ${visible.map((task) => {
       const names = task.assigneeIds.map((id) => userById(id)?.name).filter(Boolean).join(', ');
-      const reminders = (task.reminders || []).map((r) => reminderLabel(r.kind)).join(' · ');
+      const reminderKinds = task.reminderSpecs?.length ? task.reminderSpecs : [...new Set((task.reminders || []).map((r) => r.kind))];
+      const reminders = reminderKinds.map(reminderLabel).join(' · ');
+      const recur = recurrenceLabel(task);
       const showOriginal = task.titleOriginal && task.titleOriginal !== task.title;
       return `<div class="card task ${task.done ? 'done' : ''}">
         <button class="donebox ${task.done ? 'on' : ''}" data-done="${task.id}" title="${esc(t('markDone'))}" aria-label="${esc(t('markDone'))}">${task.done ? '✓' : ''}</button>
         <div style="flex:1;min-width:0">
           <div class="title">${esc(task.title)}</div>
           ${showOriginal ? `<div class="original" dir="${task.titleLang === 'he' ? 'rtl' : 'ltr'}">${esc(t('originalText', { text: task.titleOriginal }))}</div>` : ''}
-          <div class="meta">👤 ${esc(names)}<br>📅 ${esc(dayLabel(task.dueAt))}${reminders ? `<br>🔔 ${esc(reminders)}` : ''}
+          <div class="meta">👤 ${esc(names)}<br>📅 ${esc(recur ? t('nextOccurrence', { when: dayLabel(task.dueAt) }) : dayLabel(task.dueAt))}${recur ? `<br>${esc(recur)}` : ''}${reminders ? `<br>🔔 ${esc(reminders)}` : ''}
           ${task.done && task.doneBy ? `<br>${esc(t('doneBy', { name: userById(task.doneBy)?.name || '' }))}` : ''}</div>
         </div>
         ${isAdmin() ? `<button class="iconbtn" data-delete="${task.id}" title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}">🗑️</button>` : ''}
@@ -610,11 +657,17 @@ function renderTasks() {
   el.querySelectorAll('[data-done]').forEach((b) => b.addEventListener('click', async () => {
     const task = tasks.find((x) => x.id === b.dataset.done);
     b.disabled = true;
-    try { await api('/api/tasks/' + task.id, { method: 'PATCH', body: { done: !task.done } }); await refresh(); render(); }
+    try {
+      const data = await api('/api/tasks/' + task.id, { method: 'PATCH', body: { done: !task.done } });
+      await refresh();
+      if (!task.done && data.nextDueAt) setMsg('ok', t('taskDoneNext', { when: dayLabel(data.nextDueAt) }));
+      render();
+    }
     catch (err) { setMsg('err', err.message); render(); }
   }));
   el.querySelectorAll('[data-delete]').forEach((b) => b.addEventListener('click', async () => {
-    if (!confirm(t('confirmDeleteTask'))) return;
+    const task = tasks.find((x) => x.id === b.dataset.delete);
+    if (!confirm(t(task?.recurrence ? 'confirmDeleteSeries' : 'confirmDeleteTask'))) return;
     b.disabled = true;
     try { await api('/api/tasks/' + b.dataset.delete, { method: 'DELETE' }); await refresh(); setMsg('ok', t('taskDeleted')); render(); }
     catch (err) { setMsg('err', err.message); render(); }
@@ -645,10 +698,32 @@ function renderAdd() {
       <label for="t-due">${t('when')}</label>
       <input type="datetime-local" id="t-due" value="${local}">
       <p class="field-error" id="t-due-err"></p>
+      <label for="t-recurrence">${t('recurrenceLabel')}</label>
+      <select id="t-recurrence">
+        <option value="none">${t('recurrenceNone')}</option>
+        <option value="daily">${t('recurrenceDaily')}</option>
+        <option value="weekly">${t('recurrenceWeekly')}</option>
+        <option value="monthly">${t('recurrenceMonthly')}</option>
+      </select>
+      <div id="recurrence-weekly" hidden>
+        <label>${t('recurrenceDaysLabel')}</label>
+        <div class="chips" id="recurrence-days">
+          ${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" class="chip" data-weekday="${d}">${esc((STR[lang].weekdaysShort || STR.fr.weekdaysShort)[d])}</button>`).join('')}
+        </div>
+        <p class="field-error" id="recurrence-days-err"></p>
+      </div>
+      <div id="recurrence-monthly" hidden>
+        <label for="t-month-day">${t('recurrenceDayOfMonth')}</label>
+        <input type="number" id="t-month-day" min="1" max="31" step="1" value="${tomorrow.getDate()}" inputmode="numeric">
+        <p class="hint">${t('recurrenceMonthlyNote')}</p>
+        <p class="field-error" id="t-month-day-err"></p>
+      </div>
       <label>${t('remindersLabel')}</label>
-      <label class="checkline on"><input type="checkbox" id="r-veille" checked> ${t('checkVeille')}</label>
-      <label class="checkline on"><input type="checkbox" id="r-matin" checked> ${t('checkMatin')}</label>
-      <label class="checkline"><input type="checkbox" id="r-heure"> ${t('checkHeure')}</label>
+      <div class="chips" id="reminder-chips">
+        ${[['exact', 'checkExact'], ['m10', 'checkM10'], ['m15', 'checkM15'], ['m20', 'checkM20'],
+           ['m30', 'checkM30'], ['heure', 'checkHeure'], ['veille', 'checkVeille'], ['matin', 'checkMatin']]
+          .map(([kind, key]) => `<button type="button" class="chip ${kind === 'm15' ? 'on' : ''}" data-reminder="${kind}">${t(key)}</button>`).join('')}
+      </div>
       <div class="spacer"></div>
       <button class="btn" id="add-btn">${t('addTask')}</button>
       <p class="small-note" style="text-align:center">${t('addTaskNote')}</p>
@@ -665,8 +740,37 @@ function renderAdd() {
     selected.has(c.dataset.user) ? selected.delete(c.dataset.user) : selected.add(c.dataset.user);
     syncChips();
   }));
-  el.querySelectorAll('.checkline input').forEach((cb) =>
-    cb.addEventListener('change', () => cb.closest('.checkline').classList.toggle('on', cb.checked)));
+  const selectedReminders = new Set(['m15']);
+  el.querySelectorAll('[data-reminder]').forEach((c) => c.addEventListener('click', () => {
+    selectedReminders.has(c.dataset.reminder)
+      ? selectedReminders.delete(c.dataset.reminder) : selectedReminders.add(c.dataset.reminder);
+    c.classList.toggle('on', selectedReminders.has(c.dataset.reminder));
+  }));
+  const selectedDays = new Set();
+  el.querySelectorAll('[data-weekday]').forEach((c) => c.addEventListener('click', () => {
+    const d = Number(c.dataset.weekday);
+    selectedDays.has(d) ? selectedDays.delete(d) : selectedDays.add(d);
+    c.classList.toggle('on', selectedDays.has(d));
+  }));
+  const recurrenceSelect = document.getElementById('t-recurrence');
+  const syncRecurrence = () => {
+    document.getElementById('recurrence-weekly').hidden = recurrenceSelect.value !== 'weekly';
+    document.getElementById('recurrence-monthly').hidden = recurrenceSelect.value !== 'monthly';
+    /* Pré-cocher le jour de la date choisie, pour aller vite. */
+    if (recurrenceSelect.value === 'weekly' && selectedDays.size === 0) {
+      const due = new Date(document.getElementById('t-due').value);
+      if (!isNaN(due)) {
+        selectedDays.add(due.getDay());
+        el.querySelectorAll('[data-weekday]').forEach((c) =>
+          c.classList.toggle('on', selectedDays.has(Number(c.dataset.weekday))));
+      }
+    }
+    if (recurrenceSelect.value === 'monthly') {
+      const due = new Date(document.getElementById('t-due').value);
+      if (!isNaN(due)) document.getElementById('t-month-day').value = due.getDate();
+    }
+  };
+  recurrenceSelect.addEventListener('change', syncRecurrence);
 
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const voiceNote = document.getElementById('voice-note');
@@ -701,30 +805,39 @@ function renderAdd() {
       return;
     }
     if (isNaN(due)) return fieldError('t-due', t('errDue'));
-    const reminders = [];
-    if (document.getElementById('r-veille').checked) {
-      const d = new Date(due); d.setDate(d.getDate() - 1); d.setHours(20, 0, 0, 0);
-      reminders.push({ kind: 'veille', at: d.getTime() });
+    let recurrence = null;
+    const recurrenceType = document.getElementById('t-recurrence').value;
+    if (recurrenceType === 'daily') recurrence = { type: 'daily' };
+    else if (recurrenceType === 'weekly') {
+      if (selectedDays.size === 0) {
+        const err = document.getElementById('recurrence-days-err');
+        err.textContent = t('errRecurrenceDays');
+        err.classList.add('show'); err.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      recurrence = { type: 'weekly', days: [...selectedDays] };
+    } else if (recurrenceType === 'monthly') {
+      const day = Number(document.getElementById('t-month-day').value);
+      if (!Number.isInteger(day) || day < 1 || day > 31) {
+        return fieldError('t-month-day', t('errRecurrenceDay'));
+      }
+      recurrence = { type: 'monthly', day };
     }
-    if (document.getElementById('r-matin').checked) {
-      const d = new Date(due); d.setHours(7, 0, 0, 0);
-      reminders.push({ kind: 'matin', at: d.getTime() });
-    }
-    if (document.getElementById('r-heure').checked) reminders.push({ kind: 'heure', at: due.getTime() - 3600000 });
     const btn = e.currentTarget;
     setBusy(btn, true, t('adding'));
     try {
       const data = await api('/api/tasks', {
         method: 'POST',
-        body: { title, dueAt: due.getTime(), assigneeIds: [...selected], allFamily, reminders },
+        body: {
+          title, dueAt: due.getTime(), assigneeIds: [...selected], allFamily,
+          reminderSpecs: [...selectedReminders], recurrence,
+        },
       });
       await refresh();
       tab = 'taches';
-      let pushNote = '';
-      if (data.pushed) pushNote = t('taskAddedPush', { n: data.pushed });
-      else if (data.push && data.push.devices === 0) pushNote = t('taskAddedNoDevice');
-      else if (data.push && data.push.failed) pushNote = t('taskAddedPushFailed', { codes: [...new Set(data.push.errors.map((e) => e.statusCode || '?'))].join(', ') });
-      setMsg(data.pushed ? 'ok' : 'info', t('taskAdded') + pushNote + (pushNote && pushNote.includes('⚠️') ? '' : '.'));
+      const noDevice = data.noDeviceAssignees || [];
+      const note = noDevice.length ? t('taskAddedNoDevice', { names: noDevice.join(', ') }) : '';
+      setMsg(noDevice.length ? 'info' : 'ok', t('taskAdded') + note + (note ? '' : '.'));
       render(); window.scrollTo(0, 0);
     } catch (err) {
       setBusy(btn, false);

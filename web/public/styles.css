@@ -27,7 +27,7 @@ h3{font-size:17px;margin:18px 0 8px;letter-spacing:-.01em}
 .card{background:var(--surface);border:1px solid rgba(230,225,214,.9);border-radius:var(--radius);padding:20px;margin:14px 0;box-shadow:var(--shadow)}
 label{display:block;font-weight:700;font-size:14px;margin:18px 0 7px;color:var(--soft);letter-spacing:.01em}
 label:first-child{margin-top:0}
-input[type=text],input[type=password],input[type=datetime-local],select{
+input[type=text],input[type=password],input[type=datetime-local],input[type=number],select{
   width:100%;padding:15px 16px;border:1.5px solid var(--line);border-radius:15px;
   font-size:17px;background:#fdfcfa;color:var(--ink);transition:border-color .15s,box-shadow .15s,background .15s;
   appearance:none;-webkit-appearance:none}
@@ -150,3 +150,5 @@ ol.steps{padding-inline-start:23px;padding-left:0}
 .task .original{color:var(--muted);font-size:13.5px;margin-top:4px;line-height:1.5;unicode-bidi:plaintext}
 input[dir="ltr"]{text-align:left}
 [dir="rtl"] input[type="datetime-local"]{direction:ltr;text-align:right}
+
+[hidden]{display:none!important}

@@ -182,8 +182,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const diagUsers = await req('/api/users', { token: adminToken });
     const ellaDiag = diagUsers.json.users.find((u) => u.id === ellaId);
     check('diagnostic admin : Ella 0 appareil', ellaDiag.pushDevices === 0);
-    check('diagnostic admin : dernier envoi Ella = aucun appareil',
-      ellaDiag.lastPush?.status === 'no-device' && ellaDiag.lastPush?.context === 'nouvelle-tache' && ellaDiag.lastPush?.at > 0,
+    check('aucune notification à la création : pas de pushLog nouvelle-tache',
+      ellaDiag.lastPush?.context !== 'nouvelle-tache',
       JSON.stringify(ellaDiag.lastPush));
     const yairView = await req('/api/users', { token: yairToken });
     check('diagnostic : un normal ne voit pas celui des autres',
@@ -228,6 +228,199 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('abonnement réussi journalisé comme activation ok',
       diagAct.json.users.find((u) => u.id === yairId).lastActivation?.status === 'ok' &&
       diagAct.json.users.find((u) => u.id === yairId).lastActivation?.step === 'subscribe-server');
+
+
+    /* --- Rappels anticipés flexibles + aucune notif à la création ---
+       Due 15/01/2027 17h Israël = 15h UTC (hiver). */
+    const diagBeforeCreate = await req('/api/users', { token: adminToken });
+    const ellaPushBefore = diagBeforeCreate.json.users.find((u) => u.id === ellaId).lastPush;
+    const flexTask = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: {
+        title: 'Rappels flexibles', dueAt: Date.UTC(2027, 0, 15, 15, 0), assigneeIds: [ellaId],
+        reminderSpecs: ['exact', 'm10', 'm15', 'm20', 'm30', 'heure', 'veille', 'matin', 'm15', 'inconnu'],
+      },
+    });
+    check('création : aucune notification envoyée (pushed=0)', flexTask.status === 201 && flexTask.json.pushed === 0);
+    check('création : destinataire sans appareil signalé sans envoyer',
+      Array.isArray(flexTask.json.noDeviceAssignees) && flexTask.json.noDeviceAssignees.includes('Ella'));
+    const flexRem = Object.fromEntries(flexTask.json.task.reminders.map((r) => [r.kind, r.at]));
+    check('rappel à l’heure même = 17h Israël', flexRem.exact === Date.UTC(2027, 0, 15, 15, 0));
+    check('rappel 10 min avant', flexRem.m10 === Date.UTC(2027, 0, 15, 14, 50));
+    check('rappel 15 min avant', flexRem.m15 === Date.UTC(2027, 0, 15, 14, 45));
+    check('rappel 20 min avant', flexRem.m20 === Date.UTC(2027, 0, 15, 14, 40));
+    check('rappel 30 min avant', flexRem.m30 === Date.UTC(2027, 0, 15, 14, 30));
+    check('rappel 1h avant', flexRem.heure === Date.UTC(2027, 0, 15, 14, 0));
+    check('rappel veille 20h + matin 7h conservés',
+      flexRem.veille === Date.UTC(2027, 0, 14, 18, 0) && flexRem.matin === Date.UTC(2027, 0, 15, 5, 0));
+    check('specs dédupliquées, inconnues ignorées, non récurrent par défaut',
+      flexTask.json.task.reminderSpecs.length === 8 && flexTask.json.task.recurrence === null);
+    const diagAfterCreate = await req('/api/users', { token: adminToken });
+    check('création : diagnostic dernier envoi inchangé',
+      JSON.stringify(diagAfterCreate.json.users.find((u) => u.id === ellaId).lastPush) === JSON.stringify(ellaPushBefore));
+
+    /* --- Récurrence quotidienne : devoirs tous les jours 17h, rappel 15 min --- */
+    const daily = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: {
+        title: 'Devoirs tous les jours', dueAt: Date.UTC(2027, 0, 15, 15, 0),
+        assigneeIds: [ellaId], reminderSpecs: ['m15'], recurrence: { type: 'daily' },
+      },
+    });
+    check('quotidien : première occurrence + rappels courant et suivant',
+      daily.status === 201 && daily.json.task.dueAt === Date.UTC(2027, 0, 15, 15, 0) &&
+      daily.json.task.reminders.length === 2 &&
+      daily.json.task.reminders[0].at === Date.UTC(2027, 0, 15, 14, 45) &&
+      daily.json.task.reminders[1].occurrenceDueAt === Date.UTC(2027, 0, 16, 15, 0) &&
+      daily.json.task.reminders[1].at === Date.UTC(2027, 0, 16, 14, 45),
+      JSON.stringify(daily.json.task.reminders));
+    const dailyDone = await req('/api/tasks/' + daily.json.task.id, { method: 'PATCH', token: adminToken, body: { done: true } });
+    check('quotidien fait : avance au lendemain, série pas terminée',
+      dailyDone.status === 200 && dailyDone.json.task.done === false &&
+      dailyDone.json.completedOccurrenceDueAt === Date.UTC(2027, 0, 15, 15, 0) &&
+      dailyDone.json.nextDueAt === Date.UTC(2027, 0, 16, 15, 0) &&
+      dailyDone.json.task.dueAt === Date.UTC(2027, 0, 16, 15, 0) &&
+      dailyDone.json.task.reminders.some((r) => r.occurrenceDueAt === Date.UTC(2027, 0, 17, 15, 0)),
+      JSON.stringify(dailyDone.json.task));
+    const dailyDelNormal = await req('/api/tasks/' + daily.json.task.id, { method: 'DELETE', token: yairToken });
+    check('récurrent : normal ne peut pas supprimer la série', dailyDelNormal.status === 403);
+    const dailyDel = await req('/api/tasks/' + daily.json.task.id, { method: 'DELETE', token: adminToken });
+    check('récurrent : admin supprime toute la série', dailyDel.status === 200);
+
+    /* --- Récurrence hebdomadaire multi-jours (lun + jeu), départ mercredi --- */
+    const weekly = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: {
+        title: 'Sport lun jeu', dueAt: Date.UTC(2027, 0, 13, 15, 0), // mercredi 13/01 17h Israël
+        assigneeIds: [ellaId], reminderSpecs: ['m20'], recurrence: { type: 'weekly', days: [4, 1] },
+      },
+    });
+    check('hebdo lun+jeu départ mercredi : première occurrence jeudi 14/01',
+      weekly.status === 201 && weekly.json.task.dueAt === Date.UTC(2027, 0, 14, 15, 0) &&
+      weekly.json.task.recurrence.days.join(',') === '1,4',
+      new Date(weekly.json.task.dueAt).toISOString());
+    const weeklyDone = await req('/api/tasks/' + weekly.json.task.id, { method: 'PATCH', token: adminToken, body: { done: true } });
+    check('hebdo fait jeudi : prochaine occurrence lundi 18/01',
+      weeklyDone.json.nextDueAt === Date.UTC(2027, 0, 18, 15, 0),
+      new Date(weeklyDone.json.nextDueAt).toISOString());
+    const weeklyInvalid = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: { title: 'Sans jour', dueAt: Date.UTC(2027, 0, 15, 15, 0), assigneeIds: [ellaId], recurrence: { type: 'weekly', days: [] } },
+    });
+    check('hebdo sans jour refusé', weeklyInvalid.status === 400);
+
+    /* --- Récurrence mensuelle jour 31 : clamp février, retour au 31 --- */
+    const monthly = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: {
+        title: 'Mensuel 31', dueAt: Date.UTC(2027, 0, 31, 15, 0),
+        assigneeIds: [ellaId], reminderSpecs: ['m10'], recurrence: { type: 'monthly', day: 31 },
+      },
+    });
+    check('mensuel 31 : rappels 31/01 et 28/02 (clamp)',
+      monthly.status === 201 && monthly.json.task.dueAt === Date.UTC(2027, 0, 31, 15, 0) &&
+      monthly.json.task.reminders.some((r) => r.occurrenceDueAt === Date.UTC(2027, 1, 28, 15, 0)),
+      JSON.stringify(monthly.json.task.reminders));
+    const monthlyDone1 = await req('/api/tasks/' + monthly.json.task.id, { method: 'PATCH', token: adminToken, body: { done: true } });
+    check('mensuel fait 31/01 : prochaine 28/02', monthlyDone1.json.nextDueAt === Date.UTC(2027, 1, 28, 15, 0));
+    const monthlyDone2 = await req('/api/tasks/' + monthly.json.task.id, { method: 'PATCH', token: adminToken, body: { done: true } });
+    check('mensuel fait 28/02 : retour au 31/03', monthlyDone2.json.nextDueAt === Date.UTC(2027, 2, 31, 14, 0), // 31/03 17h IDT
+      new Date(monthlyDone2.json.nextDueAt).toISOString());
+
+    /* --- DST : quotidien 17h Israël, passage heure d’été 26/03/2027 --- */
+    const dst = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: {
+        title: 'DST quotidien', dueAt: Date.UTC(2027, 2, 25, 15, 0), // 25/03 17h IST
+        assigneeIds: [ellaId], reminderSpecs: ['m15'], recurrence: { type: 'daily' },
+      },
+    });
+    check('DST : occurrence suivante 26/03 17h IDT = 14h UTC',
+      dst.json.task.reminders.some((r) => r.occurrenceDueAt === Date.UTC(2027, 2, 26, 14, 0) &&
+        r.at === Date.UTC(2027, 2, 26, 13, 45)),
+      JSON.stringify(dst.json.task.reminders));
+    const dstDone = await req('/api/tasks/' + dst.json.task.id, { method: 'PATCH', token: adminToken, body: { done: true } });
+    check('DST fait : dueAt reste 17h murale Israël', dstDone.json.nextDueAt === Date.UTC(2027, 2, 26, 14, 0));
+
+    /* --- Occurrence passée non faite : la série avance toute seule --- */
+    const pastDaily = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: {
+        title: 'Quotidien passé', dueAt: Date.now() - 50 * 3600000,
+        assigneeIds: [ellaId], reminderSpecs: ['m15'], recurrence: { type: 'daily' },
+      },
+    });
+    const pastList = await req('/api/tasks', { token: adminToken });
+    const pastRolled = pastList.json.tasks.find((x) => x.id === pastDaily.json.task.id);
+    check('quotidien passé : occurrence courante rattrapée, suivante programmée',
+      pastRolled.dueAt > Date.now() - 26 * 3600000 &&
+      pastRolled.reminders.some((r) => r.occurrenceDueAt > pastRolled.dueAt),
+      new Date(pastRolled.dueAt).toISOString());
+
+    /* --- Rappel récurrent sans appareil : réessai par occurrence --- */
+    const soonDaily = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: {
+        title: 'Quotidien bientôt', dueAt: Date.now() + 10 * 60000,
+        assigneeIds: [ellaId], reminderSpecs: ['m15'], recurrence: { type: 'daily' },
+      },
+    });
+    await sleep(1600);
+    const soonList = await req('/api/tasks', { token: adminToken });
+    const soon = soonList.json.tasks.find((x) => x.id === soonDaily.json.task.id);
+    const currentReminder = soon.reminders.find((r) => r.occurrenceDueAt === soon.dueAt);
+    check('rappel récurrent sans appareil : non marqué envoyé, réessai programmé',
+      currentReminder && currentReminder.sent === false && currentReminder.attempts >= 1 &&
+      currentReminder.nextRetryAt > Date.now(), JSON.stringify(currentReminder));
+    check('rappel récurrent : occurrence suivante déjà programmée',
+      soon.reminders.some((r) => r.occurrenceDueAt > soon.dueAt && r.at > Date.now()));
+
+    /* --- Migration : ancienne tâche sans recurrence/specs --- */
+    {
+      const crypto = require('crypto');
+      const migDir = fs.mkdtempSync(path.join(os.tmpdir(), 'famille-mig-'));
+      const salt = 'testsalt';
+      const passwordHash = crypto.scryptSync('secret1', salt, 64).toString('hex');
+      const oldDue = Date.UTC(2027, 0, 15, 15, 0); // 15/01/2027 17h Israël
+      fs.writeFileSync(path.join(migDir, 'db.json'), JSON.stringify({
+        users: [{ id: 'u-admin', name: 'Papa', username: 'papa', salt, passwordHash, role: 'admin', language: 'fr', color: '#0f766e', createdAt: 1 }],
+        tasks: [{
+          id: 'old-task', title: 'Ancienne tâche', dueAt: oldDue, assigneeIds: ['u-admin'],
+          reminders: [{ kind: 'veille', at: 1, sent: false, attempts: 0 }, { kind: 'matin', at: 2, sent: false, attempts: 0 }],
+          done: false, doneBy: null, createdBy: 'u-admin', createdAt: 1,
+        }],
+        sessions: [{ tokenHash: crypto.createHash('sha256').update('mig-token').digest('hex'), userId: 'u-admin', createdAt: 1 }],
+        pushSubs: [], inviteCode: 'MIG123', vapid: null, translations: {}, pushLog: {}, activationLog: {},
+      }));
+      const migServer = spawn('node', ['server.js'], {
+        cwd: __dirname,
+        env: { ...process.env, PORT: String(PORT + 1), DATA_DIR: migDir, FAMILY_TRANSLATE_MOCK: '1', DATABASE_URL: '', TZ: 'UTC' },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      try {
+        let migTasks = null;
+        for (let i = 0; i < 50 && !migTasks; i++) {
+          try {
+            const res = await fetch(`http://localhost:${PORT + 1}/api/tasks`, {
+              headers: { Authorization: 'Bearer mig-token' },
+            });
+            if (res.ok) migTasks = (await res.json()).tasks;
+          } catch (_) {}
+          if (!migTasks) await sleep(200);
+        }
+        const old = migTasks && migTasks.find((x) => x.id === 'old-task');
+        check('migration ancienne tâche : non récurrente, specs déduites',
+          !!old && old.recurrence === null && old.reminderSpecs.join(',') === 'veille,matin',
+          JSON.stringify(old));
+        check('migration ancienne tâche : rappels recalculés Israël + occurrence',
+          !!old && old.reminders.find((r) => r.kind === 'veille')?.at === Date.UTC(2027, 0, 14, 18, 0) &&
+          old.reminders.every((r) => r.occurrenceDueAt === oldDue),
+          JSON.stringify(old?.reminders));
+      } finally {
+        migServer.kill();
+        fs.rmSync(migDir, { recursive: true, force: true });
+      }
+    }
 
     const delAdmin = await req('/api/tasks/' + taskId, { method: 'DELETE', token: adminToken });
     check('admin peut supprimer', delAdmin.status === 200);

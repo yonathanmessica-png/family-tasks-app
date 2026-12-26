@@ -1,7 +1,10 @@
 # Famille — appli web installable (PWA), sans payer Apple 🏠
 
-Version web de l’appli familiale de tâches : qui doit faire quoi, rappels
-(veille 20h, matin 7h, 1h avant), notifications push, rôles **admin**
+Version web de l’appli familiale de tâches : qui doit faire quoi, tâches
+récurrentes (tous les jours, jours de semaine choisis, jour du mois),
+rappels anticipés flexibles (à l’heure même, 10/15/20/30 min avant, 1h
+avant, veille 20h, matin 7h — plusieurs possibles, aucune notification à
+la création), notifications push, rôles **admin**
 (Papa et Maman : créer/supprimer, gérer les membres) et **normal**
 (les enfants : voir leurs tâches, cocher « fait », pas de suppression).
 
