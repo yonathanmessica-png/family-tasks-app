@@ -803,7 +803,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       allSpecs.map((r) => r.kind).join(','));
     check('contrôles : dictionnaire matières FR/HE (Maths, מקרא, גאומטריה)',
       subjectDictLookup('Maths')?.he === 'מתמטיקה'
-      && subjectDictLookup('מקרא')?.fr === 'מקרא'
+      && subjectDictLookup('מקרא')?.fr === 'Mikra' && subjectDictLookup('Mikra')?.he === 'מקרא'
       && subjectDictLookup('גאומטריה')?.fr === 'Géométrie'
       && subjectDictLookup('Histoire')?.he === 'היסטוריה');
     const exam1 = await req('/api/exams', { method: 'POST', token: adminToken,
@@ -971,11 +971,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const { fixSeededBidiTitles } = require('./server');
       const garbled = { tasks: [{ title: 'Devoirs de 5 : מקרא questions dans le cahier',
         titles: { fr: 'Devoirs de 5 : מקרא questions dans le cahier', he: 'שיעורי בית במקרא: 5 שאלות במחברת' } }] };
-      check('seed מקרא : migration remet le titre FR dans le bon ordre',
+      check('seed Mikra : migration titre FR tout en français, sans mélange',
         fixSeededBidiTitles(garbled) === true
-        && garbled.tasks[0].title === 'Devoirs de מקרא : 5 questions dans le cahier'
-        && garbled.tasks[0].titles.fr === 'Devoirs de מקרא : 5 questions dans le cahier'
+        && garbled.tasks[0].title === 'Devoirs de Mikra : 5 questions dans le cahier'
+        && garbled.tasks[0].titles.fr === 'Devoirs de Mikra : 5 questions dans le cahier'
         && fixSeededBidiTitles(garbled) === false);
+      const mixed = { tasks: [{ title: "Aller à la מזכירות chercher l'אישור",
+          titles: { fr: "Aller à la מזכירות chercher l'אישור", he: 'ללכת למזכירות לקחת את האישור' } },
+          { title: 'Devoirs de מקרא : 5 questions dans le cahier',
+            titles: { fr: 'Devoirs de מקרא : 5 questions dans le cahier', he: 'שיעורי בית במקרא: 5 שאלות במחברת' } }],
+        exams: [{ subject: 'מקרא', subjects: { fr: 'מקרא', he: 'מקרא' } }] };
+      check('seed : migration secrétariat/autorisation + matière Mikra, HE inchangé',
+        fixSeededBidiTitles(mixed) === true
+        && mixed.tasks[0].titles.fr === "Aller au secrétariat chercher l'autorisation"
+        && mixed.tasks[0].titles.he === 'ללכת למזכירות לקחת את האישור'
+        && mixed.tasks[1].titles.fr === 'Devoirs de Mikra : 5 questions dans le cahier'
+        && mixed.exams[0].subjects.fr === 'Mikra' && mixed.exams[0].subjects.he === 'מקרא'
+        && fixSeededBidiTitles(mixed) === false);
+      check('seed semaine : titres FR sans hébreu, matières FR sans hébreu',
+        state.tasks.every((t) => !/[\u0590-\u05FF]/.test(t.titles.fr))
+        && state.exams.every((e) => !/[\u0590-\u05FF]/.test(e.subjects.fr)));
       const appJsBidi = fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8');
       check('app.js : titres mixtes FR/HE isolés en bidi (<bdi> + dir=auto)',
         appJsBidi.includes('const bidiText') && appJsBidi.includes('<bdi>')

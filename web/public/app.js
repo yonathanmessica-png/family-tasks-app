@@ -1,10 +1,10 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-34';
+const APP_VERSION = '2026-12-26-35';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) pour que
-   « Devoirs de מקרא : 5 questions » ne se réordonne pas à l'écran. */
+   « Devoirs de Mikra : 5 questions » ne se réordonne pas à l'écran. */
 const bidiText = (v) => esc(v).replace(/[\u0590-\u05FF]+(?:[ \u0590-\u05FF]*[\u0590-\u05FF])?/g, (w) => `<bdi>${w}</bdi>`);
 
 const STR = {
@@ -45,7 +45,7 @@ const STR = {
     tabShopping: 'Courses', shoppingTitle: 'Liste de courses', shopAdd: 'Ajouter à la liste',
     tabExams: 'Contrôles', examsTitle: 'Contrôles et devoirs importants',
     examTypeExam: 'Contrôle', examTypeHomework: 'Devoir important',
-    examChild: 'Pour qui ?', examSubject: 'Matière', examSubjectEx: 'Ex. Maths, Anglais, מקרא…',
+    examChild: 'Pour qui ?', examSubject: 'Matière', examSubjectEx: 'Ex. Maths, Anglais, Mikra…',
     examDay: 'Quel jour ?', examTime: 'Heure (optionnel)',
     examAdd: 'Ajouter', examSave: 'Enregistrer', examAdded: 'Contrôle ajouté avec tes rappels choisis.',
     examUpdated: 'Changements enregistrés.', examDeleted: 'Contrôle supprimé.',
@@ -700,6 +700,12 @@ async function translatePendingTitlesFromPhone() {
           out = out.replace(/^(?:להחלים|מחלים|מחלימים|להבריא|מבריא)\s+את\s+/, 'לאסוף את ').replace(/מכדורסל/g, 'מהכדורסל');
           if (/^לאסוף את לירוי/.test(out) && /כדורסל/.test(out)) out = 'לאסוף את לירוי מהכדורסל';
         }
+        /* Glossaire école : pas de mélange FR/HE (Mikra, secrétariat…). */
+        if (lang === 'fr') {
+          out = out.replace(/שיעורי בית/g, 'devoirs').replace(/מקרא/g, 'Mikra')
+            .replace(/מזכירות/g, 'secrétariat').replace(/אישור/g, 'autorisation')
+            .replace(/מבחן/g, 'contrôle');
+        }
         if (out && out !== (task.titleOriginal || task.title)) {
           await api('/api/tasks/' + task.id + '/translation', { method: 'POST', body: { lang, text: out } });
           changed = true;
@@ -1180,7 +1186,7 @@ function renderShopping() {
    veille à 20:00 Asia/Jerusalem, à l'enfant + aux admins. */
 const EXAM_SUBJECT_CHIPS = [
   ['Maths','מתמטיקה'], ['Hébreu','עברית'], ['Anglais','אנגלית'], ['Histoire','היסטוריה'],
-  ['Sciences','מדעים'], ['Géographie','גאוגרפיה'], ['מקרא','מקרא'], ['Géométrie','גאומטריה'],
+  ['Sciences','מדעים'], ['Géographie','גאוגרפיה'], ['Mikra','מקרא'], ['Géométrie','גאומטריה'],
 ];
 function examDayDiff(exam) {
   const startOf = (ts) => { const d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };

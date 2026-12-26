@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-34';
+const APP_VERSION = '2026-12-26-35';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -370,6 +370,24 @@ function correctTranslation(translated, source, from, to) {
   }
   if (from === 'he' && to === 'fr' && /לאסוף/.test(source || '')) {
     out = out.replace(/^(?:Ramasser|Guérir|Soigner)\b/i, 'Récupérer');
+  }
+  /* Glossaire école (demande יונתן : pas de mélange FR/HE à l'écran).
+     En français tout en français, en hébreu tout en hébreu. */
+  if (from === 'he' && to === 'fr') {
+    out = out
+      .replace(/שיעורי בית/g, 'devoirs')
+      .replace(/מקרא/g, 'Mikra')
+      .replace(/מזכירות/g, 'secrétariat')
+      .replace(/אישור/g, 'autorisation')
+      .replace(/מבחן/g, 'contrôle');
+  }
+  if (from === 'fr' && to === 'he' && /[\u0590-\u05FF]/.test(out)) {
+    out = out
+      .replace(/\bMikra\b/g, 'מקרא')
+      .replace(/\bsecrétariat\b/gi, 'מזכירות')
+      .replace(/\bautorisation\b/gi, 'אישור')
+      .replace(/\bcontrôle\b/gi, 'מבחן')
+      .replace(/\bdevoirs\b/gi, 'שיעורי בית');
   }
   return out;
 }
@@ -853,7 +871,7 @@ const SUBJECT_DICT = [
   { fr: 'Histoire', he: 'היסטוריה', aliases: ['histoire','היסטוריה','הסטוריה'] },
   { fr: 'Sciences', he: 'מדעים', aliases: ['sciences','science','מדעים','מדע'] },
   { fr: 'Géographie', he: 'גאוגרפיה', aliases: ['géographie','geographie','גאוגרפיה','גיאוגרפיה'] },
-  { fr: 'מקרא', he: 'מקרא', aliases: ['מקרא','bible','tanakh','תנ"ך','תנך'] },
+  { fr: 'Mikra', he: 'מקרא', aliases: ['mikra','מקרא','bible','tanakh','תנ"ך','תנך'] },
   { fr: 'Géométrie', he: 'גאומטריה', aliases: ['géométrie','geometrie','גאומטריה','הנדסה'] },
 ];
 function subjectDictLookup(subject) {
@@ -912,10 +930,10 @@ function seedWeekEllaYair(state, now = Date.now()) {
   const at = (d, h, m = 0) => jerusalemInstant(2026, 12, d, h, m);
   const taskDefs = [
     { who: ella, dueAt: at(27, 8), specs: ['veille', 'matin'],
-      fr: 'Devoirs de מקרא : 5 questions dans le cahier',
+      fr: 'Devoirs de Mikra : 5 questions dans le cahier',
       he: 'שיעורי בית במקרא: 5 שאלות במחברת' },
     { who: yair, dueAt: at(27, 8, 20), specs: ['m15', 'exact'],
-      fr: "Aller à la מזכירות chercher l'אישור",
+      fr: "Aller au secrétariat chercher l'autorisation",
       he: 'ללכת למזכירות לקחת את האישור' },
     { who: ella, dueAt: at(28, 8), specs: ['veille', 'matin'],
       fr: 'Devoirs de géographie pages 78-84',
@@ -946,7 +964,7 @@ function seedWeekEllaYair(state, now = Date.now()) {
   }
   const examDefs = [
     { type: 'homework', date: '2026-12-27', dueAt: at(27, 8), specs: ['veille'],
-      subject: 'מקרא', subjects: { fr: 'מקרא', he: 'מקרא' } },
+      subject: 'Mikra', subjects: { fr: 'Mikra', he: 'מקרא' } },
     { type: 'exam', date: '2026-12-28', dueAt: at(28, 8), specs: ['d2', 'veille'],
       subject: 'Maths', subjects: { fr: 'Maths', he: 'מתמטיקה' } },
     { type: 'homework', date: '2026-12-28', dueAt: at(28, 8), specs: ['d2', 'veille'],
@@ -972,22 +990,39 @@ function seedWeekEllaYair(state, now = Date.now()) {
 }
 
 
-/* Titre seed מקרא : corriger une éventuelle forme réordonnée stockée
-   (« Devoirs de 5 : מקרא questions… ») vers l'ordre logique. */
+/* Titres seedés : pas de mélange français/hébreu (demande יונתן
+   2026-12-26). En français tout en français (Mikra, secrétariat,
+   autorisation), en hébreu tout en hébreu. Corrige aussi l'ancienne
+   forme réordonnée (« Devoirs de 5 : מקרא questions… »). */
+const SEEDED_FR_FIXES = [
+  ['Devoirs de 5 : מקרא questions dans le cahier',
+   'Devoirs de Mikra : 5 questions dans le cahier'],
+  ['Devoirs de מקרא : 5 questions dans le cahier',
+   'Devoirs de Mikra : 5 questions dans le cahier'],
+  ["Aller à la מזכירות chercher l'אישור",
+   "Aller au secrétariat chercher l'autorisation"],
+];
 function fixSeededBidiTitles(state) {
   let changed = false;
+  const fix = (v) => {
+    if (typeof v !== 'string') return v;
+    let out = v;
+    for (const [from, to] of SEEDED_FR_FIXES) out = out.split(from).join(to);
+    return out;
+  };
   for (const task of state?.tasks || []) {
-    const fix = (v) => typeof v === 'string'
-      ? v.replace('Devoirs de 5 : מקרא questions dans le cahier',
-          'Devoirs de מקרא : 5 questions dans le cahier') : v;
-    for (const key of ['title']) {
-      const f = fix(task[key]); if (f !== task[key]) { task[key] = f; changed = true; }
-    }
-    if (task.titles) for (const l of ['fr', 'he']) {
-      const f = fix(task.titles[l]); if (f !== task.titles[l]) { task.titles[l] = f; changed = true; }
+    const f = fix(task.title);
+    if (f !== task.title) { task.title = f; changed = true; }
+    if (task.titles?.fr) {
+      const f2 = fix(task.titles.fr);
+      if (f2 !== task.titles.fr) { task.titles.fr = f2; changed = true; }
     }
   }
-  if (changed) console.log('[migration] titre seed מקרא remis dans le bon ordre.');
+  for (const exam of state?.exams || []) {
+    if (exam.subject === 'מקרא') { exam.subject = 'Mikra'; changed = true; }
+    if (exam.subjects?.fr === 'מקרא') { exam.subjects.fr = 'Mikra'; changed = true; }
+  }
+  if (changed) console.log('[migration] titres seedés remis tout en français (Mikra, secrétariat, autorisation).');
   return changed;
 }
 
