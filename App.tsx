@@ -1,8 +1,7 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   FlatList,
   Platform,
   Pressable,
@@ -12,11 +11,23 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { cancelTaskReminder, ensureNotificationPermission, scheduleTaskReminder } from './src/notifications';
+import {
+  cancelTaskReminders,
+  ensureNotificationPermission,
+  scheduleTaskReminders,
+  scheduleTestNotification,
+} from './src/notifications';
 import { loadMembers, loadTasks, saveMembers, saveTasks } from './src/storage';
-import { REMINDER_LABELS, type Member, type ReminderChoice, type Task } from './src/types';
+import {
+  REMINDER_LABELS,
+  REMINDER_ORDER,
+  REMINDER_SHORT_LABELS,
+  type Member,
+  type ReminderChoice,
+  type Task,
+} from './src/types';
 
-const MEMBER_COLORS = ['#2563eb', '#db2777', '#059669', '#d97706', '#7c3aed', '#0891b2'];
+const MEMBER_COLORS = ['#4f46e5', '#db2777', '#059669', '#d97706', '#7c3aed', '#0891b2', '#dc2626', '#65a30d'];
 const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 
 function dayLabel(iso: string): string {
@@ -27,40 +38,67 @@ function dayLabel(iso: string): string {
   const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   if (same(d, today)) return `Aujourd'hui · ${time}`;
   if (same(d, tomorrow)) return `Demain · ${time}`;
-  return `${d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} · ${time}`;
+  return `${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} · ${time}`;
+}
+
+function Avatar({ member, size = 34 }: { member: Member; size?: number }) {
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: member.color,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Text style={{ color: '#fff', fontWeight: '800', fontSize: size * 0.45 }}>
+        {member.name.trim().charAt(0).toUpperCase() || '?'}
+      </Text>
+    </View>
+  );
 }
 
 export default function App() {
   const [members, setMembers] = useState<Member[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [filterMemberId, setFilterMemberId] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   const [title, setTitle] = useState('');
-  const [assigneeId, setAssigneeId] = useState<string | null>(null);
+  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [dueAt, setDueAt] = useState<Date>(() => {
     const d = new Date();
     d.setDate(d.getDate() + 1);
     d.setHours(8, 0, 0, 0);
     return d;
   });
-  const [reminder, setReminder] = useState<ReminderChoice>('veille');
+  const [reminders, setReminders] = useState<ReminderChoice[]>(['veille', 'matin']);
   const [picker, setPicker] = useState<'date' | 'time' | null>(null);
   const [newMemberName, setNewMemberName] = useState('');
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const listRef = useRef<FlatList<Task>>(null);
 
   useEffect(() => {
     (async () => {
       const [m, t] = await Promise.all([loadMembers(), loadTasks()]);
       setMembers(m);
       setTasks(t);
-      setAssigneeId(m[0]?.id ?? null);
+      setSelectedMemberIds(m[0] ? [m[0].id] : []);
+      setLoaded(true);
       ensureNotificationPermission().catch(() => undefined);
     })();
   }, []);
 
   const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
+  const allSelected = members.length > 0 && selectedMemberIds.length === members.length;
+  const remaining = tasks.filter((t) => !t.done).length;
 
   const visibleTasks = useMemo(() => {
-    const list = tasks.filter((t) => !filterMemberId || t.memberId === filterMemberId);
+    const list = tasks.filter((t) => !filterMemberId || t.memberIds.includes(filterMemberId));
     return [...list].sort((a, b) => {
       if (a.done !== b.done) return a.done ? 1 : -1;
       return a.dueAt.localeCompare(b.dueAt);
@@ -69,7 +107,20 @@ export default function App() {
 
   async function persistTasks(next: Task[]) {
     setTasks(next);
-    await saveTasks(next);
+    await saveTasks(next).catch(() => undefined);
+  }
+
+  function toggleMember(id: string) {
+    setError(null);
+    setSelectedMemberIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  }
+
+  function toggleReminder(choice: ReminderChoice) {
+    setReminders((prev) =>
+      prev.includes(choice) ? prev.filter((x) => x !== choice) : [...prev, choice],
+    );
   }
 
   async function addMember() {
@@ -83,96 +134,175 @@ export default function App() {
     const next = [...members, member];
     setMembers(next);
     setNewMemberName('');
-    if (!assigneeId) setAssigneeId(member.id);
-    await saveMembers(next);
+    setSelectedMemberIds((prev) => [...prev, member.id]);
+    await saveMembers(next).catch(() => undefined);
   }
 
   async function addTask() {
+    if (adding) return;
     const cleanTitle = title.trim();
     if (!cleanTitle) {
-      Alert.alert('Il manque le titre', 'Écris ce qu’il faut faire, par exemple « Devoirs de géométrie ».');
+      setError('Écris d’abord ce qu’il faut faire, par exemple « Devoirs de géométrie ».');
       return;
     }
-    if (!assigneeId) {
-      Alert.alert('Pour qui ?', 'Choisis un membre de la famille.');
+    if (selectedMemberIds.length === 0) {
+      setError('Choisis pour qui c’est : une personne, plusieurs, ou toute la famille.');
       return;
     }
+    setAdding(true);
+    setError(null);
+    setFeedback(null);
     const task: Task = {
       id: uid(),
       title: cleanTitle,
-      memberId: assigneeId,
+      memberIds: [...selectedMemberIds],
       dueAt: dueAt.toISOString(),
-      reminder,
+      reminders: REMINDER_ORDER.filter((r) => reminders.includes(r)),
       done: false,
+      notificationIds: [],
       createdAt: new Date().toISOString(),
     };
-    task.notificationId = await scheduleTaskReminder(task, memberById.get(assigneeId));
-    await persistTasks([task, ...tasks]);
+    // Save the task FIRST: a notification problem must never block adding it.
+    const withTask = [task, ...tasks];
+    await persistTasks(withTask);
     setTitle('');
+    const names = task.memberIds.map((id) => memberById.get(id)?.name).filter(Boolean).join(', ');
+    setFeedback(`✅ Tâche ajoutée pour ${names}.`);
+    // Then schedule every selected reminder (best effort, never throws).
+    const ids = await scheduleTaskReminders(
+      task,
+      task.memberIds.map((id) => memberById.get(id)).filter((m): m is Member => Boolean(m)),
+    );
+    if (ids.length > 0) {
+      const updated = { ...task, notificationIds: ids };
+      await persistTasks(withTask.map((t) => (t.id === task.id ? updated : t)));
+      setFeedback(
+        `✅ Tâche ajoutée pour ${names} · ${ids.length} rappel${ids.length > 1 ? 's' : ''} programmé${ids.length > 1 ? 's' : ''}.`,
+      );
+    } else if (task.reminders.length > 0) {
+      setFeedback(
+        `✅ Tâche ajoutée pour ${names}. Rappels non programmés (heure déjà passée ou notifications refusées).`,
+      );
+    }
+    setAdding(false);
   }
 
   async function toggleDone(task: Task) {
-    if (!task.done) await cancelTaskReminder(task);
-    const updated: Task = {
-      ...task,
-      done: !task.done,
-      notificationId: task.done
-        ? await scheduleTaskReminder(task, memberById.get(task.memberId))
-        : undefined,
-    };
-    await persistTasks(tasks.map((t) => (t.id === task.id ? updated : t)));
+    if (!task.done) {
+      await cancelTaskReminders(task);
+      await persistTasks(
+        tasks.map((t) => (t.id === task.id ? { ...t, done: true, notificationIds: [] } : t)),
+      );
+    } else {
+      const reopened: Task = { ...task, done: false, notificationIds: [] };
+      const ids = await scheduleTaskReminders(
+        reopened,
+        reopened.memberIds.map((id) => memberById.get(id)).filter((m): m is Member => Boolean(m)),
+      );
+      await persistTasks(
+        tasks.map((t) => (t.id === task.id ? { ...reopened, notificationIds: ids } : t)),
+      );
+    }
   }
 
   async function deleteTask(task: Task) {
-    await cancelTaskReminder(task);
+    await cancelTaskReminders(task);
     await persistTasks(tasks.filter((t) => t.id !== task.id));
   }
 
-  return (
-    <SafeAreaView style={styles.screen}>
-      <StatusBar style="dark" />
-      <Text style={styles.h1}>Famille — qui fait quoi ?</Text>
+  async function testNotification() {
+    setFeedback(await scheduleTestNotification());
+  }
+
+  const header = (
+    <View>
+      <View style={styles.hero}>
+        <Text style={styles.heroTitle}>Famille 🏠</Text>
+        <Text style={styles.heroSubtitle}>Qui doit faire quoi, sans rien oublier.</Text>
+        <Text style={styles.heroCount}>
+          {remaining === 0
+            ? 'Rien en attente, tout est fait 🎉'
+            : `${remaining} tâche${remaining > 1 ? 's' : ''} à faire`}
+        </Text>
+      </View>
 
       <View style={styles.card}>
-        <Text style={styles.h2}>Nouvelle tâche</Text>
+        <Text style={styles.cardTitle}>Nouvelle tâche</Text>
         <TextInput
           style={styles.input}
           placeholder="Ex. Devoirs de géométrie, rendez-vous médecin…"
+          placeholderTextColor="#94a3b8"
           value={title}
-          onChangeText={setTitle}
+          onChangeText={(v) => {
+            setTitle(v);
+            setError(null);
+          }}
+          returnKeyType="done"
+          onSubmitEditing={addTask}
         />
 
-        <Text style={styles.label}>Pour qui ?</Text>
+        <Text style={styles.label}>Pour qui ? <Text style={styles.labelHint}>(plusieurs choix possibles)</Text></Text>
         <View style={styles.chips}>
-          {members.map((m) => (
-            <Pressable
-              key={m.id}
-              onPress={() => setAssigneeId(m.id)}
-              style={[styles.chip, { borderColor: m.color }, assigneeId === m.id && { backgroundColor: m.color }]}
-            >
-              <Text style={[styles.chipText, assigneeId === m.id && styles.chipTextActive]}>{m.name}</Text>
-            </Pressable>
-          ))}
+          <Pressable
+            onPress={() => setSelectedMemberIds(allSelected ? [] : members.map((m) => m.id))}
+            style={({ pressed }) => [
+              styles.chip,
+              styles.chipAll,
+              allSelected && styles.chipAllSelected,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.chipText, allSelected && styles.chipTextActive]}>
+              {allSelected ? '✓ ' : ''}👨‍👩‍👧‍👦 Toute la famille
+            </Text>
+          </Pressable>
+          {members.map((m) => {
+            const active = selectedMemberIds.includes(m.id);
+            return (
+              <Pressable
+                key={m.id}
+                onPress={() => toggleMember(m.id)}
+                style={({ pressed }) => [
+                  styles.chip,
+                  { borderColor: m.color },
+                  active && { backgroundColor: m.color },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                  {active ? '✓ ' : ''}
+                  {m.name}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
         <View style={styles.row}>
           <TextInput
             style={[styles.input, styles.flex]}
             placeholder="Ajouter un membre (prénom)"
+            placeholderTextColor="#94a3b8"
             value={newMemberName}
             onChangeText={setNewMemberName}
+            returnKeyType="done"
+            onSubmitEditing={addMember}
           />
-          <Pressable style={styles.smallButton} onPress={addMember}>
-            <Text style={styles.smallButtonText}>+ Membre</Text>
+          <Pressable style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]} onPress={addMember}>
+            <Text style={styles.secondaryButtonText}>+ Membre</Text>
           </Pressable>
         </View>
 
         <Text style={styles.label}>Quand ?</Text>
         <View style={styles.row}>
-          <Pressable style={[styles.smallButton, styles.flex]} onPress={() => setPicker('date')}>
-            <Text style={styles.smallButtonText}>{dueAt.toLocaleDateString('fr-FR')}</Text>
+          <Pressable style={({ pressed }) => [styles.pickerButton, styles.flex, pressed && styles.pressed]} onPress={() => setPicker('date')}>
+            <Text style={styles.pickerEmoji}>📅</Text>
+            <Text style={styles.pickerText}>
+              {dueAt.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}
+            </Text>
           </Pressable>
-          <Pressable style={[styles.smallButton, styles.flex]} onPress={() => setPicker('time')}>
-            <Text style={styles.smallButtonText}>
+          <Pressable style={({ pressed }) => [styles.pickerButton, styles.flex, pressed && styles.pressed]} onPress={() => setPicker('time')}>
+            <Text style={styles.pickerEmoji}>🕗</Text>
+            <Text style={styles.pickerText}>
               {dueAt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
             </Text>
           </Pressable>
@@ -189,73 +319,134 @@ export default function App() {
           />
         )}
         {picker && Platform.OS === 'ios' && (
-          <Pressable style={styles.smallButton} onPress={() => setPicker(null)}>
-            <Text style={styles.smallButtonText}>OK</Text>
+          <Pressable style={styles.secondaryButton} onPress={() => setPicker(null)}>
+            <Text style={styles.secondaryButtonText}>OK</Text>
           </Pressable>
         )}
 
-        <Text style={styles.label}>Rappel (notification)</Text>
-        <View style={styles.chips}>
-          {(Object.keys(REMINDER_LABELS) as ReminderChoice[]).map((key) => (
-            <Pressable
-              key={key}
-              onPress={() => setReminder(key)}
-              style={[styles.chip, reminder === key && styles.chipSelected]}
-            >
-              <Text style={[styles.chipText, reminder === key && styles.chipTextActive]}>
-                {REMINDER_LABELS[key]}
-              </Text>
-            </Pressable>
-          ))}
+        <Text style={styles.label}>Rappels <Text style={styles.labelHint}>(coche-en plusieurs si tu veux)</Text></Text>
+        <View style={styles.reminderList}>
+          {REMINDER_ORDER.map((key) => {
+            const active = reminders.includes(key);
+            return (
+              <Pressable
+                key={key}
+                onPress={() => toggleReminder(key)}
+                style={({ pressed }) => [
+                  styles.reminderRow,
+                  active && styles.reminderRowActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View style={[styles.reminderCheck, active && styles.reminderCheckActive]}>
+                  <Text style={styles.reminderCheckText}>{active ? '✓' : ''}</Text>
+                </View>
+                <Text style={[styles.reminderText, active && styles.reminderTextActive]}>
+                  🔔 {REMINDER_LABELS[key]}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
 
-        <Pressable style={styles.primaryButton} onPress={addTask}>
-          <Text style={styles.primaryButtonText}>Ajouter la tâche</Text>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {feedback ? <Text style={styles.feedback}>{feedback}</Text> : null}
+
+        <Pressable
+          style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}
+          onPress={addTask}
+          disabled={adding}
+        >
+          <Text style={styles.primaryButtonText}>{adding ? 'Ajout…' : '➕ Ajouter la tâche'}</Text>
+        </Pressable>
+
+        <Pressable onPress={testNotification} hitSlop={8} style={styles.testLink}>
+          <Text style={styles.testLinkText}>Tester une notification (dans 10 secondes)</Text>
         </Pressable>
       </View>
 
+      <Text style={styles.sectionTitle}>Les tâches</Text>
       <View style={styles.chips}>
         <Pressable
           onPress={() => setFilterMemberId(null)}
-          style={[styles.chip, !filterMemberId && styles.chipSelected]}
+          style={({ pressed }) => [
+            styles.chip,
+            !filterMemberId && styles.chipFilterActive,
+            pressed && styles.pressed,
+          ]}
         >
           <Text style={[styles.chipText, !filterMemberId && styles.chipTextActive]}>Toute la famille</Text>
         </Pressable>
         {members.map((m) => (
           <Pressable
             key={m.id}
-            onPress={() => setFilterMemberId(m.id)}
-            style={[styles.chip, { borderColor: m.color }, filterMemberId === m.id && { backgroundColor: m.color }]}
+            onPress={() => setFilterMemberId(filterMemberId === m.id ? null : m.id)}
+            style={({ pressed }) => [
+              styles.chip,
+              { borderColor: m.color },
+              filterMemberId === m.id && { backgroundColor: m.color },
+              pressed && styles.pressed,
+            ]}
           >
             <Text style={[styles.chipText, filterMemberId === m.id && styles.chipTextActive]}>{m.name}</Text>
           </Pressable>
         ))}
       </View>
+    </View>
+  );
 
+  return (
+    <SafeAreaView style={styles.screen}>
+      <StatusBar style="light" />
       <FlatList
+        ref={listRef}
         data={visibleTasks}
         keyExtractor={(t) => t.id}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={<Text style={styles.empty}>Rien à faire pour le moment. Tranquille 😎</Text>}
+        ListHeaderComponent={header}
+        contentContainerStyle={styles.listContent}
+        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={
+          <Text style={styles.empty}>
+            {loaded ? 'Rien à faire pour le moment. Tranquille 😎' : 'Chargement…'}
+          </Text>
+        }
         renderItem={({ item }) => {
-          const member = memberById.get(item.memberId);
+          const taskMembers = item.memberIds
+            .map((id) => memberById.get(id))
+            .filter((m): m is Member => Boolean(m));
+          const everyone = members.length > 0 && item.memberIds.length === members.length;
           return (
             <View style={[styles.task, item.done && styles.taskDone]}>
-              <Pressable style={styles.checkbox} onPress={() => toggleDone(item)}>
+              <Pressable
+                style={[styles.checkbox, item.done && styles.checkboxDone]}
+                onPress={() => toggleDone(item)}
+                hitSlop={6}
+              >
                 <Text style={styles.checkboxText}>{item.done ? '✓' : ''}</Text>
               </Pressable>
               <View style={styles.flex}>
                 <Text style={[styles.taskTitle, item.done && styles.taskTitleDone]}>{item.title}</Text>
-                <Text style={styles.taskMeta}>
-                  <Text style={{ color: member?.color, fontWeight: '700' }}>{member?.name ?? '?'}</Text>
-                  {' · '}
-                  {dayLabel(item.dueAt)}
-                  {' · rappel : '}
-                  {REMINDER_LABELS[item.reminder]}
-                </Text>
+                <View style={styles.taskMembers}>
+                  <View style={styles.avatarStack}>
+                    {taskMembers.slice(0, 4).map((m, i) => (
+                      <View key={m.id} style={i > 0 ? styles.avatarOverlap : undefined}>
+                        <Avatar member={m} size={26} />
+                      </View>
+                    ))}
+                  </View>
+                  <Text style={styles.taskNames}>
+                    {everyone ? 'Toute la famille' : taskMembers.map((m) => m.name).join(', ') || '?'}
+                  </Text>
+                </View>
+                <Text style={styles.taskMeta}>🗓️ {dayLabel(item.dueAt)}</Text>
+                {item.reminders.length > 0 && !item.done ? (
+                  <Text style={styles.taskMeta}>
+                    🔔 {item.reminders.map((r) => REMINDER_SHORT_LABELS[r]).join(' · ')}
+                  </Text>
+                ) : null}
               </View>
-              <Pressable onPress={() => deleteTask(item)} hitSlop={8}>
-                <Text style={styles.delete}>✕</Text>
+              <Pressable onPress={() => deleteTask(item)} hitSlop={10} style={styles.deleteButton}>
+                <Text style={styles.delete}>🗑️</Text>
               </Pressable>
             </View>
           );
@@ -266,31 +457,161 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#f8fafc', paddingHorizontal: 16, paddingTop: 12 },
-  h1: { fontSize: 24, fontWeight: '800', marginBottom: 12 },
-  h2: { fontSize: 17, fontWeight: '700', marginBottom: 8 },
-  card: { backgroundColor: '#fff', borderRadius: 16, padding: 14, marginBottom: 12, elevation: 2 },
-  label: { fontWeight: '700', marginTop: 12, marginBottom: 6 },
-  input: { borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: '#fff' },
-  row: { flexDirection: 'row', gap: 8, marginTop: 8, alignItems: 'center' },
+  screen: { flex: 1, backgroundColor: '#eef2ff' },
+  listContent: { paddingHorizontal: 16, paddingBottom: 32 },
+  hero: {
+    backgroundColor: '#4338ca',
+    borderRadius: 24,
+    padding: 20,
+    marginTop: 12,
+    marginBottom: 14,
+  },
+  heroTitle: { color: '#fff', fontSize: 30, fontWeight: '900' },
+  heroSubtitle: { color: '#c7d2fe', fontSize: 15, marginTop: 4 },
+  heroCount: { color: '#fff', fontWeight: '700', marginTop: 12, fontSize: 15 },
+  card: {
+    backgroundColor: '#fff',
+    borderRadius: 24,
+    padding: 18,
+    marginBottom: 18,
+    shadowColor: '#312e81',
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
+  },
+  cardTitle: { fontSize: 19, fontWeight: '800', color: '#1e293b', marginBottom: 12 },
+  label: { fontWeight: '800', color: '#334155', marginTop: 18, marginBottom: 8, fontSize: 15 },
+  labelHint: { fontWeight: '500', color: '#94a3b8', fontSize: 13 },
+  input: {
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    backgroundColor: '#f8fafc',
+    fontSize: 16,
+    color: '#0f172a',
+  },
+  row: { flexDirection: 'row', gap: 10, marginTop: 10, alignItems: 'stretch' },
   flex: { flex: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
-  chip: { borderWidth: 1.5, borderColor: '#94a3b8', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: '#fff' },
-  chipSelected: { backgroundColor: '#0f172a', borderColor: '#0f172a' },
-  chipText: { fontWeight: '600' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    borderWidth: 1.5,
+    borderColor: '#cbd5e1',
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: '#fff',
+  },
+  chipAll: { borderColor: '#4338ca', backgroundColor: '#eef2ff' },
+  chipAllSelected: { backgroundColor: '#4338ca', borderColor: '#4338ca' },
+  chipFilterActive: { backgroundColor: '#0f172a', borderColor: '#0f172a' },
+  chipText: { fontWeight: '700', color: '#334155', fontSize: 14 },
   chipTextActive: { color: '#fff' },
-  smallButton: { borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, alignItems: 'center', backgroundColor: '#f1f5f9' },
-  smallButtonText: { fontWeight: '600' },
-  primaryButton: { backgroundColor: '#2563eb', borderRadius: 12, paddingVertical: 13, alignItems: 'center', marginTop: 14 },
-  primaryButtonText: { color: '#fff', fontWeight: '800', fontSize: 16 },
-  list: { paddingBottom: 24, gap: 8 },
-  empty: { textAlign: 'center', color: '#64748b', marginTop: 24 },
-  task: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 14, padding: 12 },
+  pressed: { opacity: 0.75 },
+  secondaryButton: {
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#e0e7ff',
+  },
+  secondaryButtonText: { fontWeight: '800', color: '#4338ca' },
+  pickerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    borderRadius: 14,
+    paddingVertical: 13,
+    backgroundColor: '#f8fafc',
+  },
+  pickerEmoji: { fontSize: 17 },
+  pickerText: { fontWeight: '700', color: '#1e293b', fontSize: 15, textTransform: 'capitalize' },
+  reminderList: { gap: 8 },
+  reminderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    backgroundColor: '#f8fafc',
+  },
+  reminderRowActive: { borderColor: '#4338ca', backgroundColor: '#eef2ff' },
+  reminderCheck: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reminderCheckActive: { backgroundColor: '#4338ca', borderColor: '#4338ca' },
+  reminderCheckText: { color: '#fff', fontWeight: '900', fontSize: 15 },
+  reminderText: { fontWeight: '600', color: '#64748b', fontSize: 15 },
+  reminderTextActive: { color: '#312e81', fontWeight: '800' },
+  error: { color: '#dc2626', fontWeight: '700', marginTop: 14 },
+  feedback: { color: '#047857', fontWeight: '700', marginTop: 14 },
+  primaryButton: {
+    backgroundColor: '#4338ca',
+    borderRadius: 16,
+    paddingVertical: 16,
+    alignItems: 'center',
+    marginTop: 18,
+    shadowColor: '#4338ca',
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 5,
+  },
+  primaryButtonPressed: { backgroundColor: '#3730a3', transform: [{ scale: 0.99 }] },
+  primaryButtonText: { color: '#fff', fontWeight: '900', fontSize: 17 },
+  testLink: { alignItems: 'center', marginTop: 14, paddingVertical: 4 },
+  testLinkText: { color: '#6366f1', fontWeight: '700', textDecorationLine: 'underline' },
+  sectionTitle: { fontSize: 19, fontWeight: '800', color: '#1e293b', marginBottom: 10 },
+  empty: { textAlign: 'center', color: '#64748b', marginTop: 28, fontSize: 15 },
+  task: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    backgroundColor: '#fff',
+    borderRadius: 18,
+    padding: 14,
+    marginTop: 10,
+    shadowColor: '#312e81',
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  },
   taskDone: { opacity: 0.55 },
-  checkbox: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: '#2563eb', alignItems: 'center', justifyContent: 'center' },
-  checkboxText: { color: '#2563eb', fontWeight: '900', fontSize: 17 },
-  taskTitle: { fontSize: 16, fontWeight: '700' },
-  taskTitleDone: { textDecorationLine: 'line-through' },
-  taskMeta: { color: '#475569', marginTop: 2 },
-  delete: { color: '#94a3b8', fontSize: 18, paddingHorizontal: 4 },
+  checkbox: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 2.5,
+    borderColor: '#4338ca',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  checkboxDone: { backgroundColor: '#059669', borderColor: '#059669' },
+  checkboxText: { color: '#fff', fontWeight: '900', fontSize: 18 },
+  taskTitle: { fontSize: 17, fontWeight: '800', color: '#0f172a' },
+  taskTitleDone: { textDecorationLine: 'line-through', color: '#64748b' },
+  taskMembers: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  avatarStack: { flexDirection: 'row' },
+  avatarOverlap: { marginLeft: -8 },
+  taskNames: { fontWeight: '700', color: '#334155', flexShrink: 1 },
+  taskMeta: { color: '#64748b', marginTop: 5, fontSize: 14 },
+  deleteButton: { padding: 2 },
+  delete: { fontSize: 17 },
 });

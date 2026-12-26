@@ -1,4 +1,4 @@
-export type ReminderChoice = 'veille' | 'matin' | 'heure-avant' | 'aucun';
+export type ReminderChoice = 'veille' | 'matin' | 'heure-avant';
 
 export interface Member {
   id: string;
@@ -9,28 +9,37 @@ export interface Member {
 export interface Task {
   id: string;
   title: string;
-  memberId: string;
+  /** One, several, or all family members */
+  memberIds: string[];
   /** ISO date-time of the task itself */
   dueAt: string;
-  reminder: ReminderChoice;
+  /** Several reminders can be combined, e.g. veille + matin */
+  reminders: ReminderChoice[];
   done: boolean;
-  /** Local notification id, so we can cancel it when the task is done/deleted */
-  notificationId?: string;
+  /** Local notification ids, so we can cancel them when the task is done/deleted */
+  notificationIds: string[];
   createdAt: string;
 }
 
 export const REMINDER_LABELS: Record<ReminderChoice, string> = {
-  veille: 'La veille au soir (20h)',
-  matin: 'Le matin même (7h)',
+  veille: 'La veille au soir · 20h',
+  matin: 'Le matin même · 7h',
   'heure-avant': '1 heure avant',
-  aucun: 'Pas de rappel',
 };
 
-/** When should the reminder fire? Returns null if in the past or disabled. */
-export function reminderDate(task: Pick<Task, 'dueAt' | 'reminder'>): Date | null {
-  const due = new Date(task.dueAt);
+export const REMINDER_SHORT_LABELS: Record<ReminderChoice, string> = {
+  veille: 'Veille 20h',
+  matin: 'Matin 7h',
+  'heure-avant': '1h avant',
+};
+
+export const REMINDER_ORDER: ReminderChoice[] = ['veille', 'matin', 'heure-avant'];
+
+/** When should one reminder fire? Returns null if in the past. */
+export function reminderDate(dueAt: string, reminder: ReminderChoice): Date | null {
+  const due = new Date(dueAt);
   let when: Date;
-  switch (task.reminder) {
+  switch (reminder) {
     case 'veille':
       when = new Date(due);
       when.setDate(when.getDate() - 1);
@@ -43,8 +52,6 @@ export function reminderDate(task: Pick<Task, 'dueAt' | 'reminder'>): Date | nul
     case 'heure-avant':
       when = new Date(due.getTime() - 60 * 60 * 1000);
       break;
-    default:
-      return null;
   }
   return when.getTime() > Date.now() ? when : null;
 }

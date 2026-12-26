@@ -8,10 +8,10 @@ Pensée pour les parents débordés : devoirs des enfants, rendez-vous, choses �
 ## Ce que fait le prototype
 
 - **Membres de la famille** : Papa et Maman par défaut, on ajoute les enfants (ou qui on veut) par leur prénom, chacun avec sa couleur.
-- **Ajouter une tâche** : titre, personne assignée, date et heure.
-- **Choix du rappel** : la veille au soir (20h), le matin même (7h), 1 heure avant, ou pas de rappel.
-- **Notification locale** sur le téléphone au moment choisi (autorisation demandée au premier lancement).
-- **Cocher « fait »** : la tâche se barre et le rappel est annulé. On peut aussi la supprimer.
+- **Ajouter une tâche** : titre, date et heure, assignée à **une personne, plusieurs personnes, ou toute la famille**.
+- **Rappels multiples** : on peut cocher plusieurs rappels à la fois, par exemple la veille au soir (20h) **et** le matin même (7h), plus 1 heure avant.
+- **Notifications locales** sur le téléphone aux moments choisis (autorisation demandée au premier lancement, canal Android « Rappels famille »). Un lien **« Tester une notification »** dans l’app envoie une notification 10 secondes plus tard pour vérifier que tout marche.
+- **Cocher « fait »** : la tâche se barre et **tous** ses rappels sont annulés. On peut aussi la supprimer.
 - **Liste claire** triée par date, filtrable par membre de la famille (« Toute la famille » ou une personne).
 - **Stockage local** sur le téléphone (AsyncStorage) : les tâches restent après fermeture de l’app.
 
