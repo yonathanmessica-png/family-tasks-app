@@ -726,6 +726,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('vocal UI : champ texte dédié + retour compris',
       appJs.text.includes('id="voice-text"') && appJs.text.includes('voiceUnderstood')
       && (appJs.text.match(/voiceUnderstood:/g) || []).length === 2);
+    const vWords = parseVoiceTask && parseVoiceTask('Demain à dix-sept heures et demie, Yair récupère Liroy, rappelle-moi 30 minutes avant', voiceUsers, voiceNow);
+    check('vocal FR : dix-sept heures et demie', !!vWords && new Date(vWords.dueAt).getHours() === 17
+      && new Date(vWords.dueAt).getMinutes() === 30 && vWords.reminderSpecs.join() === 'm30', JSON.stringify(vWords));
+    check('vocal UI : dictée continue + Stop + relance auto',
+      appJs.text.includes('rec.continuous = true') && appJs.text.includes('voice-stop-btn')
+      && appJs.text.includes('setTimeout(startRec') && (appJs.text.match(/voiceStop:/g) || []).length === 2);
     const vMonthly = parseVoiceTask && parseVoiceTask('Le 15 de chaque mois Yonathan paie les factures à 9h', voiceUsers, voiceNow);
     check('vocal FR : mensuel le 15 Yonathan',
       !!vMonthly && vMonthly.recurrence?.type === 'monthly' && vMonthly.recurrence.day === 15

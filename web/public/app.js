@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-18';
+const APP_VERSION = '2026-12-26-19';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -81,7 +81,7 @@ const STR = {
     addTaskNote: 'Aucune notification à la création : les destinataires ne seront prévenus qu’aux rappels choisis, au jour et à l’heure convenus. La tâche est traduite automatiquement dans la langue de chacun.',
     voiceAvailable: 'Appuie sur le micro et dicte la tâche.',
     voiceUnavailable: 'Dictée directe non disponible dans ce navigateur : utilise le micro 🎙️ de ton clavier dans le champ ci-dessus.',
-    listening: 'Je t’écoute… parle maintenant 🎙️', voiceNoted: 'Noté ! Tu peux corriger le texte si besoin.',
+    listening: 'Je t’écoute… parle, fais des pauses si tu veux, puis appuie sur ⏹ Stop quand tu as fini 🎙️', voiceStop: '⏹ Stop, j’ai fini', voiceNoted: 'Noté ! Tu peux corriger le texte si besoin.',
     voiceNotHeard: 'Je n’ai pas entendu. Réessaie, ou utilise le micro du clavier.',
     errTaskTitle: 'Écris ou dicte la tâche d’abord.',
     errAssignees: 'Choisis pour qui est la tâche : une personne, plusieurs, ou toute la famille.',
@@ -226,7 +226,7 @@ const STR = {
     addTaskNote: 'אין התראה ביצירת המשימה: הנמענים יקבלו הודעה רק בתזכורות שנבחרו, ביום ובשעה שנקבעו. המשימה מתורגמת אוטומטית לשפה של כל אחד.',
     voiceAvailable: 'לחץ על המיקרופון והכתב את המשימה.',
     voiceUnavailable: 'הכתבה ישירה לא זמינה בדפדפן הזה: השתמש במיקרופון 🎙️ של המקלדת בשדה למעלה.',
-    listening: 'אני מקשיב… דבר עכשיו 🎙️', voiceNoted: 'נרשם! אפשר לתקן את הטקסט אם צריך.',
+    listening: 'אני מקשיב… דבר, אפשר לעצור באמצע, ואז לחץ על ⏹ עצור כשסיימת 🎙️', voiceStop: '⏹ עצור, סיימתי', voiceNoted: 'נרשם! אפשר לתקן את הטקסט אם צריך.',
     voiceNotHeard: 'לא שמעתי. נסה שוב, או השתמש במיקרופון של המקלדת.',
     errTaskTitle: 'קודם כתוב או הכתב את המשימה.',
     errAssignees: 'בחר עבור מי המשימה: אדם אחד, כמה, או כל המשפחה.',
@@ -951,7 +951,7 @@ function parseVoiceTask(rawText, usersList, nowDate) {
     const m = Number(remMin[1]);
     const kind = m <= 0 ? 'exact' : m <= 10 ? 'm10' : m <= 15 ? 'm15' : m <= 20 ? 'm20' : m <= 30 ? 'm30' : 'heure';
     reminders.push(kind);
-    cut(new RegExp('(?:rappel|rappelle|previens|תזכורת|להזכיר)?\\s*' + m + '\\s*(?:minutes?|min|דקות)\\s*(?:avant|לפני)', 'gi'));
+    cut(new RegExp('(?:rappel|rappelle(?:-moi)?|previens(?:-moi)?|תזכורת|להזכיר)?\\s*' + m + '\\s*(?:minutes?|min|דקות)\\s*(?:avant|לפני)', 'gi'));
   }
   if (/une heure avant|1\s*heure avant|שעה לפני/.test(norm(work))) {
     if (!reminders.includes('heure')) reminders.push('heure');
@@ -1071,16 +1071,17 @@ function parseVoiceTask(rawText, usersList, nowDate) {
     cut(/\b\d{1,2}\s*[:hH]\s*\d{0,2}\b/g);
     cut(/\b\d{1,2}\s+heures?(?:\s+\d{1,2})?\b/gi);
   } else {
-    const wordsFr = { une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12 };
+    const wordsFr = { une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, 'dix-sept': 17, 'dix-huit': 18, 'dix-neuf': 19, vingt: 20, 'vingt et une': 21, 'vingt-deux': 22, 'vingt-trois': 23 };
     const wordsHe = { 'אחת': 1, 'שתיים': 2, 'שלוש': 3, 'ארבע': 4, 'חמש': 5, 'שש': 6, 'שבע': 7, 'שמונה': 8, 'תשע': 9, 'עשר': 10 };
-    const wmFr = /(?:a|à)\s+(une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze)\s+heures?/.exec(norm(work));
+    const wmFr = /(?:a|à)\s+(vingt et une|dix-sept|dix-huit|dix-neuf|vingt-deux|vingt-trois|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingt)\s+heures?(?:\s+et\s+(demie|quart))?/.exec(norm(work));
     const wmHe = /בשעה\s+(אחת|שתיים|שלוש|ארבע|חמש|שש|שבע|שמונה|תשע|עשר)/.exec(work);
     if (wmFr || wmHe) {
       hour = wmFr ? wordsFr[wmFr[1]] : wordsHe[wmHe[1]];
+      if (wmFr && wmFr[2]) minute = wmFr[2] === 'demie' ? 30 : 15;
       /* « à 5 heures » l'après-midi pour une tâche famille : 17h si déjà passé le matin */
-      if (hour <= 7) hour += 12;
+      if (wmFr && hour <= 7) hour += 12;
       result.hasTime = true;
-      cut(/(?:à|a)\s+(?:une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze)\s+heures?/gi);
+      cut(/(?:à|a)\s+(?:vingt et une|dix-sept|dix-huit|dix-neuf|vingt-deux|vingt-trois|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingt)\s+heures?(?:\s+et\s+(?:demie|quart))?/gi);
       cut(/בשעה\s+(?:אחת|שתיים|שלוש|ארבע|חמש|שש|שבע|שמונה|תשע|עשר)/g);
     }
   }
@@ -1123,6 +1124,7 @@ function renderAdd() {
       <button type="button" class="btn voice-big" id="voice-full-btn">${icon('mic')}${esc(t('voiceFullBtn'))}</button>
       <p class="small-note" style="margin-top:10px">${esc(t('voiceFullNote'))}</p>
       <textarea id="voice-text" rows="2" placeholder="${esc(t('voiceTextPlaceholder'))}"></textarea>
+      <button type="button" class="btn voice-stop" id="voice-stop-btn" hidden>${esc(t('voiceStop'))}</button>
       <button type="button" class="btn ghost" id="voice-parse-btn">${esc(t('voiceParseBtn'))}</button>
       <p class="voice-feedback" id="voice-full-note" role="status"></p>
     </div>`}
@@ -1341,25 +1343,63 @@ function renderAdd() {
     const fullNote = document.getElementById('voice-full-note');
     if (fullNote) { fullNote.textContent = feedback; fullNote.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
   };
+  /* Dictée continue : Chrome coupe la reconnaissance à la moindre
+     pause. On relance automatiquement tant que l'utilisateur n'a pas
+     appuyé sur Stop, on accumule final + interim en direct dans le
+     champ, et on ne parse qu'au Stop. */
+  let voiceRec = null, voiceWant = false, voiceFinal = '', voiceBtn = null;
+  const stopDictation = (parse) => {
+    voiceWant = false;
+    const spoken = (document.getElementById('voice-text')?.value || voiceFinal).trim();
+    try { voiceRec?.stop(); } catch {}
+    voiceRec = null;
+    voiceBtn?.classList.remove('listening'); voiceBtn = null;
+    const stopBtn = document.getElementById('voice-stop-btn'); if (stopBtn) stopBtn.hidden = true;
+    if (parse && spoken) applyVoice(spoken);
+    else if (parse) voiceNote.textContent = t('voiceNotHeard');
+  };
   const dictateFull = (btn) => {
+    if (voiceWant) { stopDictation(true); return; }
     if (!SR) {
       voiceNote.textContent = t('voiceIosNote');
-      document.getElementById('t-title').focus();
+      document.getElementById('voice-text')?.focus();
       return;
     }
-    const rec = new SR();
-    rec.lang = lang === 'he' ? 'he-IL' : 'fr-FR'; rec.interimResults = true; rec.maxAlternatives = 1;
+    voiceWant = true; voiceFinal = ''; voiceBtn = btn;
     btn?.classList.add('listening'); voiceNote.textContent = t('listening');
-    rec.onresult = (e) => {
-      const last = e.results[e.results.length - 1];
-      const spoken = last[0].transcript.trim();
-      const vt = document.getElementById('voice-text'); if (vt) vt.value = spoken;
-      if (last.isFinal && spoken) applyVoice(spoken);
+    const stopBtn = document.getElementById('voice-stop-btn'); if (stopBtn) stopBtn.hidden = false;
+    const vt = document.getElementById('voice-text'); if (vt) { vt.value = ''; vt.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    const startRec = () => {
+      if (!voiceWant) return;
+      const rec = new SR(); voiceRec = rec;
+      rec.lang = lang === 'he' ? 'he-IL' : 'fr-FR';
+      rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+      rec.onresult = (e) => {
+        let interim = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const txt = e.results[i][0].transcript;
+          if (e.results[i].isFinal) voiceFinal = (voiceFinal + ' ' + txt).replace(/\s+/g, ' ').trim();
+          else interim += txt;
+        }
+        const vt2 = document.getElementById('voice-text');
+        if (vt2) vt2.value = (voiceFinal + ' ' + interim).replace(/\s+/g, ' ').trim();
+      };
+      rec.onerror = (e) => {
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+          voiceWant = false; voiceNote.textContent = t('voiceNotHeard');
+          btn?.classList.remove('listening');
+          const sb = document.getElementById('voice-stop-btn'); if (sb) sb.hidden = true;
+        }
+        /* no-speech / aborted / network : onend relancera tout seul */
+      };
+      rec.onend = () => {
+        if (voiceWant) setTimeout(startRec, 250); /* pause = on repart */
+      };
+      try { rec.start(); } catch { if (voiceWant) setTimeout(startRec, 400); }
     };
-    rec.onerror = () => { voiceNote.textContent = t('voiceNotHeard'); };
-    rec.onend = () => btn?.classList.remove('listening');
-    try { rec.start(); } catch { voiceNote.textContent = t('voiceNotHeard'); btn?.classList.remove('listening'); }
+    startRec();
   };
+  document.getElementById('voice-stop-btn')?.addEventListener('click', () => stopDictation(true));
   document.getElementById('mic-btn').addEventListener('click', (e) => dictateFull(e.currentTarget));
   document.getElementById('voice-full-btn')?.addEventListener('click', (e) => dictateFull(e.currentTarget));
   document.getElementById('voice-parse-btn')?.addEventListener('click', () => {
