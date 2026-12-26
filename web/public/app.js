@@ -40,7 +40,7 @@ const STR = {
     installTitle: 'Installer sur le téléphone', installApp: 'Installer l’appli',
     installAndroidNote: 'Sur Android : menu <b>⋮</b> de Chrome → <b>« Installer l’application »</b> ou « Ajouter à l’écran d’accueil ». Ensuite ouvre l’appli depuis son icône et active les notifications dans l’onglet Famille.',
     admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille',
-    today: 'Aujourd’hui', tomorrow: 'Demain', overdue: 'En retard',
+    today: 'Aujourd’hui', tomorrow: 'Demain', overdue: 'En retard', tapToChoose: 'Appuie pour changer',
     secWhat: 'La tâche', secWho: 'Pour qui ?', secWhen: 'Quand, et à quel rythme ?', secReminders: 'Les rappels',
     reminderExact: 'À l’heure même', reminderM10: '10 min avant', reminderM15: '15 min avant',
     reminderM20: '20 min avant', reminderM30: '30 min avant', reminderHeure: '1h avant',
@@ -179,7 +179,7 @@ const STR = {
     installTitle: 'התקנה בטלפון', installApp: 'התקן את האפליקציה',
     installAndroidNote: 'באנדרואיד: תפריט <b>⋮</b> של Chrome ← <b>« התקן את האפליקציה »</b> או « הוסף למסך הבית ». אחר כך פתח את האפליקציה מהסמל שלה והפעל התראות בלשונית המשפחה.',
     admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה',
-    today: 'היום', tomorrow: 'מחר', overdue: 'באיחור',
+    today: 'היום', tomorrow: 'מחר', overdue: 'באיחור', tapToChoose: 'לחץ כדי לשנות',
     secWhat: 'המשימה', secWho: 'עבור מי?', secWhen: 'מתי, ובאיזה קצב?', secReminders: 'התזכורות',
     reminderExact: 'בדיוק בזמן', reminderM10: '10 דקות לפני', reminderM15: '15 דקות לפני',
     reminderM20: '20 דקות לפני', reminderM30: '30 דקות לפני', reminderHeure: 'שעה לפני',
@@ -660,7 +660,7 @@ function renderTasks() {
     <h2>${t('tasksTitle')} ${visible.length ? `<span class="badge">${t('todoCount', { n: todo })}</span>` : ''}</h2>
     ${visible.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('emptyTitle')}</span>${t('emptyTasks')}</div>` : ''}
     ${visible.map((task) => {
-      const assignees = task.assigneeIds.map(userById).filter(Boolean);
+      const assignees = users.filter((u) => task.assigneeIds.includes(u.id));
       const names = assignees.map((u) => u.name).join(', ');
       const overdue = !task.done && task.dueAt < Date.now();
       const reminderKinds = task.reminderSpecs?.length ? task.reminderSpecs : [...new Set((task.reminders || []).map((r) => r.kind))];
@@ -739,7 +739,17 @@ function renderAdd() {
     <div class="card form-section">
       <div class="section-head"><span class="section-num">3</span><h3>${t('secWhen')}</h3></div>
       <label for="t-due">${t('when')}</label>
-      <input type="datetime-local" id="t-due" value="${local}">
+      <div class="due-picker">
+        <span class="due-ico">${icon('cal')}</span>
+        <span class="due-text"><span class="due-value" id="due-value"></span>
+        <span class="due-hint">${t('tapToChoose')}</span></span>
+        <input type="datetime-local" id="t-due" value="${local}" aria-label="${esc(t('when'))}">
+      </div>
+      <div class="chips due-quick">
+        <button type="button" class="chip" data-due-day="0">${t('today')}</button>
+        <button type="button" class="chip" data-due-day="1">${t('tomorrow')}</button>
+        ${['08:00','12:00','17:00','19:00'].map((h) => `<button type="button" class="chip" data-due-time="${h}">${h}</button>`).join('')}
+      </div>
       <p class="field-error" id="t-due-err"></p>
       <label for="t-recurrence">${t('recurrenceLabel')}</label>
       <select id="t-recurrence">
@@ -820,6 +830,36 @@ function renderAdd() {
     }
   };
   recurrenceSelect.addEventListener('change', syncRecurrence);
+  /* Date/heure lisible : grand libellé dans la langue, choix rapides,
+     sélecteur natif au toucher (fiable Android/iOS). */
+  const dueInput = document.getElementById('t-due');
+  const syncDue = () => {
+    const due = new Date(dueInput.value);
+    document.getElementById('due-value').textContent = isNaN(due) ? '—' : dayLabel(due.getTime());
+    const today = new Date(); today.setHours(0,0,0,0);
+    el.querySelectorAll('[data-due-day]').forEach((c) => {
+      const d = new Date(today.getTime() + Number(c.dataset.dueDay) * 86400000);
+      c.classList.toggle('on', !isNaN(due) && due.toDateString() === d.toDateString());
+    });
+    el.querySelectorAll('[data-due-time]').forEach((c) => {
+      const [h, m] = c.dataset.dueTime.split(':').map(Number);
+      c.classList.toggle('on', !isNaN(due) && due.getHours() === h && due.getMinutes() === m);
+    });
+  };
+  const setDue = (mutate) => {
+    const due = new Date(dueInput.value);
+    const base = isNaN(due) ? new Date() : due;
+    mutate(base);
+    dueInput.value = new Date(base.getTime() - base.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    syncDue(); syncRecurrence();
+  };
+  dueInput.addEventListener('change', () => { syncDue(); syncRecurrence(); });
+  el.querySelectorAll('[data-due-day]').forEach((c) => c.addEventListener('click', () =>
+    setDue((d) => { const t0 = new Date(); t0.setDate(t0.getDate() + Number(c.dataset.dueDay));
+      d.setFullYear(t0.getFullYear(), t0.getMonth(), t0.getDate()); })));
+  el.querySelectorAll('[data-due-time]').forEach((c) => c.addEventListener('click', () =>
+    setDue((d) => { const [h, m] = c.dataset.dueTime.split(':').map(Number); d.setHours(h, m, 0, 0); })));
+  syncDue();
   /* À l'ouverture en édition, montrer les sections sans écraser le jour
      du mois choisi (ex. le 31 clampé au 28 en février). */
   document.getElementById('recurrence-weekly').hidden = recurrenceSelect.value !== 'weekly';
