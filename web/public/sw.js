@@ -1,5 +1,5 @@
 /* Service worker — cache app shell + réception Web Push. */
-const CACHE = 'homeflow-v33';
+const CACHE = 'homeflow-v35';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest',
   '/icons/icon-192.png?v=5', '/icons/icon-512.png?v=5'];
 

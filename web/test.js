@@ -699,6 +699,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('courses : Ella (normal) peut ajouter, lait = rayon dairy (dernier)',
       shop1.status === 201 && shop1.json.item.category === 'dairy' && shop1.json.item.store === 'rami'
       && shop1.json.item.addedBy === ellaId, JSON.stringify(shop1.json.item));
+    const usersAfterShop = await req('/api/users', { token: adminToken });
+    const adminDiag = usersAfterShop.json.users.find((u) => u.id === admin.json.user.id);
+    check('courses : ajout par Ella notifie les admins (push courses-ajout)',
+      adminDiag?.lastPush?.context === 'courses-ajout'
+      && /Ella/.test(adminDiag.lastPush.payloadBody || '')
+      && /Rami Levy/.test(adminDiag.lastPush.payloadBody || ''),
+      JSON.stringify(adminDiag?.lastPush));
+    const { lastFridayMidnightJerusalem } = require('./server');
+    check('courses : vendredi 00:00 Asia/Jerusalem hiver (UTC+2) et été DST (UTC+3)',
+      new Date(lastFridayMidnightJerusalem(Date.UTC(2026, 11, 26, 12, 0))).toISOString() === '2026-12-24T22:00:00.000Z'
+      && new Date(lastFridayMidnightJerusalem(Date.UTC(2026, 6, 4, 12, 0))).toISOString() === '2026-07-02T21:00:00.000Z'
+      && new Date(lastFridayMidnightJerusalem(Date.UTC(2026, 11, 24, 22, 0))).toISOString() === '2026-12-24T22:00:00.000Z');
     const shop2 = await req('/api/shopping', { method: 'POST', token: adminToken, body: { name: 'Coca', store: 'rami' } });
     check('courses : coca = boissons (premier rayon)', shop2.status === 201 && shop2.json.item.category === 'drinks');
     const shop3 = await req('/api/shopping', { method: 'POST', token: yairToken, body: { name: 'חלב', store: 'carrefour' } });
@@ -728,6 +740,27 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && (appJs.text.match(/shoppingTitle:/g) || []).length === 2
       && appJs.text.includes('data-tab="courses"') && appJs.text.includes('renderShopping')
       && appJs.text.includes('רשימת קניות'));
+    check('calendrier : semaine israélienne dimanche→samedi FR et HE',
+      appJs.text.includes("weekdaysShort: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.']")
+      && appJs.text.includes("weekdaysLong: ['dimanche', 'lundi'")
+      && appJs.text.includes("weekdaysLong: ['יום ראשון', 'יום שני'")
+      && appJs.text.includes('weekStartSunday')
+      && appJs.text.includes('[0,1,2,3,4,5,6].map'));
+    const tinyPhoto = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+    const photoSelf = await req('/api/users/' + ellaId, { method: 'PATCH', token: ellaShopToken, body: { photo: tinyPhoto } });
+    check('photo : Ella modifie sa propre photo', photoSelf.status === 200 && photoSelf.json.user.photo === tinyPhoto);
+    const photoOther = await req('/api/users/' + yairId, { method: 'PATCH', token: ellaShopToken, body: { photo: tinyPhoto } });
+    check('photo : Ella ne peut pas changer la photo de Yair', photoOther.status === 403);
+    const photoAdmin = await req('/api/users/' + yairId, { method: 'PATCH', token: adminToken, body: { photo: tinyPhoto } });
+    check('photo : admin ajoute la photo de Yair', photoAdmin.status === 200 && photoAdmin.json.user.photo === tinyPhoto);
+    const photoBad = await req('/api/users/' + ellaId, { method: 'PATCH', token: ellaShopToken, body: { photo: 'pas-une-image' } });
+    check('photo : format invalide refusé', photoBad.status === 400);
+    const photoRemove = await req('/api/users/' + ellaId, { method: 'PATCH', token: ellaShopToken, body: { photo: null } });
+    check('photo : retrait par soi-même', photoRemove.status === 200 && photoRemove.json.user.photo === null);
+    check('app.js : photo profil FR/HE + resize 256 + avatar img',
+      (appJs.text.match(/photoAdd:/g) || []).length === 2
+      && appJs.text.includes('data-photo-input') && appJs.text.includes('resizePhotoFile')
+      && appJs.text.includes('has-photo'));
     const delAdmin = await req('/api/tasks/' + taskId, { method: 'DELETE', token: adminToken });
     check('admin peut supprimer', delAdmin.status === 200);
 

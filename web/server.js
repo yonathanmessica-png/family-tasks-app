@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-23';
+const APP_VERSION = '2026-12-26-25';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -185,7 +185,7 @@ const tokenHash = (t) => crypto.createHash('sha256').update(t).digest('hex');
 function publicUser(u) {
   return { id: u.id, name: u.name, nameFr: u.nameFr || knownNames(u)?.fr || u.name, nameHe: u.nameHe || knownNames(u)?.he || u.name, username: u.username, role: u.role,
     sortOrder: Number.isInteger(u.sortOrder) ? u.sortOrder : 999,
-    color: u.color || knownColor(u) || COLORS[0], language: normLang(u.language) };
+    color: u.color || knownColor(u) || COLORS[0], language: normLang(u.language), photo: u.photo || null };
 }
 function authUser(req) {
   const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
@@ -230,8 +230,13 @@ const STR = {
     doneTitle: 'Tâche faite, bravo !', testTitle: 'HomeFlow — test',
     testBody: 'Parfait, les notifications marchent sur cet appareil.',
     shoppingFields: 'Écris ce qui manque à la maison.', shoppingNotFound: 'Article introuvable.',
+    shoppingAddedTitle: 'HomeFlow — Courses',
+    shoppingAddedBody: (name, item, store) => `${name} a ajouté : ${item} — ${store}`,
+    storeNames: { carrefour: 'Carrefour', rami: 'Rami Levy', other: 'Autre magasin' },
     cantDeleteShopping: 'Seul celui qui a ajouté cet article (ou un admin) peut le supprimer.',
     adminClearShopping: 'Seuls les admins peuvent vider les articles achetés.',
+    photoInvalid: 'Photo invalide ou trop lourde. Choisis une autre image.',
+    cantPhoto: 'Tu ne peux changer que ta propre photo de profil.',
     forNames: (names) => `pour ${names || 'la famille'}`,
     doneBy: (name) => `fait par ${name}`,
   },
@@ -255,8 +260,13 @@ const STR = {
     doneTitle: 'המשימה בוצעה, כל הכבוד!', testTitle: 'HomeFlow — בדיקה',
     testBody: 'מעולה, ההתראות עובדות במכשיר הזה.',
     shoppingFields: 'כתוב מה חסר בבית.', shoppingNotFound: 'המוצר לא נמצא.',
+    shoppingAddedTitle: 'HomeFlow — קניות',
+    shoppingAddedBody: (name, item, store) => `${name} הוסיף/ה: ${item} — ${store}`,
+    storeNames: { carrefour: 'קרפור', rami: 'רמי לוי', other: 'חנות אחרת' },
     cantDeleteShopping: 'רק מי שהוסיף את המוצר הזה (או מנהל) יכול למחוק אותו.',
     adminClearShopping: 'רק מנהלים יכולים לרוקן את המוצרים שנקנו.',
+    photoInvalid: 'תמונה לא תקינה או כבדה מדי. בחר תמונה אחרת.',
+    cantPhoto: 'אפשר לשנות רק את תמונת הפרופיל שלך.',
     forNames: (names) => `עבור ${names || 'המשפחה'}`,
     doneBy: (name) => `בוצע על ידי ${name}`,
   },
@@ -476,6 +486,33 @@ function jerusalemInstant(year, month, day, hour, minute = 0) {
     guess += diff;
   }
   return guess;
+}
+/* Liste de courses : vidage chaque vendredi à 00:00 Asia/Jerusalem.
+   Dernier vendredi 00:00 (heure d'Israël) <= now, DST géré par
+   jerusalemInstant. */
+function lastFridayMidnightJerusalem(now = Date.now()) {
+  const p = tzParts(now);
+  const dow = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay(); // 5 = vendredi
+  const sinceFriday = (dow - 5 + 7) % 7;
+  const d = new Date(Date.UTC(p.year, p.month - 1, p.day - sinceFriday));
+  return jerusalemInstant(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), 0, 0);
+}
+/* Idempotent : supprime les articles créés avant le dernier vendredi
+   00:00, garde ceux ajoutés depuis. Migration : au premier passage on
+   pose le marqueur sans rien supprimer (pas de surprise au déploiement),
+   le prochain vendredi vide tout. Retourne true si la base a changé. */
+function clearShoppingOnFriday(now = Date.now()) {
+  if (!db) return false;
+  const boundary = lastFridayMidnightJerusalem(now);
+  if (!Number(db.shoppingClearedAt)) { db.shoppingClearedAt = boundary; return true; }
+  if (db.shoppingClearedAt >= boundary) return false;
+  const before = db.shopping.length;
+  db.shopping = db.shopping.filter((i) => Number(i.createdAt) >= boundary);
+  db.shoppingClearedAt = boundary;
+  if (before !== db.shopping.length) {
+    console.log(`[courses] vidage du vendredi 00:00 Asia/Jerusalem : ${before - db.shopping.length} article(s) supprimé(s).`);
+  }
+  return true;
 }
 function reminderInstant(dueAt, kind) {
   if (!Number(dueAt)) return null;
@@ -751,6 +788,7 @@ async function checkReminders() {
   try {
     const now = Date.now();
     let changed = rollRecurringTasks(now);
+    if (clearShoppingOnFriday(now)) changed = true;
     for (const task of db.tasks) {
       if (task.translationPending?.length && await ensureTaskTranslations(task)) changed = true;
     }
@@ -859,7 +897,7 @@ async function api(req, res, url) {
           nameFr: u.nameFr || knownNames(u)?.fr || u.name,
           nameHe: u.nameHe || knownNames(u)?.he || u.name,
           sortOrder: Number.isInteger(u.sortOrder) ? u.sortOrder : 999,
-          color: u.color || knownColor(u) || COLORS[0],
+          color: u.color || knownColor(u) || COLORS[0], photo: u.photo || null,
         };
         /* Diagnostic notifications : admins pour tout le monde, chacun pour soi. */
         if (isAdmin(me) || u.id === me.id) {
@@ -901,10 +939,12 @@ async function api(req, res, url) {
     const wantsLanguage = body.language === 'fr' || body.language === 'he';
     const wantsOrder = Number.isInteger(body.sortOrder);
     const wantsNames = typeof body.nameFr === 'string' || typeof body.nameHe === 'string';
+    const wantsPhoto = 'photo' in body;
     /* Rôle : admins seulement. Langue : admin pour les autres, chacun pour soi. */
     if ((wantsRole || wantsOrder || wantsNames) && !isAdmin(me)) return errJson(res, 403, lang, 'adminRoles');
     if (wantsLanguage && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
-    if (!wantsRole && !wantsLanguage && !wantsOrder && !wantsNames && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
+    if (wantsPhoto && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'cantPhoto');
+    if (!wantsRole && !wantsLanguage && !wantsOrder && !wantsNames && !wantsPhoto && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
     if (wantsRole) {
       if (target.role === 'admin' && body.role === 'normal' &&
           db.users.filter((u) => u.role === 'admin').length <= 1) {
@@ -916,6 +956,12 @@ async function api(req, res, url) {
     if (wantsOrder) target.sortOrder = body.sortOrder;
     if (typeof body.nameFr === 'string' && body.nameFr.trim()) target.nameFr = body.nameFr.trim().slice(0,40);
     if (typeof body.nameHe === 'string' && body.nameHe.trim()) target.nameHe = body.nameHe.trim().slice(0,40);
+    if (wantsPhoto) {
+      if (body.photo === null) target.photo = null;
+      else if (typeof body.photo === 'string' && body.photo.length <= 200000
+        && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(body.photo)) target.photo = body.photo;
+      else return errJson(res, 400, lang, 'photoInvalid');
+    }
     await saveDb();
     return sendJson(res, 200, { user: publicUser(target) });
   }
@@ -1195,6 +1241,7 @@ async function api(req, res, url) {
 
 
   if (p === '/api/shopping' && method === 'GET') {
+    if (clearShoppingOnFriday()) await saveDb();
     return sendJson(res, 200, { items: sortShopping(db.shopping).map((i) => shoppingForUser(i, lang)) });
   }
   if (p === '/api/shopping' && method === 'POST') {
@@ -1211,7 +1258,21 @@ async function api(req, res, url) {
       addedBy: me.id, createdAt: Date.now(),
       bought: false, boughtBy: null, boughtAt: null,
     };
+    if (clearShoppingOnFriday()) { /* marqueur vendredi à jour avant ajout */ }
     db.shopping.push(item); await saveDb();
+    /* Notification aux admins (Yonathan/Deborah) sauf celui qui ajoute,
+       dans la langue de chacun : qui, quoi, quantité, magasin. */
+    const adminIds = db.users.filter((u) => isAdmin(u) && u.id !== me.id).map((u) => u.id);
+    if (adminIds.length) {
+      await pushToUsers(adminIds, (recipient) => {
+        const l = normLang(recipient?.language);
+        const shown = (item.names && item.names[l]) || item.name;
+        const label = item.quantity ? `${shown} (${item.quantity})` : shown;
+        return { title: t(l, 'shoppingAddedTitle'),
+          body: STR[l].shoppingAddedBody(displayName(me, l), label, STR[l].storeNames[item.store] || item.store),
+          url: '/', tag: 'courses-' + item.id };
+      }, 'courses-ajout').catch((e) => console.error('courses push', e.message));
+    }
     return sendJson(res, 201, { item: shoppingForUser(item, lang) });
   }
   if (p === '/api/shopping/clear-checked' && method === 'POST') {
@@ -1344,10 +1405,12 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) sendJson(res, 500, { error: 'Erreur serveur.' });
   }
 });
-loadDb()
+if (require.main === module) loadDb()
   .then(() => {
     setInterval(checkReminders, Number(process.env.REMINDER_CHECK_MS) || 30000);
     setTimeout(checkReminders, 3000);
     server.listen(PORT, () => console.log(`Family Tasks PWA sur http://localhost:${PORT}`));
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
+
+module.exports = { lastFridayMidnightJerusalem, clearShoppingOnFriday };
