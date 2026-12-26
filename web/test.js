@@ -60,6 +60,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && stylesCss.text.includes('.action-btn.claim-btn.on{background:var(--accent)')
       && stylesCss.text.includes('.action-btn.claim-btn.muted{background:var(--bg)')
       && !stylesCss.text.includes('.action-btn.claim-btn{background:var(--accent-soft)'));
+    check('paramètres proposition A : boutons photo et champs de nom exactement même taille + corbeille הסר תמונה',
+      stylesCss.text.includes('.photo-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch;width:100%}')
+      && stylesCss.text.includes('.photo-controls .btn{margin:0;width:100%;height:100%;min-height:52px')
+      && stylesCss.text.includes('.name-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}')
+      && stylesCss.text.includes('.name-field{margin:0;width:100%;height:100%;min-height:64px')
+      && appJs.text.includes("photo-remove\" data-photo-remove=\"${u.id}\">${icon('trash')}${t('photoRemove')}"));
     check('tâches : boutons moitié-moitié, Fait|Je m’en occupe puis Assigner|Modifier+Supprimer',
       appJs.text.includes('task-actions task-card-actions')
       && appJs.text.includes('task-actions-secondary')

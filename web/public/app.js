@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-87';
+const APP_VERSION = '2026-12-26-88';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -504,7 +504,7 @@ function photoControlsHtml(u) {
   return `<span class="photo-controls">
     <label class="btn ghost small photo-btn">${icon('camera')}${u.photo ? t('photoChange') : t('photoAdd')}
       <input type="file" accept="image/*" data-photo-input="${u.id}" hidden></label>
-    ${u.photo ? `<button type="button" class="btn ghost small photo-remove" data-photo-remove="${u.id}">${t('photoRemove')}</button>` : ''}
+    ${u.photo ? `<button type="button" class="btn ghost small photo-remove" data-photo-remove="${u.id}">${icon('trash')}${t('photoRemove')}</button>` : ''}
   </span>`;
 }
 async function resizePhotoFile(file) {
