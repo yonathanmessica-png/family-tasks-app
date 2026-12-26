@@ -1,11 +1,255 @@
 'use strict';
-/* Famille — PWA. Onglets Tâches / Ajouter / Famille. */
+/* Famille — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const STR = {
+  fr: {
+    appName: 'Famille', tagline: 'Qui doit faire quoi, avec des rappels<br>pour tout le monde. 🏠',
+    headerSub: 'Qui doit faire quoi, et quand.', loading: 'Chargement de l’appli famille…',
+    noConnection: 'Pas de connexion au serveur. Vérifie ton internet et réessaie. (Le serveur gratuit peut mettre ~1 minute à se réveiller la première fois.)',
+    error: 'Erreur', moment: 'Un instant…', showPassword: 'Voir le mot de passe',
+    language: 'Langue de l’application', french: 'Français', hebrew: 'עברית',
+    createAdminTitle: 'Crée ton compte admin ⭐',
+    createAdminSub: 'C’est la première fois : tu deviens l’<b>admin</b> de la famille. Tu ajouteras ensuite Maman, Yair, Ella… depuis l’onglet Famille.',
+    yourFirstName: 'Ton prénom', firstNameEx: 'Ex. Yonathan', username: 'Identifiant', usernameEx: 'Ex. papa',
+    usernameHint: 'Simple, sans espaces. C’est ce que tu taperas pour te connecter.',
+    password: 'Mot de passe', passwordMin: '4 caractères minimum', yourPassword: 'Ton mot de passe',
+    createAccount: 'Créer mon compte', login: 'Se connecter', register: 'S’inscrire',
+    joinTitle: 'Rejoindre la famille', joinSub: 'Il te faut le <b>code famille</b> donné par un admin (Papa ou Maman).',
+    welcomeBack: 'Bon retour 👋', loginSub: 'Connecte-toi avec ton identifiant et ton mot de passe.',
+    firstNameExYair: 'Ex. Yair', inviteCode: 'Code famille', invitePlaceholder: 'Le code donné par un admin',
+    alreadyAccount: 'Tu as déjà un compte ?', noAccount: 'Pas encore de compte ?',
+    registerWithCode: 'S’inscrire avec le code famille',
+    errFirstName: 'Écris ton prénom.', errUsername: 'Écris ton identifiant.',
+    errUsernameSpace: 'L’identifiant ne doit pas contenir d’espace. Ex. papa',
+    errPassword: 'Écris ton mot de passe.', errPasswordShort: 'Mot de passe trop court : 4 caractères minimum.',
+    errInvite: 'Écris le code famille donné par un admin.',
+    creatingAccount: 'Création du compte…', loggingIn: 'Connexion…',
+    accountCreated: '🎉 Compte créé, bienvenue {name} !', adminHint: ' Tu es admin : ajoute la famille dans l’onglet Famille.',
+    welcome: 'Bienvenue {name} ! 🎉',
+    badLogin: 'Identifiant ou mot de passe incorrect. Vérifie-les, ou si tu n’as pas encore de compte, appuie sur « S’inscrire » en haut.',
+    badInvite: 'Code famille incorrect. Demande le bon code à un admin (Papa ou Maman).',
+    usernameTaken: 'Cet identifiant est déjà pris. Choisis-en un autre, ou connecte-toi si c’est ton compte.',
+    installIosTitle: '📱 Installer sur iPhone (important pour les notifications)',
+    installIos1: 'Ouvre ce lien dans <b>Safari</b>.', installIos2: 'Appuie sur <b>Partager</b> ⬆️ en bas.',
+    installIos3: 'Choisis <b>« Sur l’écran d’accueil »</b>, puis <b>Ajouter</b>.',
+    installIos4: 'Ouvre l’appli depuis la nouvelle icône, connecte-toi, puis active les notifications dans l’onglet Famille.',
+    installIosNote: 'Sur iPhone, les notifications ne marchent que depuis l’icône ajoutée à l’écran d’accueil (iOS 16.4 ou plus récent).',
+    installTitle: '📱 Installer sur le téléphone', installApp: 'Installer l’appli',
+    installAndroidNote: 'Sur Android : menu <b>⋮</b> de Chrome → <b>« Installer l’application »</b> ou « Ajouter à l’écran d’accueil ». Ensuite ouvre l’appli depuis son icône et active les notifications dans l’onglet Famille.',
+    admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille',
+    today: 'Aujourd’hui', tomorrow: 'Demain',
+    reminderVeille: '🌙 Veille 20h', reminderMatin: '☀️ Matin 7h', reminderHeure: '⏰ 1h avant',
+    tasksTitle: 'Les tâches', todoCount: '{n} à faire', all: '👨‍👩‍👧‍👦 Tous',
+    emptyTasks: 'Rien ici pour le moment.<br>Ajoute une tâche avec l’onglet <b>Ajouter</b> en bas.',
+    markDone: 'Marquer fait', delete: 'Supprimer', doneBy: '✅ Fait par {name}',
+    originalText: 'Texte original : {text}',
+    normalTasksNote: 'Tu peux cocher tes tâches « fait » avec le rond. Seuls les admins (Papa et Maman) peuvent supprimer une tâche.',
+    confirmDeleteTask: 'Supprimer cette tâche ?', taskDeleted: 'Tâche supprimée.',
+    newTask: 'Nouvelle tâche', whatToDo: 'Quoi faire ?',
+    taskPlaceholder: 'Ex. Devoirs de maths, sortir les poubelles…', dictate: 'Dicter la tâche',
+    forWho: 'Pour qui ?', allFamily: '👨‍👩‍👧‍👦 Toute la famille', when: 'Quand ?',
+    remindersLabel: 'Rappels (coche-en plusieurs si tu veux)',
+    checkVeille: '🌙 La veille au soir · 20h', checkMatin: '☀️ Le matin même · 7h', checkHeure: '⏰ 1 heure avant',
+    addTask: '➕ Ajouter la tâche',
+    addTaskNote: 'Les destinataires reçoivent une notification tout de suite, puis les rappels cochés. La tâche est traduite automatiquement dans la langue de chacun.',
+    voiceAvailable: 'Appuie sur le micro et dicte la tâche.',
+    voiceUnavailable: 'Dictée directe non disponible dans ce navigateur : utilise le micro 🎙️ de ton clavier dans le champ ci-dessus.',
+    listening: 'Je t’écoute… parle maintenant 🎙️', voiceNoted: 'Noté ! Tu peux corriger le texte si besoin.',
+    voiceNotHeard: 'Je n’ai pas entendu. Réessaie, ou utilise le micro du clavier.',
+    errTaskTitle: 'Écris ou dicte la tâche d’abord.',
+    errAssignees: 'Choisis pour qui est la tâche : une personne, plusieurs, ou toute la famille.',
+    errDue: 'Choisis une date et une heure.', adding: 'Ajout en cours…',
+    taskAdded: '✅ Tâche ajoutée', taskAddedPush: ', notification envoyée ({n} appareil{s})',
+    familyTitle: 'La famille', you: '(toi)', remove: 'Retirer',
+    addMemberTitle: '➕ Ajouter un membre',
+    addMemberNote: 'Crée le compte pour Maman, Yair ou Ella, choisis sa langue, puis donne-lui son identifiant et son mot de passe.',
+    firstName: 'Prénom', memberUsernameEx: 'Ex. yair', memberPasswordPlaceholder: 'Simple à retenir pour lui/elle',
+    role: 'Rôle', roleNormal: 'Normal (enfant)', roleAdmin: '★ Admin (parent)',
+    addMember: 'Ajouter le membre', inviteFree: 'Ou inscription libre avec le code famille :',
+    onlyAdminsMembers: 'Seuls les admins peuvent ajouter des membres ou changer les rôles.',
+    myLanguage: '🌍 Ma langue', myLanguageNote: 'L’application et les notifications s’afficheront dans cette langue.',
+    errMemberName: 'Écris son prénom.', errMemberUsername: 'Écris un identifiant, ex. yair.',
+    errNoSpace: 'Pas d’espace dans l’identifiant.',
+    memberAdded: '✅ {name} ajouté(e). Donne-lui son identifiant « {username} » et son mot de passe.',
+    confirmRemoveMember: 'Retirer ce membre de la famille ?', languageChanged: '✅ Langue mise à jour.',
+    notifTitle: '🔔 Notifications sur cet appareil', checking: 'Vérification…',
+    pushEnable: 'Activer / réparer les notifications', pushTestBtn: 'Tester une notification',
+    appInstalled: '✅ Appli installée sur cet appareil.',
+    iosInstallFirst: '⚠️ Sur iPhone, installe d’abord l’appli sur l’écran d’accueil, puis ouvre-la depuis son icône.',
+    androidInstallNote: 'ℹ️ Sur Android, les notifications marchent aussi dans Chrome, mais installer l’appli (menu ⋮ → « Installer l’application ») est plus fiable.',
+    logout: 'Se déconnecter ({name})',
+    pushUnsupportedIos: 'Sur iPhone, ajoute d’abord l’appli à l’écran d’accueil (voir ci-dessous), ouvre-la depuis son icône, puis reviens ici.',
+    pushUnsupported: 'Ce navigateur ne gère pas les notifications push. Essaie avec Chrome sur Android.',
+    deniedIos: 'Notifications refusées. Sur iPhone : Réglages → Notifications → Famille → Autoriser, puis reviens ici et réessaie.',
+    deniedAndroid: 'Notifications refusées pour ce site. Dans Chrome Android : appuie sur le cadenas 🔒 à côté de l’adresse → Autorisations → Notifications → Autoriser. Si l’appli est installée : Réglages Android → Applications → Famille (ou Chrome) → Notifications → Autoriser. Puis reviens ici et réessaie.',
+    oldSubReplacing: '♻️ Ancien abonnement détecté (clé du serveur changée après redéploiement) : je le remplace…',
+    pushSent: '🔔 Test envoyé par le serveur à {n} appareil{s}. La notification doit apparaître d’ici quelques secondes — sors de l’appli ou verrouille l’écran pour la voir.',
+    pushNoDevice: '⚠️ Le serveur n’a aucun appareil abonné pour ton compte. Appuie d’abord sur « Activer / réparer les notifications » ci-dessus.',
+    pushFailed: '⚠️ Le serveur a essayé {n} appareil{s} mais l’envoi a échoué{detail}. Appuie sur « Activer / réparer les notifications » pour refaire l’abonnement, puis reteste.',
+    pushFailedCode: ' (erreur {codes})', pushCleaned: ', et il a nettoyé l’ancien abonnement',
+    pushOutdated: '⚠️ Abonnement périmé sur cet appareil (le serveur a changé de clé après un redéploiement). Appuie sur « Activer / réparer » : ça refait l’abonnement proprement.',
+    pushOn: '✅ Notifications activées : cet appareil est abonné et le serveur connaît {n} appareil{s} pour ton compte.',
+    pushLocalOnly: '⚠️ Cet appareil est abonné dans le navigateur, mais le serveur ne le connaît pas encore. Appuie sur « Activer / réparer » pour l’enregistrer.',
+    pushOff: 'Pas encore activées sur cet appareil. Appuie sur le bouton ci-dessous et choisis « Autoriser ».',
+    checkImpossible: 'Vérification impossible : {msg}',
+    activating: 'Activation en cours…',
+    pushIosStep: 'Sur iPhone : Partager ⬆️ → « Sur l’écran d’accueil », puis ouvre l’appli depuis son icône et réessaie ici.',
+    step1: '1/4 Demande d’autorisation au téléphone…', step1ok: '✅ 1/4 Autorisation accordée.',
+    step2: '2/4 Préparation de l’appli en arrière-plan (service worker)…', step2ok: '✅ 2/4 Prêt.',
+    step3: '3/4 Abonnement de cet appareil auprès du serveur…',
+    step3ok: '✅ 3/4 Appareil enregistré sur le serveur ({n} appareil{s} pour ton compte).',
+    step4: '4/4 Envoi d’une notification de test…',
+    pushEnableFailed: '❌ Échec : {msg} — vérifie ta connexion, puis réessaie. Si ça persiste, envoie une capture de ce message.',
+    sendingTest: 'Envoi du test…',
+    pushIosTestStep: 'Sur iPhone, installe d’abord l’appli sur l’écran d’accueil et ouvre-la depuis son icône.',
+    pushOutdatedTest: '⚠️ Abonnement périmé (clé du serveur changée). Appuie sur « Activer / réparer les notifications », ça refait tout proprement.',
+    testImpossible: '❌ Test impossible : {msg}',
+  },
+  he: {
+    appName: 'משפחה', tagline: 'מי צריך לעשות מה, עם תזכורות<br>לכולם. 🏠',
+    headerSub: 'מי צריך לעשות מה, ומתי.', loading: 'טוען את אפליקציית המשפחה…',
+    noConnection: 'אין חיבור לשרת. בדוק את האינטרנט ונסה שוב. (השרת החינמי יכול לקחת כדקה להתעורר בפעם הראשונה.)',
+    error: 'שגיאה', moment: 'רגע…', showPassword: 'הצג סיסמה',
+    language: 'שפת האפליקציה', french: 'Français', hebrew: 'עברית',
+    createAdminTitle: 'צור את חשבון המנהל שלך ⭐',
+    createAdminSub: 'זו הפעם הראשונה: אתה הופך ל<b>מנהל</b> של המשפחה. אחר כך תוסיף את אמא, יאיר, אלה… מלשונית המשפחה.',
+    yourFirstName: 'השם שלך', firstNameEx: 'לדוגמה יונתן', username: 'שם משתמש', usernameEx: 'לדוגמה papa',
+    usernameHint: 'פשוט, בלי רווחים. זה מה שתקליד כדי להתחבר.',
+    password: 'סיסמה', passwordMin: 'לפחות 4 תווים', yourPassword: 'הסיסמה שלך',
+    createAccount: 'צור את החשבון שלי', login: 'התחבר', register: 'הירשם',
+    joinTitle: 'הצטרף למשפחה', joinSub: 'צריך את <b>קוד המשפחה</b> שמנהל נתן לך (אבא או אמא).',
+    welcomeBack: 'ברוך שובך 👋', loginSub: 'התחבר עם שם המשתמש והסיסמה שלך.',
+    firstNameExYair: 'לדוגמה יאיר', inviteCode: 'קוד משפחה', invitePlaceholder: 'הקוד שהמנהל נתן לך',
+    alreadyAccount: 'כבר יש לך חשבון?', noAccount: 'עוד אין לך חשבון?',
+    registerWithCode: 'הירשם עם קוד המשפחה',
+    errFirstName: 'כתוב את השם שלך.', errUsername: 'כתוב את שם המשתמש.',
+    errUsernameSpace: 'שם המשתמש לא יכול להכיל רווח. לדוגמה papa',
+    errPassword: 'כתוב את הסיסמה.', errPasswordShort: 'הסיסמה קצרה מדי: לפחות 4 תווים.',
+    errInvite: 'כתוב את קוד המשפחה שהמנהל נתן לך.',
+    creatingAccount: 'יוצר את החשבון…', loggingIn: 'מתחבר…',
+    accountCreated: '🎉 החשבון נוצר, ברוך הבא {name}!', adminHint: ' אתה מנהל: הוסף את המשפחה בלשונית המשפחה.',
+    welcome: 'ברוך הבא {name}! 🎉',
+    badLogin: 'שם המשתמש או הסיסמה לא נכונים. בדוק אותם, או אם עוד אין לך חשבון, לחץ על « הירשם » למעלה.',
+    badInvite: 'קוד המשפחה לא נכון. בקש את הקוד הנכון ממנהל (אבא או אמא).',
+    usernameTaken: 'שם המשתמש הזה כבר תפוס. בחר אחר, או התחבר אם זה החשבון שלך.',
+    installIosTitle: '📱 התקנה באייפון (חשוב להתראות)',
+    installIos1: 'פתח את הקישור הזה ב<b>Safari</b>.', installIos2: 'לחץ על <b>שיתוף</b> ⬆️ למטה.',
+    installIos3: 'בחר <b>« הוסף למסך הבית »</b>, ואז <b>הוסף</b>.',
+    installIos4: 'פתח את האפליקציה מהסמל החדש, התחבר, ואז הפעל התראות בלשונית המשפחה.',
+    installIosNote: 'באייפון, ההתראות עובדות רק מהסמל שנוסף למסך הבית (iOS 16.4 ומעלה).',
+    installTitle: '📱 התקנה בטלפון', installApp: 'התקן את האפליקציה',
+    installAndroidNote: 'באנדרואיד: תפריט <b>⋮</b> של Chrome ← <b>« התקן את האפליקציה »</b> או « הוסף למסך הבית ». אחר כך פתח את האפליקציה מהסמל שלה והפעל התראות בלשונית המשפחה.',
+    admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה',
+    today: 'היום', tomorrow: 'מחר',
+    reminderVeille: '🌙 ערב לפני 20:00', reminderMatin: '☀️ בבוקר 7:00', reminderHeure: '⏰ שעה לפני',
+    tasksTitle: 'המשימות', todoCount: '{n} לביצוע', all: '👨‍👩‍👧‍👦 כולם',
+    emptyTasks: 'אין כאן כלום בינתיים.<br>הוסף משימה בלשונית <b>הוסף</b> למטה.',
+    markDone: 'סמן כבוצע', delete: 'מחק', doneBy: '✅ בוצע על ידי {name}',
+    originalText: 'טקסט מקורי: {text}',
+    normalTasksNote: 'אתה יכול לסמן את המשימות שלך כ« בוצע » עם העיגול. רק מנהלים (אבא ואמא) יכולים למחוק משימה.',
+    confirmDeleteTask: 'למחוק את המשימה הזו?', taskDeleted: 'המשימה נמחקה.',
+    newTask: 'משימה חדשה', whatToDo: 'מה צריך לעשות?',
+    taskPlaceholder: 'לדוגמה שיעורי בית במתמטיקה, להוציא את הפח…', dictate: 'הכתב את המשימה',
+    forWho: 'עבור מי?', allFamily: '👨‍👩‍👧‍👦 כל המשפחה', when: 'מתי?',
+    remindersLabel: 'תזכורות (אפשר לסמן כמה)',
+    checkVeille: '🌙 בערב לפני · 20:00', checkMatin: '☀️ בבוקר · 7:00', checkHeure: '⏰ שעה לפני',
+    addTask: '➕ הוסף את המשימה',
+    addTaskNote: 'הנמענים מקבלים התראה מיד, ואז את התזכורות שסומנו. המשימה מתורגמת אוטומטית לשפה של כל אחד.',
+    voiceAvailable: 'לחץ על המיקרופון והכתב את המשימה.',
+    voiceUnavailable: 'הכתבה ישירה לא זמינה בדפדפן הזה: השתמש במיקרופון 🎙️ של המקלדת בשדה למעלה.',
+    listening: 'אני מקשיב… דבר עכשיו 🎙️', voiceNoted: 'נרשם! אפשר לתקן את הטקסט אם צריך.',
+    voiceNotHeard: 'לא שמעתי. נסה שוב, או השתמש במיקרופון של המקלדת.',
+    errTaskTitle: 'קודם כתוב או הכתב את המשימה.',
+    errAssignees: 'בחר עבור מי המשימה: אדם אחד, כמה, או כל המשפחה.',
+    errDue: 'בחר תאריך ושעה.', adding: 'מוסיף…',
+    taskAdded: '✅ המשימה נוספה', taskAddedPush: ', התראה נשלחה ({n} מכשירים)',
+    familyTitle: 'המשפחה', you: '(אתה)', remove: 'הסר',
+    addMemberTitle: '➕ הוסף חבר',
+    addMemberNote: 'צור את החשבון לאמא, ליאיר או לאלה, בחר את השפה שלו, ואז תן לו את שם המשתמש והסיסמה.',
+    firstName: 'שם', memberUsernameEx: 'לדוגמה yair', memberPasswordPlaceholder: 'קל לזכור עבורו/ה',
+    role: 'תפקיד', roleNormal: 'רגיל (ילד)', roleAdmin: '★ מנהל (הורה)',
+    addMember: 'הוסף את החבר', inviteFree: 'או הרשמה חופשית עם קוד המשפחה:',
+    onlyAdminsMembers: 'רק מנהלים יכולים להוסיף חברים או לשנות תפקידים.',
+    myLanguage: '🌍 השפה שלי', myLanguageNote: 'האפליקציה וההתראות יוצגו בשפה הזו.',
+    errMemberName: 'כתוב את השם שלו.', errMemberUsername: 'כתוב שם משתמש, לדוגמה yair.',
+    errNoSpace: 'בלי רווח בשם המשתמש.',
+    memberAdded: '✅ {name} נוסף/ה. תן לו/ה את שם המשתמש « {username} » ואת הסיסמה.',
+    confirmRemoveMember: 'להסיר את החבר הזה מהמשפחה?', languageChanged: '✅ השפה עודכנה.',
+    notifTitle: '🔔 התראות במכשיר הזה', checking: 'בודק…',
+    pushEnable: 'הפעל / תקן התראות', pushTestBtn: 'בדוק התראה',
+    appInstalled: '✅ האפליקציה מותקנת במכשיר הזה.',
+    iosInstallFirst: '⚠️ באייפון, קודם התקן את האפליקציה במסך הבית, ואז פתח אותה מהסמל שלה.',
+    androidInstallNote: 'ℹ️ באנדרואיד, ההתראות עובדות גם ב-Chrome, אבל התקנת האפליקציה (תפריט ⋮ ← « התקן את האפליקציה ») אמינה יותר.',
+    logout: 'התנתק ({name})',
+    pushUnsupportedIos: 'באייפון, קודם הוסף את האפליקציה למסך הבית (ראה למטה), פתח אותה מהסמל שלה, ואז חזור לכאן.',
+    pushUnsupported: 'הדפדפן הזה לא תומך בהתראות push. נסה עם Chrome באנדרואיד.',
+    deniedIos: 'ההתראות נדחו. באייפון: הגדרות ← התראות ← משפחה ← אפשר, ואז חזור לכאן ונסה שוב.',
+    deniedAndroid: 'ההתראות לאתר הזה נדחו. ב-Chrome באנדרואיד: לחץ על המנעול 🔒 ליד הכתובת ← הרשאות ← התראות ← אפשר. אם האפליקציה מותקנת: הגדרות אנדרואיד ← אפליקציות ← משפחה (או Chrome) ← התראות ← אפשר. ואז חזור לכאן ונסה שוב.',
+    oldSubReplacing: '♻️ נמצא מנוי ישן (מפתח השרת השתנה אחרי פריסה מחדש): אני מחליף אותו…',
+    pushSent: '🔔 הבדיקה נשלחה מהשרת ל-{n} מכשירים. ההתראה צריכה להופיע תוך כמה שניות — צא מהאפליקציה או נעל את המסך כדי לראות אותה.',
+    pushNoDevice: '⚠️ לשרת אין מכשיר מנוי לחשבון שלך. קודם לחץ על « הפעל / תקן התראות » למעלה.',
+    pushFailed: '⚠️ השרת ניסה {n} מכשירים אבל השליחה נכשלה{detail}. לחץ על « הפעל / תקן התראות » כדי לחדש את המנוי, ואז בדוק שוב.',
+    pushFailedCode: ' (שגיאה {codes})', pushCleaned: ', והוא ניקה את המנוי הישן',
+    pushOutdated: '⚠️ המנוי במכשיר הזה פג (השרת החליף מפתח אחרי פריסה מחדש). לחץ על « הפעל / תקן »: זה מחדש את המנוי כמו שצריך.',
+    pushOn: '✅ ההתראות מופעלות: המכשיר הזה מנוי והשרת מכיר {n} מכשירים לחשבון שלך.',
+    pushLocalOnly: '⚠️ המכשיר הזה מנוי בדפדפן, אבל השרת עוד לא מכיר אותו. לחץ על « הפעל / תקן » כדי לרשום אותו.',
+    pushOff: 'עוד לא מופעל במכשיר הזה. לחץ על הכפתור למטה ובחר « אפשר ».',
+    checkImpossible: 'אי אפשר לבדוק: {msg}',
+    activating: 'מפעיל…',
+    pushIosStep: 'באייפון: שיתוף ⬆️ ← « הוסף למסך הבית », ואז פתח את האפליקציה מהסמל שלה ונסה שוב כאן.',
+    step1: '1/4 מבקש אישור מהטלפון…', step1ok: '✅ 1/4 האישור ניתן.',
+    step2: '2/4 מכין את האפליקציה ברקע (service worker)…', step2ok: '✅ 2/4 מוכן.',
+    step3: '3/4 רושם את המכשיר הזה לשרת…',
+    step3ok: '✅ 3/4 המכשיר נרשם בשרת ({n} מכשירים לחשבון שלך).',
+    step4: '4/4 שולח התראת בדיקה…',
+    pushEnableFailed: '❌ נכשל: {msg} — בדוק את החיבור ונסה שוב. אם זה ממשיך, שלח צילום מסך של ההודעה הזו.',
+    sendingTest: 'שולח בדיקה…',
+    pushIosTestStep: 'באייפון, קודם התקן את האפליקציה במסך הבית ופתח אותה מהסמל שלה.',
+    pushOutdatedTest: '⚠️ המנוי פג (מפתח השרת השתנה). לחץ על « הפעל / תקן התראות », זה מחדש הכול כמו שצריך.',
+    testImpossible: '❌ אי אפשר לבדוק: {msg}',
+  },
+};
+let lang = localStorage.getItem('famille-lang') === 'he' ? 'he' : 'fr';
+function t(key, vars = {}) {
+  let s = (STR[lang] && STR[lang][key]) || STR.fr[key] || key;
+  for (const [k, v] of Object.entries(vars)) s = s.replaceAll('{' + k + '}', v);
+  if (s.includes('{s}')) s = s.replaceAll('{s}', vars.n > 1 ? 's' : '');
+  return s;
+}
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
+  document.title = lang === 'he' ? 'משפחה — מי עושה מה?' : 'Famille — Qui fait quoi ?';
+  localStorage.setItem('famille-lang', lang);
+}
+function setLang(l) { lang = l === 'he' ? 'he' : 'fr'; applyLang(); }
+applyLang();
+const locale = () => (lang === 'he' ? 'he-IL' : 'fr-FR');
+function languageSelectHtml(id, selected) {
+  return `<label for="${id}">${t('language')}</label>
+    <select id="${id}">
+      <option value="fr" ${selected === 'fr' ? 'selected' : ''}>Français</option>
+      <option value="he" ${selected === 'he' ? 'selected' : ''}>עברית</option>
+    </select>`;
+}
+function langToggleHtml() {
+  return `<div class="seg-auth lang-toggle" role="group" aria-label="${esc(t('language'))}">
+    <button type="button" data-lang="fr" class="${lang === 'fr' ? 'on' : ''}">Français</button>
+    <button type="button" data-lang="he" class="${lang === 'he' ? 'on' : ''}">עברית</button>
+  </div>`;
+}
+function bindLangToggle(rerender) {
+  document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => {
+    setLang(b.dataset.lang); rerender();
+  }));
+}
+
 let token = localStorage.getItem('famille-token') || '';
 let me = null, users = [], tasks = [], inviteCode = null;
 let tab = 'taches', filterUser = 'all', message = null;
-let authMode = 'login'; // 'login' | 'register'
+let authMode = 'login';
 let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; if (me) render(); });
 
@@ -17,11 +261,13 @@ async function api(path, opts = {}) {
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
       body: opts.body ? JSON.stringify(opts.body) : undefined,
     });
-  } catch (_) {
-    throw new Error('Pas de connexion au serveur. Vérifie ton internet et réessaie. (Le serveur gratuit peut mettre ~1 minute à se réveiller la première fois.)');
-  }
+  } catch (_) { throw new Error(t('noConnection')); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Erreur (' + res.status + ')');
+  if (!res.ok) {
+    const err = new Error(data.error || t('error') + ' (' + res.status + ')');
+    err.key = data.errorKey || null;
+    throw err;
+  }
   return data;
 }
 const userById = (id) => users.find((u) => u.id === id);
@@ -33,24 +279,15 @@ function avatar(u, sm) {
   if (!u) return '';
   return `<span class="avatar ${sm ? 'sm' : ''}" style="background:${esc(u.color)}">${esc(u.name.trim().charAt(0).toUpperCase())}</span>`;
 }
-function msgHtml() {
-  return message ? `<div class="msg ${message.kind}" role="alert">${esc(message.text)}</div>` : '';
-}
+function msgHtml() { return message ? `<div class="msg ${message.kind}" role="alert">${esc(message.text)}</div>` : ''; }
 function setMsg(kind, text) { message = text ? { kind, text } : null; }
-
-/* Bouton en cours : retour visible immédiat, jamais d'appui sans effet. */
 function setBusy(btn, busy, busyText) {
   if (!btn) return;
   if (busy) {
-    btn.dataset.label = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = `<span class="spinner"></span> ${esc(busyText || 'Un instant…')}`;
-  } else {
-    btn.disabled = false;
-    if (btn.dataset.label) btn.innerHTML = btn.dataset.label;
-  }
+    btn.dataset.label = btn.innerHTML; btn.disabled = true;
+    btn.innerHTML = `<span class="spinner"></span> ${esc(busyText || t('moment'))}`;
+  } else { btn.disabled = false; if (btn.dataset.label) btn.innerHTML = btn.dataset.label; }
 }
-/* Erreur sous un champ précis, sans perdre ce qui a été tapé. */
 function fieldError(inputId, text) {
   const input = document.getElementById(inputId);
   const err = document.getElementById(inputId + '-err');
@@ -65,14 +302,14 @@ function clearFieldErrors(ids) { ids.forEach((id) => fieldError(id, '')); }
 function authHeroHtml() {
   return `<div class="auth-hero">
       <img class="auth-logo" src="/icons/icon-192.png" alt="">
-      <h1>Famille</h1>
-      <p class="sub">Qui doit faire quoi, avec des rappels<br>pour tout le monde. 🏠</p>
+      <h1>${t('appName')}</h1>
+      <p class="sub">${t('tagline')}</p>
     </div>`;
 }
 function passwordFieldHtml(id, autocomplete, placeholder) {
   return `<div class="pw-wrap">
-      <input type="password" id="${id}" autocomplete="${autocomplete}" placeholder="${placeholder}">
-      <button type="button" class="pw-eye" data-eye="${id}" aria-label="Voir le mot de passe">👁️</button>
+      <input type="password" id="${id}" autocomplete="${autocomplete}" placeholder="${esc(placeholder)}">
+      <button type="button" class="pw-eye" data-eye="${id}" aria-label="${esc(t('showPassword'))}">👁️</button>
     </div>
     <p class="field-error" id="${id}-err"></p>`;
 }
@@ -87,77 +324,76 @@ function bindEyes() {
 }
 
 async function renderAuth() {
-  $app.innerHTML = `<div class="loading"><div class="spinner"></div>Chargement de l’appli famille…</div>`;
+  $app.innerHTML = `<div class="loading"><div class="spinner"></div>${t('loading')}</div>`;
   let hasUsers = true, bootstrapOk = true;
   try { hasUsers = (await api('/api/bootstrap')).hasUsers; }
   catch (_) { bootstrapOk = false; }
 
-  /* Premier lancement : aucun compte -> création admin, simple, sans code. */
   if (bootstrapOk && !hasUsers) {
     $app.innerHTML = `
       ${authHeroHtml()}
       ${msgHtml()}
       <div class="card auth-card">
-        <div class="auth-title">Crée ton compte admin ⭐</div>
-        <p class="auth-sub">C’est la première fois : tu deviens l’<b>admin</b> de la famille. Tu ajouteras ensuite Maman, Yair, Ella… depuis l’onglet Famille.</p>
+        ${langToggleHtml()}
+        <div class="auth-title">${t('createAdminTitle')}</div>
+        <p class="auth-sub">${t('createAdminSub')}</p>
         <form id="auth-form" novalidate>
-          <label for="f-name">Ton prénom</label>
-          <input type="text" id="f-name" autocomplete="name" placeholder="Ex. Yonathan">
+          <label for="f-name">${t('yourFirstName')}</label>
+          <input type="text" id="f-name" autocomplete="name" placeholder="${esc(t('firstNameEx'))}">
           <p class="field-error" id="f-name-err"></p>
-          <label for="f-username">Identifiant</label>
-          <input type="text" id="f-username" autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="Ex. papa">
-          <p class="hint">Simple, sans espaces. C’est ce que tu taperas pour te connecter.</p>
+          <label for="f-username">${t('username')}</label>
+          <input type="text" id="f-username" autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="${esc(t('usernameEx'))}" dir="ltr">
+          <p class="hint">${t('usernameHint')}</p>
           <p class="field-error" id="f-username-err"></p>
-          <label for="f-password">Mot de passe</label>
-          ${passwordFieldHtml('f-password', 'new-password', '4 caractères minimum')}
+          <label for="f-password">${t('password')}</label>
+          ${passwordFieldHtml('f-password', 'new-password', t('passwordMin'))}
+          ${languageSelectHtml('f-language', lang)}
           <div class="spacer"></div>
-          <button class="btn" type="submit" id="auth-submit">Créer mon compte</button>
+          <button class="btn" type="submit" id="auth-submit">${t('createAccount')}</button>
         </form>
       </div>
       ${installHelpHtml()}`;
-    bindEyes();
-    document.getElementById('f-name').focus();
+    bindEyes(); bindLangToggle(renderAuth);
     document.getElementById('auth-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(true, true); });
     bindInstallBtn();
     return;
   }
 
-  /* Comptes existants : deux onglets clairs, un seul formulaire à la fois. */
   const register = authMode === 'register';
   $app.innerHTML = `
     ${authHeroHtml()}
     ${msgHtml()}
     <div class="card auth-card">
+      ${langToggleHtml()}
       <div class="seg-auth" role="tablist">
-        <button type="button" data-auth="login" class="${register ? '' : 'on'}">Se connecter</button>
-        <button type="button" data-auth="register" class="${register ? 'on' : ''}">S’inscrire</button>
+        <button type="button" data-auth="login" class="${register ? '' : 'on'}">${t('login')}</button>
+        <button type="button" data-auth="register" class="${register ? 'on' : ''}">${t('register')}</button>
       </div>
       ${register
-        ? `<div class="auth-title">Rejoindre la famille</div>
-           <p class="auth-sub">Il te faut le <b>code famille</b> donné par un admin (Papa ou Maman).</p>`
-        : `<div class="auth-title">Bon retour 👋</div>
-           <p class="auth-sub">Connecte-toi avec ton identifiant et ton mot de passe.</p>`}
+        ? `<div class="auth-title">${t('joinTitle')}</div><p class="auth-sub">${t('joinSub')}</p>`
+        : `<div class="auth-title">${t('welcomeBack')}</div><p class="auth-sub">${t('loginSub')}</p>`}
       <form id="auth-form" novalidate>
-        ${register ? `<label for="f-name">Ton prénom</label>
-          <input type="text" id="f-name" autocomplete="name" placeholder="Ex. Yair">
+        ${register ? `<label for="f-name">${t('yourFirstName')}</label>
+          <input type="text" id="f-name" autocomplete="name" placeholder="${esc(t('firstNameExYair'))}">
           <p class="field-error" id="f-name-err"></p>` : ''}
-        <label for="f-username">Identifiant</label>
-        <input type="text" id="f-username" autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="Ex. papa">
+        <label for="f-username">${t('username')}</label>
+        <input type="text" id="f-username" autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="${esc(t('usernameEx'))}" dir="ltr">
         <p class="field-error" id="f-username-err"></p>
-        <label for="f-password">Mot de passe</label>
-        ${passwordFieldHtml('f-password', register ? 'new-password' : 'current-password', register ? '4 caractères minimum' : 'Ton mot de passe')}
-        ${register ? `<label for="f-invite">Code famille</label>
-          <input type="text" id="f-invite" autocapitalize="characters" autocorrect="off" placeholder="Le code donné par un admin">
-          <p class="field-error" id="f-invite-err"></p>` : ''}
+        <label for="f-password">${t('password')}</label>
+        ${passwordFieldHtml('f-password', register ? 'new-password' : 'current-password', register ? t('passwordMin') : t('yourPassword'))}
+        ${register ? `<label for="f-invite">${t('inviteCode')}</label>
+          <input type="text" id="f-invite" autocapitalize="characters" autocorrect="off" placeholder="${esc(t('invitePlaceholder'))}" dir="ltr">
+          <p class="field-error" id="f-invite-err"></p>
+          ${languageSelectHtml('f-language', lang)}` : ''}
         <div class="spacer"></div>
-        <button class="btn" type="submit" id="auth-submit">${register ? 'Créer mon compte' : 'Se connecter'}</button>
+        <button class="btn" type="submit" id="auth-submit">${register ? t('createAccount') : t('login')}</button>
       </form>
       <p class="auth-foot">${register
-        ? 'Tu as déjà un compte ? <button type="button" data-auth="login">Se connecter</button>'
-        : 'Pas encore de compte ? <button type="button" data-auth="register">S’inscrire avec le code famille</button>'}</p>
+        ? `${t('alreadyAccount')} <button type="button" data-auth="login">${t('login')}</button>`
+        : `${t('noAccount')} <button type="button" data-auth="register">${t('registerWithCode')}</button>`}</p>
     </div>
     ${installHelpHtml()}`;
-  bindEyes();
+  bindEyes(); bindLangToggle(renderAuth);
   document.querySelectorAll('[data-auth]').forEach((b) => b.addEventListener('click', () => {
     authMode = b.dataset.auth; setMsg(null); renderAuth();
   }));
@@ -173,42 +409,33 @@ async function submitAuth(register, firstAdmin) {
   const username = document.getElementById('f-username').value.trim().toLowerCase();
   const password = document.getElementById('f-password').value;
   const inviteCode = document.getElementById('f-invite')?.value.trim() || '';
+  const chosenLang = document.getElementById('f-language')?.value || lang;
 
-  /* Validation avant envoi, message sous le champ concerné. */
-  if (register && !name) return fieldError('f-name', 'Écris ton prénom.');
-  if (!username) return fieldError('f-username', 'Écris ton identifiant.');
-  if (/\s/.test(username)) return fieldError('f-username', 'L’identifiant ne doit pas contenir d’espace. Ex. papa');
-  if (!password) return fieldError('f-password', 'Écris ton mot de passe.');
-  if (register && password.length < 4) return fieldError('f-password', 'Mot de passe trop court : 4 caractères minimum.');
-  if (register && !firstAdmin && !inviteCode) return fieldError('f-invite', 'Écris le code famille donné par un admin.');
+  if (register && !name) return fieldError('f-name', t('errFirstName'));
+  if (!username) return fieldError('f-username', t('errUsername'));
+  if (/\s/.test(username)) return fieldError('f-username', t('errUsernameSpace'));
+  if (!password) return fieldError('f-password', t('errPassword'));
+  if (register && password.length < 4) return fieldError('f-password', t('errPasswordShort'));
+  if (register && !firstAdmin && !inviteCode) return fieldError('f-invite', t('errInvite'));
 
   const btn = document.getElementById('auth-submit');
-  setBusy(btn, true, register ? 'Création du compte…' : 'Connexion…');
+  setBusy(btn, true, register ? t('creatingAccount') : t('loggingIn'));
   try {
     const data = await api(register ? '/api/register' : '/api/login', {
       method: 'POST',
-      body: register ? { name, username, password, inviteCode } : { username, password },
+      body: register ? { name, username, password, inviteCode, language: chosenLang } : { username, password, language: lang },
     });
     token = data.token; localStorage.setItem('famille-token', token);
+    setLang(data.user.language || chosenLang);
     setMsg('ok', register
-      ? `🎉 Compte créé, bienvenue ${data.user.name} !${firstAdmin ? ' Tu es admin : ajoute la famille dans l’onglet Famille.' : ''}`
-      : `Bienvenue ${data.user.name} ! 🎉`);
+      ? t('accountCreated', { name: data.user.name }) + (firstAdmin ? t('adminHint') : '')
+      : t('welcome', { name: data.user.name }));
     await loadAll();
   } catch (err) {
     setBusy(btn, false);
-    /* Erreur claire, formulaire conservé tel quel. */
-    let text = err.message;
-    if (!register && /incorrect/i.test(text)) {
-      text = 'Identifiant ou mot de passe incorrect. Vérifie-les, ou si tu n’as pas encore de compte, appuie sur « S’inscrire » en haut.';
-    }
-    if (register && /code/i.test(text)) {
-      fieldError('f-invite', 'Code famille incorrect. Demande le bon code à un admin (Papa ou Maman).');
-      return;
-    }
-    if (register && /déjà pris/i.test(text)) {
-      fieldError('f-username', 'Cet identifiant est déjà pris. Choisis-en un autre, ou connecte-toi si c’est ton compte.');
-      return;
-    }
+    if (register && err.key === 'badInvite') return fieldError('f-invite', t('badInvite'));
+    if (register && err.key === 'usernameTaken') return fieldError('f-username', t('usernameTaken'));
+    const text = (!register && err.key === 'badLogin') ? t('badLogin') : err.message;
     const msg = document.createElement('div');
     msg.className = 'msg err'; msg.setAttribute('role', 'alert'); msg.textContent = text;
     document.querySelector('.auth-card').before(msg);
@@ -219,18 +446,16 @@ async function submitAuth(register, firstAdmin) {
 function installHelpHtml() {
   if (isStandalone) return '';
   if (isIOS) {
-    return `<div class="card"><h3 style="margin-top:0">📱 Installer sur iPhone (important pour les notifications)</h3>
+    return `<div class="card"><h3 style="margin-top:0">${t('installIosTitle')}</h3>
       <ol class="steps">
-        <li>Ouvre ce lien dans <b>Safari</b>.</li>
-        <li>Appuie sur <b>Partager</b> ⬆️ en bas.</li>
-        <li>Choisis <b>« Sur l’écran d’accueil »</b>, puis <b>Ajouter</b>.</li>
-        <li>Ouvre l’appli depuis la nouvelle icône, connecte-toi, puis active les notifications dans l’onglet Famille.</li>
+        <li>${t('installIos1')}</li><li>${t('installIos2')}</li>
+        <li>${t('installIos3')}</li><li>${t('installIos4')}</li>
       </ol>
-      <p class="small-note">Sur iPhone, les notifications ne marchent que depuis l’icône ajoutée à l’écran d’accueil (iOS 16.4 ou plus récent).</p></div>`;
+      <p class="small-note">${t('installIosNote')}</p></div>`;
   }
-  return `<div class="card"><h3 style="margin-top:0">📱 Installer sur le téléphone</h3>
-    ${deferredInstall ? '<button class="btn secondary" id="install-btn">Installer l’appli</button><div class="spacer"></div>' : ''}
-    <p class="small-note">Sur Android : menu <b>⋮</b> de Chrome → <b>« Installer l’application »</b> ou « Ajouter à l’écran d’accueil ». Ensuite ouvre l’appli depuis son icône et active les notifications dans l’onglet Famille.</p></div>`;
+  return `<div class="card"><h3 style="margin-top:0">${t('installTitle')}</h3>
+    ${deferredInstall ? `<button class="btn secondary" id="install-btn">${t('installApp')}</button><div class="spacer"></div>` : ''}
+    <p class="small-note">${t('installAndroidNote')}</p></div>`;
 }
 function bindInstallBtn() {
   document.getElementById('install-btn')?.addEventListener('click', () => deferredInstall?.prompt());
@@ -240,6 +465,7 @@ function bindInstallBtn() {
 async function loadAll() {
   try {
     me = (await api('/api/me')).user;
+    setLang(me.language || 'fr');
     const u = await api('/api/users'); users = u.users; inviteCode = u.inviteCode;
     tasks = (await api('/api/tasks')).tasks;
     render();
@@ -252,6 +478,7 @@ async function refresh() {
   const u = await api('/api/users'); users = u.users; inviteCode = u.inviteCode;
   tasks = (await api('/api/tasks')).tasks;
   me = userById(me.id) || me;
+  if (me.language && me.language !== lang) setLang(me.language);
 }
 
 /* ---------------- Rendu principal ---------------- */
@@ -259,18 +486,18 @@ function render() {
   if (!me) return renderAuth();
   $app.innerHTML = `
     <header class="top">
-      <div><h1>Famille 🏠</h1><p class="sub">Qui doit faire quoi, et quand.</p></div>
+      <div><h1>${t('appName')} 🏠</h1><p class="sub">${t('headerSub')}</p></div>
       <div class="me-chip">${avatar(me)}
         <div><div class="me-name">${esc(me.name)}</div>
-        <span class="badge ${isAdmin() ? '' : 'normal'}">${isAdmin() ? '★ Admin' : 'Normal'}</span></div>
+        <span class="badge ${isAdmin() ? '' : 'normal'}">${isAdmin() ? t('admin') : t('normal')}</span></div>
       </div>
     </header>
     ${msgHtml()}
     <main id="tab-content"></main>
     <nav class="tabs"><div class="inner">
-      <button data-tab="taches" class="${tab === 'taches' ? 'on' : ''}"><span class="ico">📋</span>Tâches</button>
-      <button data-tab="ajouter" class="${tab === 'ajouter' ? 'on' : ''}"><span class="ico">➕</span>Ajouter</button>
-      <button data-tab="famille" class="${tab === 'famille' ? 'on' : ''}"><span class="ico">👨‍👩‍👧‍👦</span>Famille</button>
+      <button data-tab="taches" class="${tab === 'taches' ? 'on' : ''}"><span class="ico">📋</span>${t('tabTasks')}</button>
+      <button data-tab="ajouter" class="${tab === 'ajouter' ? 'on' : ''}"><span class="ico">➕</span>${t('tabAdd')}</button>
+      <button data-tab="famille" class="${tab === 'famille' ? 'on' : ''}"><span class="ico">👨‍👩‍👧‍👦</span>${t('tabFamily')}</button>
     </div></nav>`;
   document.querySelectorAll('nav.tabs button').forEach((b) =>
     b.addEventListener('click', () => { tab = b.dataset.tab; setMsg(null); render(); window.scrollTo(0, 0); }));
@@ -281,50 +508,52 @@ function render() {
 
 function dayLabel(ts) {
   const d = new Date(ts), today = new Date(), tomorrow = new Date(Date.now() + 86400000);
-  const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  if (d.toDateString() === today.toDateString()) return `Aujourd’hui · ${time}`;
-  if (d.toDateString() === tomorrow.toDateString()) return `Demain · ${time}`;
-  const s = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const time = d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === today.toDateString()) return `${t('today')} · ${time}`;
+  if (d.toDateString() === tomorrow.toDateString()) return `${t('tomorrow')} · ${time}`;
+  const s = d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
   return `${s.charAt(0).toUpperCase()}${s.slice(1)} · ${time}`;
 }
-const REMINDER_LABELS = { veille: '🌙 Veille 20h', matin: '☀️ Matin 7h', heure: '⏰ 1h avant' };
+const reminderLabel = (kind) => t(kind === 'veille' ? 'reminderVeille' : kind === 'matin' ? 'reminderMatin' : kind === 'heure' ? 'reminderHeure' : 'reminderVeille');
 
 function renderTasks() {
   const el = document.getElementById('tab-content');
-  const visible = tasks.filter((t) => filterUser === 'all' || t.assigneeIds.includes(filterUser));
-  const todo = visible.filter((t) => !t.done).length;
+  const visible = tasks.filter((task) => filterUser === 'all' || task.assigneeIds.includes(filterUser));
+  const todo = visible.filter((task) => !task.done).length;
   el.innerHTML = `
-    <h2>Les tâches ${visible.length ? `<span class="badge">${todo} à faire</span>` : ''}</h2>
+    <h2>${t('tasksTitle')} ${visible.length ? `<span class="badge">${t('todoCount', { n: todo })}</span>` : ''}</h2>
     <div class="chips">
-      <button class="chip ${filterUser === 'all' ? 'on' : ''}" data-filter="all">👨‍👩‍👧‍👦 Tous</button>
+      <button class="chip ${filterUser === 'all' ? 'on' : ''}" data-filter="all">${t('all')}</button>
       ${users.map((u) => `<button class="chip ${filterUser === u.id ? 'on' : ''}" data-filter="${u.id}">${avatar(u, true)} ${esc(u.name)}</button>`).join('')}
     </div>
-    ${visible.length === 0 ? '<div class="empty"><span class="big">🎉</span>Rien ici pour le moment.<br>Ajoute une tâche avec l’onglet <b>Ajouter</b> en bas.</div>' : ''}
-    ${visible.map((t) => {
-      const names = t.assigneeIds.map((id) => userById(id)?.name).filter(Boolean).join(', ');
-      const reminders = (t.reminders || []).map((r) => REMINDER_LABELS[r.kind] || '🔔').join(' · ');
-      return `<div class="card task ${t.done ? 'done' : ''}">
-        <button class="donebox ${t.done ? 'on' : ''}" data-done="${t.id}" title="Marquer fait" aria-label="Marquer fait">${t.done ? '✓' : ''}</button>
+    ${visible.length === 0 ? `<div class="empty"><span class="big">🎉</span>${t('emptyTasks')}</div>` : ''}
+    ${visible.map((task) => {
+      const names = task.assigneeIds.map((id) => userById(id)?.name).filter(Boolean).join(', ');
+      const reminders = (task.reminders || []).map((r) => reminderLabel(r.kind)).join(' · ');
+      const showOriginal = task.titleOriginal && task.titleOriginal !== task.title;
+      return `<div class="card task ${task.done ? 'done' : ''}">
+        <button class="donebox ${task.done ? 'on' : ''}" data-done="${task.id}" title="${esc(t('markDone'))}" aria-label="${esc(t('markDone'))}">${task.done ? '✓' : ''}</button>
         <div style="flex:1;min-width:0">
-          <div class="title">${esc(t.title)}</div>
-          <div class="meta">👤 ${esc(names)}<br>📅 ${esc(dayLabel(t.dueAt))}${reminders ? `<br>🔔 ${esc(reminders)}` : ''}
-          ${t.done && t.doneBy ? `<br>✅ Fait par ${esc(userById(t.doneBy)?.name || '')}` : ''}</div>
+          <div class="title">${esc(task.title)}</div>
+          ${showOriginal ? `<div class="original" dir="${task.titleLang === 'he' ? 'rtl' : 'ltr'}">${esc(t('originalText', { text: task.titleOriginal }))}</div>` : ''}
+          <div class="meta">👤 ${esc(names)}<br>📅 ${esc(dayLabel(task.dueAt))}${reminders ? `<br>🔔 ${esc(reminders)}` : ''}
+          ${task.done && task.doneBy ? `<br>${esc(t('doneBy', { name: userById(task.doneBy)?.name || '' }))}` : ''}</div>
         </div>
-        ${isAdmin() ? `<button class="iconbtn" data-delete="${t.id}" title="Supprimer" aria-label="Supprimer">🗑️</button>` : ''}
+        ${isAdmin() ? `<button class="iconbtn" data-delete="${task.id}" title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}">🗑️</button>` : ''}
       </div>`;
     }).join('')}
-    ${!isAdmin() ? '<div class="msg info">Tu peux cocher tes tâches « fait » avec le rond à gauche. Seuls les admins (Papa et Maman) peuvent supprimer une tâche.</div>' : ''}`;
+    ${!isAdmin() ? `<div class="msg info">${t('normalTasksNote')}</div>` : ''}`;
   el.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => { filterUser = b.dataset.filter; render(); }));
   el.querySelectorAll('[data-done]').forEach((b) => b.addEventListener('click', async () => {
-    const t = tasks.find((x) => x.id === b.dataset.done);
+    const task = tasks.find((x) => x.id === b.dataset.done);
     b.disabled = true;
-    try { await api('/api/tasks/' + t.id, { method: 'PATCH', body: { done: !t.done } }); await refresh(); render(); }
+    try { await api('/api/tasks/' + task.id, { method: 'PATCH', body: { done: !task.done } }); await refresh(); render(); }
     catch (err) { setMsg('err', err.message); render(); }
   }));
   el.querySelectorAll('[data-delete]').forEach((b) => b.addEventListener('click', async () => {
-    if (!confirm('Supprimer cette tâche ?')) return;
+    if (!confirm(t('confirmDeleteTask'))) return;
     b.disabled = true;
-    try { await api('/api/tasks/' + b.dataset.delete, { method: 'DELETE' }); await refresh(); setMsg('ok', 'Tâche supprimée.'); render(); }
+    try { await api('/api/tasks/' + b.dataset.delete, { method: 'DELETE' }); await refresh(); setMsg('ok', t('taskDeleted')); render(); }
     catch (err) { setMsg('err', err.message); render(); }
   }));
 }
@@ -335,31 +564,31 @@ function renderAdd() {
   const tomorrow = new Date(Date.now() + 86400000); tomorrow.setHours(8, 0, 0, 0);
   const local = new Date(tomorrow.getTime() - tomorrow.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   el.innerHTML = `
-    <h2>Nouvelle tâche</h2>
+    <h2>${t('newTask')}</h2>
     <div class="card">
-      <label for="t-title" style="margin-top:0">Quoi faire ?</label>
+      <label for="t-title" style="margin-top:0">${t('whatToDo')}</label>
       <div class="title-row">
-        <input type="text" id="t-title" placeholder="Ex. Devoirs de maths, sortir les poubelles…">
-        <button class="mic" id="mic-btn" title="Dicter la tâche" aria-label="Dicter la tâche">🎙️</button>
+        <input type="text" id="t-title" placeholder="${esc(t('taskPlaceholder'))}">
+        <button class="mic" id="mic-btn" title="${esc(t('dictate'))}" aria-label="${esc(t('dictate'))}">🎙️</button>
       </div>
       <p class="field-error" id="t-title-err"></p>
       <p class="small-note" id="voice-note"></p>
-      <label>Pour qui ?</label>
+      <label>${t('forWho')}</label>
       <div class="chips" id="assignees">
-        <button type="button" class="chip" id="all-family">👨‍👩‍👧‍👦 Toute la famille</button>
+        <button type="button" class="chip" id="all-family">${t('allFamily')}</button>
         ${users.map((u) => `<button type="button" class="chip" data-user="${u.id}">${avatar(u, true)} ${esc(u.name)}</button>`).join('')}
       </div>
       <p class="field-error" id="assignees-err"></p>
-      <label for="t-due">Quand ?</label>
+      <label for="t-due">${t('when')}</label>
       <input type="datetime-local" id="t-due" value="${local}">
       <p class="field-error" id="t-due-err"></p>
-      <label>Rappels (coche-en plusieurs si tu veux)</label>
-      <label class="checkline on"><input type="checkbox" id="r-veille" checked> 🌙 La veille au soir · 20h</label>
-      <label class="checkline on"><input type="checkbox" id="r-matin" checked> ☀️ Le matin même · 7h</label>
-      <label class="checkline"><input type="checkbox" id="r-heure"> ⏰ 1 heure avant</label>
+      <label>${t('remindersLabel')}</label>
+      <label class="checkline on"><input type="checkbox" id="r-veille" checked> ${t('checkVeille')}</label>
+      <label class="checkline on"><input type="checkbox" id="r-matin" checked> ${t('checkMatin')}</label>
+      <label class="checkline"><input type="checkbox" id="r-heure"> ${t('checkHeure')}</label>
       <div class="spacer"></div>
-      <button class="btn" id="add-btn">➕ Ajouter la tâche</button>
-      <p class="small-note" style="text-align:center">Les destinataires reçoivent une notification tout de suite, puis les rappels cochés.</p>
+      <button class="btn" id="add-btn">${t('addTask')}</button>
+      <p class="small-note" style="text-align:center">${t('addTaskNote')}</p>
     </div>`;
   const selected = new Set();
   let allFamily = false;
@@ -376,25 +605,22 @@ function renderAdd() {
   el.querySelectorAll('.checkline input').forEach((cb) =>
     cb.addEventListener('change', () => cb.closest('.checkline').classList.toggle('on', cb.checked)));
 
-  /* Voix : Web Speech API (Chrome Android), sinon micro du clavier. */
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const voiceNote = document.getElementById('voice-note');
-  voiceNote.textContent = SR
-    ? 'Appuie sur le micro et dicte la tâche en français.'
-    : 'Dictée directe non disponible dans ce navigateur : utilise le micro 🎙️ de ton clavier dans le champ ci-dessus.';
+  voiceNote.textContent = SR ? t('voiceAvailable') : t('voiceUnavailable');
   document.getElementById('mic-btn').addEventListener('click', () => {
     if (!SR) { document.getElementById('t-title').focus(); return; }
     const rec = new SR();
-    rec.lang = 'fr-FR'; rec.interimResults = false;
+    rec.lang = lang === 'he' ? 'he-IL' : 'fr-FR'; rec.interimResults = false;
     const btn = document.getElementById('mic-btn');
-    btn.classList.add('listening'); voiceNote.textContent = 'Je t’écoute… parle maintenant 🎙️';
+    btn.classList.add('listening'); voiceNote.textContent = t('listening');
     rec.onresult = (e) => {
       const text = e.results[0][0].transcript;
       const input = document.getElementById('t-title');
       input.value = (input.value ? input.value + ' ' : '') + text;
-      voiceNote.textContent = 'Noté ! Tu peux corriger le texte si besoin.';
+      voiceNote.textContent = t('voiceNoted');
     };
-    rec.onerror = () => { voiceNote.textContent = 'Je n’ai pas entendu. Réessaie, ou utilise le micro du clavier.'; };
+    rec.onerror = () => { voiceNote.textContent = t('voiceNotHeard'); };
     rec.onend = () => btn.classList.remove('listening');
     rec.start();
   });
@@ -404,14 +630,14 @@ function renderAdd() {
     document.getElementById('assignees-err').classList.remove('show');
     const title = document.getElementById('t-title').value.trim();
     const due = new Date(document.getElementById('t-due').value);
-    if (!title) return fieldError('t-title', 'Écris ou dicte la tâche d’abord.');
+    if (!title) return fieldError('t-title', t('errTaskTitle'));
     if (!allFamily && selected.size === 0) {
       const err = document.getElementById('assignees-err');
-      err.textContent = 'Choisis pour qui est la tâche : une personne, plusieurs, ou toute la famille.';
+      err.textContent = t('errAssignees');
       err.classList.add('show'); err.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
-    if (isNaN(due)) return fieldError('t-due', 'Choisis une date et une heure.');
+    if (isNaN(due)) return fieldError('t-due', t('errDue'));
     const reminders = [];
     if (document.getElementById('r-veille').checked) {
       const d = new Date(due); d.setDate(d.getDate() - 1); d.setHours(20, 0, 0, 0);
@@ -421,11 +647,9 @@ function renderAdd() {
       const d = new Date(due); d.setHours(7, 0, 0, 0);
       reminders.push({ kind: 'matin', at: d.getTime() });
     }
-    if (document.getElementById('r-heure').checked) {
-      reminders.push({ kind: 'heure', at: due.getTime() - 3600000 });
-    }
+    if (document.getElementById('r-heure').checked) reminders.push({ kind: 'heure', at: due.getTime() - 3600000 });
     const btn = e.currentTarget;
-    setBusy(btn, true, 'Ajout en cours…');
+    setBusy(btn, true, t('adding'));
     try {
       const data = await api('/api/tasks', {
         method: 'POST',
@@ -433,7 +657,7 @@ function renderAdd() {
       });
       await refresh();
       tab = 'taches';
-      setMsg('ok', `✅ Tâche ajoutée${data.pushed ? `, notification envoyée (${data.pushed} appareil${data.pushed > 1 ? 's' : ''})` : ''}.`);
+      setMsg('ok', t('taskAdded') + (data.pushed ? t('taskAddedPush', { n: data.pushed }) : '') + '.');
       render(); window.scrollTo(0, 0);
     } catch (err) {
       setBusy(btn, false);
@@ -445,59 +669,91 @@ function renderAdd() {
 }
 
 /* ---------------- Famille ---------------- */
+function memberControls(u) {
+  if (!isAdmin()) {
+    return `<span class="badge ${u.role === 'admin' ? '' : 'normal'}">${u.role === 'admin' ? t('admin') : t('normal')}</span>
+      <span class="badge normal">${u.language === 'he' ? 'עברית' : 'Français'}</span>`;
+  }
+  return `<div class="member-controls">
+    <div class="seg">
+      <button data-role="${u.id}:admin" class="${u.role === 'admin' ? 'on' : ''}">${t('admin')}</button>
+      <button data-role="${u.id}:normal" class="${u.role === 'normal' ? 'on' : ''}">${t('normal')}</button>
+    </div>
+    <div class="seg" aria-label="${esc(t('language'))}">
+      <button data-member-lang="${u.id}:fr" class="${u.language !== 'he' ? 'on' : ''}">FR</button>
+      <button data-member-lang="${u.id}:he" class="${u.language === 'he' ? 'on' : ''}">עב</button>
+    </div>
+    ${u.id !== me.id ? `<button class="iconbtn" data-remove="${u.id}" title="${esc(t('remove'))}" aria-label="${esc(t('remove'))}">🗑️</button>` : ''}
+  </div>`;
+}
 function renderFamily() {
   const el = document.getElementById('tab-content');
   el.innerHTML = `
-    <h2>La famille</h2>
+    <h2>${t('familyTitle')}</h2>
     ${users.map((u) => `<div class="card member">
       ${avatar(u)}
-      <div class="grow"><div class="name">${esc(u.name)} ${u.id === me.id ? '(toi)' : ''}</div>
-      <div class="user">@${esc(u.username)}</div></div>
-      ${isAdmin() ? `<div class="seg">
-        <button data-role="${u.id}:admin" class="${u.role === 'admin' ? 'on' : ''}">★ Admin</button>
-        <button data-role="${u.id}:normal" class="${u.role === 'normal' ? 'on' : ''}">Normal</button></div>
-        ${u.id !== me.id ? `<button class="iconbtn" data-remove="${u.id}" title="Retirer" aria-label="Retirer">🗑️</button>` : ''}`
-      : `<span class="badge ${u.role === 'admin' ? '' : 'normal'}">${u.role === 'admin' ? '★ Admin' : 'Normal'}</span>`}
+      <div class="grow"><div class="name">${esc(u.name)} ${u.id === me.id ? t('you') : ''}</div>
+      <div class="user" dir="ltr">@${esc(u.username)}</div></div>
+      ${memberControls(u)}
     </div>`).join('')}
+    <div class="card">
+      <h3 style="margin-top:0">${t('myLanguage')}</h3>
+      <p class="small-note">${t('myLanguageNote')}</p>
+      <div class="seg-auth lang-toggle">
+        <button type="button" data-my-lang="fr" class="${lang === 'fr' ? 'on' : ''}">Français</button>
+        <button type="button" data-my-lang="he" class="${lang === 'he' ? 'on' : ''}">עברית</button>
+      </div>
+    </div>
     ${isAdmin() ? `
     <div class="card">
-      <h3 style="margin-top:0">➕ Ajouter un membre</h3>
-      <p class="small-note">Crée le compte pour Maman, Yair ou Ella, puis donne-lui son identifiant et son mot de passe.</p>
-      <label for="m-name">Prénom</label><input type="text" id="m-name" placeholder="Ex. Yair">
+      <h3 style="margin-top:0">${t('addMemberTitle')}</h3>
+      <p class="small-note">${t('addMemberNote')}</p>
+      <label for="m-name">${t('firstName')}</label><input type="text" id="m-name" placeholder="${esc(t('firstNameExYair'))}">
       <p class="field-error" id="m-name-err"></p>
-      <label for="m-username">Identifiant</label><input type="text" id="m-username" autocapitalize="none" autocorrect="off" placeholder="Ex. yair">
+      <label for="m-username">${t('username')}</label><input type="text" id="m-username" autocapitalize="none" autocorrect="off" placeholder="${esc(t('memberUsernameEx'))}" dir="ltr">
       <p class="field-error" id="m-username-err"></p>
-      <label for="m-password">Mot de passe</label>
-      ${passwordFieldHtml('m-password', 'new-password', 'Simple à retenir pour lui/elle')}
-      <label for="m-role">Rôle</label>
-      <select id="m-role"><option value="normal">Normal (enfant)</option><option value="admin">★ Admin (parent)</option></select>
+      <label for="m-password">${t('password')}</label>
+      ${passwordFieldHtml('m-password', 'new-password', t('memberPasswordPlaceholder'))}
+      <label for="m-role">${t('role')}</label>
+      <select id="m-role"><option value="normal">${t('roleNormal')}</option><option value="admin">${t('roleAdmin')}</option></select>
+      ${languageSelectHtml('m-language', 'fr')}
       <div class="spacer"></div>
-      <button class="btn" id="add-member">Ajouter le membre</button>
-      ${inviteCode ? `<p class="small-note" style="margin-top:16px;text-align:center">Ou inscription libre avec le code famille : <code>${esc(inviteCode)}</code></p>` : ''}
-    </div>` : '<div class="msg info">Seuls les admins peuvent ajouter des membres ou changer les rôles.</div>'}
+      <button class="btn" id="add-member">${t('addMember')}</button>
+      ${inviteCode ? `<p class="small-note" style="margin-top:16px;text-align:center">${t('inviteFree')} <code dir="ltr">${esc(inviteCode)}</code></p>` : ''}
+    </div>` : `<div class="msg info">${t('onlyAdminsMembers')}</div>`}
     <div class="card">
-      <h3 style="margin-top:0">🔔 Notifications sur cet appareil</h3>
-      <p class="small-note" id="push-status">Vérification…</p>
+      <h3 style="margin-top:0">${t('notifTitle')}</h3>
+      <p class="small-note" id="push-status">${t('checking')}</p>
       <div id="push-steps"></div>
-      <button class="btn secondary" id="push-btn">Activer / réparer les notifications</button>
+      <button class="btn secondary" id="push-btn">${t('pushEnable')}</button>
       <div style="height:10px"></div>
-      <button class="btn ghost" id="push-test">Tester une notification</button>
-      <p class="small-note" style="margin-top:12px">${isStandalone
-        ? '✅ Appli installée sur cet appareil.'
-        : (isIOS
-          ? '⚠️ Sur iPhone, installe d’abord l’appli sur l’écran d’accueil, puis ouvre-la depuis son icône.'
-          : 'ℹ️ Sur Android, les notifications marchent aussi dans Chrome, mais installer l’appli (menu ⋮ → « Installer l’application ») est plus fiable.')}</p>
+      <button class="btn ghost" id="push-test">${t('pushTestBtn')}</button>
+      <p class="small-note" style="margin-top:12px">${isStandalone ? t('appInstalled') : (isIOS ? t('iosInstallFirst') : t('androidInstallNote'))}</p>
     </div>
     ${installHelpHtml()}
-    <button class="btn ghost" id="logout">Se déconnecter (${esc(me.name)})</button>`;
+    <button class="btn ghost" id="logout">${t('logout', { name: me.name })}</button>`;
   bindEyes(); bindInstallBtn();
+  el.querySelectorAll('[data-my-lang]').forEach((b) => b.addEventListener('click', async () => {
+    try {
+      const data = await api('/api/users/' + me.id, { method: 'PATCH', body: { language: b.dataset.myLang } });
+      me = data.user; setLang(me.language);
+      await refresh(); setMsg('ok', t('languageChanged')); render();
+    } catch (err) { setMsg('err', err.message); render(); }
+  }));
   el.querySelectorAll('[data-role]').forEach((b) => b.addEventListener('click', async () => {
     const [id, role] = b.dataset.role.split(':');
     try { await api('/api/users/' + id, { method: 'PATCH', body: { role } }); await refresh(); render(); }
     catch (err) { setMsg('err', err.message); render(); }
   }));
+  el.querySelectorAll('[data-member-lang]').forEach((b) => b.addEventListener('click', async () => {
+    const [id, language] = b.dataset.memberLang.split(':');
+    try {
+      await api('/api/users/' + id, { method: 'PATCH', body: { language } });
+      await refresh(); setMsg('ok', t('languageChanged')); render();
+    } catch (err) { setMsg('err', err.message); render(); }
+  }));
   el.querySelectorAll('[data-remove]').forEach((b) => b.addEventListener('click', async () => {
-    if (!confirm('Retirer ce membre de la famille ?')) return;
+    if (!confirm(t('confirmRemoveMember'))) return;
     try { await api('/api/users/' + b.dataset.remove, { method: 'DELETE' }); await refresh(); render(); }
     catch (err) { setMsg('err', err.message); render(); }
   }));
@@ -506,21 +762,21 @@ function renderFamily() {
     const name = document.getElementById('m-name').value.trim();
     const username = document.getElementById('m-username').value.trim().toLowerCase();
     const password = document.getElementById('m-password').value;
-    if (!name) return fieldError('m-name', 'Écris son prénom.');
-    if (!username) return fieldError('m-username', 'Écris un identifiant, ex. yair.');
-    if (/\s/.test(username)) return fieldError('m-username', 'Pas d’espace dans l’identifiant.');
-    if (password.length < 4) return fieldError('m-password', 'Mot de passe : 4 caractères minimum.');
+    if (!name) return fieldError('m-name', t('errMemberName'));
+    if (!username) return fieldError('m-username', t('errMemberUsername'));
+    if (/\s/.test(username)) return fieldError('m-username', t('errNoSpace'));
+    if (password.length < 4) return fieldError('m-password', t('errPasswordShort'));
     const btn = e.currentTarget;
-    setBusy(btn, true, 'Ajout en cours…');
+    setBusy(btn, true, t('adding'));
     try {
       await api('/api/users', {
         method: 'POST',
-        body: { name, username, password, role: document.getElementById('m-role').value },
+        body: { name, username, password, role: document.getElementById('m-role').value, language: document.getElementById('m-language').value },
       });
-      await refresh(); setMsg('ok', `✅ ${name} ajouté(e). Donne-lui son identifiant « ${username} » et son mot de passe.`); render();
+      await refresh(); setMsg('ok', t('memberAdded', { name, username })); render();
     } catch (err) {
       setBusy(btn, false);
-      if (/déjà pris/i.test(err.message)) return fieldError('m-username', 'Cet identifiant est déjà pris.');
+      if (err.key === 'usernameTaken') return fieldError('m-username', t('usernameTaken'));
       const msg = document.createElement('div');
       msg.className = 'msg err'; msg.textContent = err.message;
       el.prepend(msg); msg.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -551,9 +807,7 @@ function keyMatches(sub, publicKey) {
   } catch (_) { return false; }
 }
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-const deniedHelp = () => isIOS
-  ? 'Notifications refusées. Sur iPhone : Réglages → Notifications → Famille → Autoriser, puis reviens ici et réessaie.'
-  : 'Notifications refusées pour ce site. Dans Chrome Android : appuie sur le cadenas 🔒 à côté de l’adresse → Autorisations → Notifications → Autoriser. Si l’appli est installée : Réglages Android → Applications → Famille (ou Chrome) → Notifications → Autoriser. Puis reviens ici et réessaie.';
+const deniedHelp = () => t(isIOS ? 'deniedIos' : 'deniedAndroid');
 
 function pushStep(text, kind = 'info') {
   const box = document.getElementById('push-steps');
@@ -565,13 +819,8 @@ function pushStep(text, kind = 'info') {
   box.appendChild(line);
   line.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
-function clearPushSteps() {
-  const box = document.getElementById('push-steps');
-  if (box) box.innerHTML = '';
-}
+function clearPushSteps() { const box = document.getElementById('push-steps'); if (box) box.innerHTML = ''; }
 async function swReady() {
-  /* Enregistrer explicitement puis attendre l'activation : au premier
-     chargement, serviceWorker.ready peut attendre un SW pas encore actif. */
   const reg = await navigator.serviceWorker.register('/sw.js');
   try { await reg.update(); } catch (_) {}
   const ready = await navigator.serviceWorker.ready;
@@ -579,9 +828,7 @@ async function swReady() {
     await new Promise((resolve) => {
       const worker = ready.installing || ready.waiting;
       if (!worker) return resolve();
-      worker.addEventListener('statechange', () => {
-        if (worker.state === 'activated') resolve();
-      });
+      worker.addEventListener('statechange', () => { if (worker.state === 'activated') resolve(); });
       setTimeout(resolve, 5000);
     });
   }
@@ -590,26 +837,18 @@ async function swReady() {
 async function syncSubscription(reg, publicKey) {
   let sub = await reg.pushManager.getSubscription();
   if (sub && !keyMatches(sub, publicKey)) {
-    /* Clé VAPID changée (redéploiement Render) : l'ancien abonnement est
-       inutilisable, on le jette et on se réabonne avec la clé actuelle. */
-    pushStep('♻️ Ancien abonnement détecté (clé du serveur changée après redéploiement) : je le remplace…', 'warn');
+    pushStep(t('oldSubReplacing'), 'warn');
     await sub.unsubscribe().catch(() => {});
     sub = null;
   }
   if (!sub) {
     try {
-      sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(publicKey),
-      });
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) });
     } catch (err) {
       if (err.name === 'InvalidStateError') {
         const old = await reg.pushManager.getSubscription();
         if (old) await old.unsubscribe().catch(() => {});
-        sub = await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(publicKey),
-        });
+        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) });
       } else throw err;
     }
   }
@@ -619,116 +858,80 @@ async function syncSubscription(reg, publicKey) {
   return { sub, devices: data.devices };
 }
 function describePushResult(data) {
-  if (data.sent > 0) {
-    return `🔔 Test envoyé par le serveur à ${data.sent} appareil${data.sent > 1 ? 's' : ''}. La notification doit apparaître d’ici quelques secondes — sors de l’appli ou verrouille l’écran pour la voir.`;
-  }
-  if (!data.devices) {
-    return '⚠️ Le serveur n’a aucun appareil abonné pour ton compte. Appuie d’abord sur « Activer / réparer les notifications » ci-dessus.';
-  }
+  if (data.sent > 0) return t('pushSent', { n: data.sent });
+  if (!data.devices) return t('pushNoDevice');
   const codes = (data.errors || []).map((e) => e.statusCode).filter(Boolean).join(', ');
-  return `⚠️ Le serveur a essayé ${data.devices} appareil${data.devices > 1 ? 's' : ''} mais l’envoi a échoué${codes ? ` (erreur ${codes})` : ''}${data.removed ? ', et il a nettoyé l’ancien abonnement' : ''}. Appuie sur « Activer / réparer les notifications » pour refaire l’abonnement, puis reteste.`;
+  const detail = (codes ? t('pushFailedCode', { codes }) : '') + (data.removed ? t('pushCleaned') : '');
+  return t('pushFailed', { n: data.devices, detail });
 }
 async function updatePushStatus() {
   const el = document.getElementById('push-status');
   if (!el) return;
   if (!pushSupported()) {
-    el.textContent = isIOS && !isStandalone
-      ? 'Sur iPhone, ajoute d’abord l’appli à l’écran d’accueil (voir ci-dessous), ouvre-la depuis son icône, puis reviens ici.'
-      : 'Ce navigateur ne gère pas les notifications push. Essaie avec Chrome sur Android.';
+    el.textContent = isIOS && !isStandalone ? t('pushUnsupportedIos') : t('pushUnsupported');
     return;
   }
   try {
     const reg = await swReady();
     const sub = await reg.pushManager.getSubscription();
     const status = await api('/api/push/status').catch(() => null);
-    if (Notification.permission === 'denied') {
-      el.textContent = '🔕 ' + deniedHelp();
-    } else if (sub && status && !keyMatches(sub, status.publicKey)) {
-      el.textContent = '⚠️ Abonnement périmé sur cet appareil (le serveur a changé de clé après un redéploiement). Appuie sur « Activer / réparer » : ça refait l’abonnement proprement.';
-    } else if (sub && status?.devices > 0) {
-      el.textContent = `✅ Notifications activées : cet appareil est abonné et le serveur connaît ${status.devices} appareil${status.devices > 1 ? 's' : ''} pour ton compte.`;
-    } else if (sub) {
-      el.textContent = '⚠️ Cet appareil est abonné dans le navigateur, mais le serveur ne le connaît pas encore. Appuie sur « Activer / réparer » pour l’enregistrer.';
-    } else {
-      el.textContent = 'Pas encore activées sur cet appareil. Appuie sur le bouton ci-dessous et choisis « Autoriser ».';
-    }
-  } catch (err) {
-    el.textContent = 'Vérification impossible : ' + err.message;
-  }
+    if (Notification.permission === 'denied') el.textContent = '🔕 ' + deniedHelp();
+    else if (sub && status && !keyMatches(sub, status.publicKey)) el.textContent = t('pushOutdated');
+    else if (sub && status?.devices > 0) el.textContent = t('pushOn', { n: status.devices });
+    else if (sub) el.textContent = t('pushLocalOnly');
+    else el.textContent = t('pushOff');
+  } catch (err) { el.textContent = t('checkImpossible', { msg: err.message }); }
 }
 async function enablePush(e) {
   const btn = e?.currentTarget;
   clearPushSteps();
-  setBusy(btn, true, 'Activation en cours…');
+  setBusy(btn, true, t('activating'));
   try {
     if (!pushSupported()) {
-      pushStep(isIOS && !isStandalone
-        ? 'Sur iPhone : Partager ⬆️ → « Sur l’écran d’accueil », puis ouvre l’appli depuis son icône et réessaie ici.'
-        : 'Ce navigateur ne gère pas les notifications push. Essaie avec Chrome sur Android.', 'warn');
+      pushStep(isIOS && !isStandalone ? t('pushIosStep') : t('pushUnsupported'), 'warn');
       return;
     }
-    pushStep('1/4 Demande d’autorisation au téléphone…');
+    pushStep(t('step1'));
     const permission = await Notification.requestPermission();
-    if (permission !== 'granted') {
-      pushStep('🔕 ' + deniedHelp(), 'warn');
-      return;
-    }
-    pushStep('✅ 1/4 Autorisation accordée.', 'ok');
-    pushStep('2/4 Préparation de l’appli en arrière-plan (service worker)…');
+    if (permission !== 'granted') { pushStep('🔕 ' + deniedHelp(), 'warn'); return; }
+    pushStep(t('step1ok'), 'ok');
+    pushStep(t('step2'));
     const reg = await swReady();
-    pushStep('✅ 2/4 Prêt.', 'ok');
-    pushStep('3/4 Abonnement de cet appareil auprès du serveur…');
+    pushStep(t('step2ok'), 'ok');
+    pushStep(t('step3'));
     const { publicKey } = await api('/api/push/public-key');
     const { devices } = await syncSubscription(reg, publicKey);
-    pushStep(`✅ 3/4 Appareil enregistré sur le serveur (${devices} appareil${devices > 1 ? 's' : ''} pour ton compte).`, 'ok');
-    pushStep('4/4 Envoi d’une notification de test…');
+    pushStep(t('step3ok', { n: devices }), 'ok');
+    pushStep(t('step4'));
     const data = await api('/api/push/test', { method: 'POST', body: {} });
     pushStep(describePushResult(data), data.sent ? 'ok' : 'warn');
   } catch (err) {
-    pushStep('❌ Échec : ' + err.message + ' — vérifie ta connexion, puis réessaie. Si ça persiste, envoie une capture de ce message.', 'err');
-  } finally {
-    setBusy(btn, false);
-    updatePushStatus();
-  }
+    pushStep(t('pushEnableFailed', { msg: err.message }), 'err');
+  } finally { setBusy(btn, false); updatePushStatus(); }
 }
 async function testPush(e) {
   const btn = e?.currentTarget;
   clearPushSteps();
-  setBusy(btn, true, 'Envoi du test…');
+  setBusy(btn, true, t('sendingTest'));
   try {
     if (!pushSupported()) {
-      pushStep(isIOS && !isStandalone
-        ? 'Sur iPhone, installe d’abord l’appli sur l’écran d’accueil et ouvre-la depuis son icône.'
-        : 'Ce navigateur ne gère pas les notifications push.', 'warn');
+      pushStep(isIOS && !isStandalone ? t('pushIosTestStep') : t('pushUnsupported'), 'warn');
       return;
     }
-    if (Notification.permission === 'denied') {
-      pushStep('🔕 ' + deniedHelp(), 'warn');
-      return;
-    }
-    /* Re-synchroniser l'abonnement local avant le test : couvre le cas où le
-       serveur a perdu les abonnements (redéploiement) mais pas le téléphone. */
+    if (Notification.permission === 'denied') { pushStep('🔕 ' + deniedHelp(), 'warn'); return; }
     const reg = await swReady();
     const sub = await reg.pushManager.getSubscription();
     if (sub) {
       const { publicKey } = await api('/api/push/public-key');
       if (keyMatches(sub, publicKey)) {
-        await api('/api/push/subscribe', {
-          method: 'POST', body: { subscription: sub.toJSON(), vapidPublicKey: publicKey },
-        });
-      } else {
-        pushStep('⚠️ Abonnement périmé (clé du serveur changée). Appuie sur « Activer / réparer les notifications », ça refait tout proprement.', 'warn');
-        return;
-      }
+        await api('/api/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON(), vapidPublicKey: publicKey } });
+      } else { pushStep(t('pushOutdatedTest'), 'warn'); return; }
     }
     const data = await api('/api/push/test', { method: 'POST', body: {} });
     pushStep(describePushResult(data), data.sent ? 'ok' : 'warn');
   } catch (err) {
-    pushStep('❌ Test impossible : ' + err.message, 'err');
-  } finally {
-    setBusy(btn, false);
-    updatePushStatus();
-  }
+    pushStep(t('testImpossible', { msg: err.message }), 'err');
+  } finally { setBusy(btn, false); updatePushStatus(); }
 }
 
 /* ---------------- Démarrage ---------------- */
@@ -738,9 +941,7 @@ if ('serviceWorker' in navigator) {
     if (e.data?.type === 'push-subscription-changed' && e.data.subscription && token) {
       try {
         const { publicKey } = await api('/api/push/public-key');
-        await api('/api/push/subscribe', {
-          method: 'POST', body: { subscription: e.data.subscription, vapidPublicKey: publicKey },
-        });
+        await api('/api/push/subscribe', { method: 'POST', body: { subscription: e.data.subscription, vapidPublicKey: publicKey } });
         updatePushStatus();
       } catch (_) {}
     }

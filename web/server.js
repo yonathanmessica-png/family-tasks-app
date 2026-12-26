@@ -14,6 +14,7 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 fs.mkdirSync(DATA_DIR, { recursive: true });
+const normLang = (l) => (l === 'he' ? 'he' : 'fr');
 
 /* ---------------- Base de données (fichier JSON atomique) ---------------- */
 let db;
@@ -23,7 +24,8 @@ function loadDb() {
   if (!db || typeof db !== 'object') {
     db = { users: [], tasks: [], sessions: [], pushSubs: [], inviteCode: null, vapid: null };
   }
-  db.users ||= []; db.tasks ||= []; db.sessions ||= []; db.pushSubs ||= [];
+  db.users ||= []; db.tasks ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {};
+  for (const u of db.users) u.language = normLang(u.language);
   if (!db.inviteCode) db.inviteCode = crypto.randomBytes(4).toString('hex').toUpperCase();
   if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
     db.vapid = { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
@@ -59,7 +61,7 @@ function checkPassword(pw, user) {
 }
 const tokenHash = (t) => crypto.createHash('sha256').update(t).digest('hex');
 function publicUser(u) {
-  return { id: u.id, name: u.name, username: u.username, role: u.role, color: u.color };
+  return { id: u.id, name: u.name, username: u.username, role: u.role, color: u.color, language: normLang(u.language) };
 }
 function authUser(req) {
   const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
@@ -82,6 +84,104 @@ function readBody(req) {
   });
 }
 const isAdmin = (u) => u && u.role === 'admin';
+/* Messages serveur / notifications dans la langue du destinataire. */
+const STR = {
+  fr: {
+    invalidRequest: 'Requête invalide.', nameUserPw: 'Nom, identifiant et mot de passe (4 caractères min.) requis.',
+    usernameTaken: 'Cet identifiant est déjà pris.', badInvite: "Code d'invitation famille incorrect. Demande-le à un admin.",
+    badLogin: 'Identifiant ou mot de passe incorrect.', loginFirst: 'Connecte-toi d’abord.',
+    adminAddMember: 'Seuls les admins peuvent ajouter un membre.', adminRoles: 'Seuls les admins peuvent changer les rôles.',
+    memberNotFound: 'Membre introuvable.', lastAdmin: 'Impossible de retirer le dernier admin.',
+    adminRemoveMember: 'Seuls les admins peuvent retirer un membre.', cantRemoveSelf: 'Tu ne peux pas te retirer toi-même.',
+    taskFields: 'Titre, date et au moins un destinataire requis.', taskNotFound: 'Tâche introuvable.',
+    adminDeleteTask: 'Seuls les admins (Papa et Maman) peuvent supprimer une tâche.',
+    pushIncomplete: 'Abonnement push incomplet (endpoint ou clés manquants). Réessaie « Activer les notifications ».',
+    notFound: 'Introuvable.', serverError: 'Erreur serveur.',
+    reminderTitle: '🔔 Rappel famille', newTaskTitle: '📋 Nouvelle tâche famille',
+    doneTitle: '✅ Tâche faite', testTitle: '🔔 Test famille',
+    testBody: 'Les notifications marchent sur cet appareil. 🎉',
+    forNames: (names) => `pour ${names || 'la famille'}`,
+    doneBy: (name) => `fait par ${name}`,
+  },
+  he: {
+    invalidRequest: 'בקשה לא תקינה.', nameUserPw: 'צריך שם, שם משתמש וסיסמה (לפחות 4 תווים).',
+    usernameTaken: 'שם המשתמש הזה כבר תפוס.', badInvite: 'קוד ההזמנה של המשפחה לא נכון. בקש אותו ממנהל.',
+    badLogin: 'שם המשתמש או הסיסמה לא נכונים.', loginFirst: 'קודם צריך להתחבר.',
+    adminAddMember: 'רק מנהלים יכולים להוסיף חבר.', adminRoles: 'רק מנהלים יכולים לשנות תפקידים.',
+    memberNotFound: 'החבר לא נמצא.', lastAdmin: 'אי אפשר להסיר את המנהל האחרון.',
+    adminRemoveMember: 'רק מנהלים יכולים להסיר חבר.', cantRemoveSelf: 'אי אפשר להסיר את עצמך.',
+    taskFields: 'צריך כותרת, תאריך ולפחות נמען אחד.', taskNotFound: 'המשימה לא נמצאה.',
+    adminDeleteTask: 'רק מנהלים (אבא ואמא) יכולים למחוק משימה.',
+    pushIncomplete: 'המנוי להתראות לא שלם (חסר endpoint או מפתחות). נסה שוב « הפעל התראות ».',
+    notFound: 'לא נמצא.', serverError: 'שגיאת שרת.',
+    reminderTitle: '🔔 תזכורת משפחתית', newTaskTitle: '📋 משימה משפחתית חדשה',
+    doneTitle: '✅ המשימה בוצעה', testTitle: '🔔 בדיקת התראות',
+    testBody: 'ההתראות עובדות במכשיר הזה. 🎉',
+    forNames: (names) => `עבור ${names || 'המשפחה'}`,
+    doneBy: (name) => `בוצע על ידי ${name}`,
+  },
+};
+const t = (lang, key) => STR[normLang(lang)][key];
+const errJson = (res, code, lang, key) => sendJson(res, code, { error: t(lang, key), errorKey: key });
+
+/* ---------------- Traduction automatique des tâches ----------------
+   API gratuite sans clé : Google Translate (endpoint non officiel),
+   repli MyMemory. Point de branchement : remplacer
+   translateViaApi() par un autre fournisseur si les limites gratuites
+   (quota quotidien par IP) deviennent un problème. Cache persistant,
+   timeout court, repli sur le texte original : ne bloque jamais une tâche. */
+async function fetchJson(url, ms = 2500) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': 'family-tasks/1.0' } });
+    if (!res.ok) return null;
+    return await res.json().catch(() => null);
+  } catch (_) { return null; }
+  finally { clearTimeout(timer); }
+}
+async function translateViaApi(text, from, to) {
+  if (process.env.FAMILY_TRANSLATE_MOCK === '1') return `[${to}] ${text}`;
+  const q = encodeURIComponent(text.slice(0, 450));
+  /* 1) Endpoint gratuit sans clé de Google Translate (non officiel :
+     peut changer ou limiter, d'où le repli ci-dessous + cache). */
+  const g = await fetchJson(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${from}&tl=${to}&dt=t&q=${q}`);
+  const gOut = Array.isArray(g?.[0]) ? g[0].map((seg) => seg?.[0] || '').join('').trim() : '';
+  if (gOut) return gOut;
+  /* 2) Repli MyMemory (gratuit sans clé, quota quotidien par IP). */
+  const email = process.env.MYMEMORY_EMAIL ? `&de=${encodeURIComponent(process.env.MYMEMORY_EMAIL)}` : '';
+  const m = await fetchJson(`https://api.mymemory.translated.net/get?q=${q}&langpair=${from}|${to}${email}`);
+  const mOut = m?.responseData?.translatedText;
+  if (mOut && typeof mOut === 'string' && !/MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID/i.test(mOut)) {
+    return mOut.trim() || null;
+  }
+  return null;
+}
+async function translateText(text, from, to) {
+  if (!text || from === to) return text;
+  const key = `${from}|${to}|${text}`;
+  if (db.translations[key]) return db.translations[key];
+  const out = await translateViaApi(text, from, to);
+  if (out) { db.translations[key] = out; saveDb(); return out; }
+  return text; // repli propre : texte original
+}
+async function localizedTitles(title, authorLang) {
+  const [fr, he] = await Promise.all([
+    translateText(title, authorLang, 'fr'),
+    translateText(title, authorLang, 'he'),
+  ]);
+  return { fr, he };
+}
+function taskForUser(task, lang) {
+  const titles = task.titles || { fr: task.title, he: task.title };
+  return {
+    ...task,
+    title: titles[normLang(lang)] || task.title,
+    titleOriginal: task.title,
+    titleLang: task.titleLang || 'fr',
+    titles,
+  };
+}
 
 /* ---------------- Notifications push ---------------- */
 async function pushToUsers(userIds, payload) {
@@ -89,7 +189,9 @@ async function pushToUsers(userIds, payload) {
   const result = { sent: 0, failed: 0, devices: targets.length, removed: 0, errors: [] };
   for (const sub of targets) {
     try {
-      await webpush.sendNotification(sub.subscription, JSON.stringify(payload), { TTL: 86400, urgency: 'high' });
+      const recipient = db.users.find((u) => u.id === sub.userId);
+      const body = typeof payload === 'function' ? payload(recipient) : payload;
+      await webpush.sendNotification(sub.subscription, JSON.stringify(body), { TTL: 86400, urgency: 'high' });
       result.sent++;
     } catch (err) {
       result.failed++;
@@ -108,13 +210,18 @@ async function pushToUsers(userIds, payload) {
   }
   return result;
 }
-function taskPayload(task, title) {
-  const names = task.assigneeIds
-    .map((id) => db.users.find((u) => u.id === id)?.name).filter(Boolean).join(', ');
-  const when = new Date(task.dueAt).toLocaleString('fr-FR', {
-    weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
-  });
-  return { title, body: `${task.title} — pour ${names || 'la famille'}, ${when}`, url: '/', tag: 'task-' + task.id };
+function taskPayload(task, kind) {
+  return (recipient) => {
+    const lang = normLang(recipient?.language);
+    const names = task.assigneeIds
+      .map((id) => db.users.find((u) => u.id === id)?.name).filter(Boolean).join(', ');
+    const when = new Date(task.dueAt).toLocaleString(lang === 'he' ? 'he-IL' : 'fr-FR', {
+      weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
+      timeZone: 'Asia/Jerusalem',
+    });
+    const shown = (task.titles && task.titles[lang]) || task.title;
+    return { title: t(lang, kind), body: `${shown} — ${STR[lang].forNames(names)}, ${when}`, url: '/', tag: 'task-' + task.id };
+  };
 }
 
 /* Rappels programmés : vérification périodique côté serveur. */
@@ -126,7 +233,7 @@ function checkReminders() {
     for (const r of task.reminders || []) {
       if (!r.sent && r.at <= now && r.at > now - 24 * 3600 * 1000) {
         r.sent = true; changed = true;
-        pushToUsers(task.assigneeIds, taskPayload(task, '🔔 Rappel famille'))
+        pushToUsers(task.assigneeIds, taskPayload(task, 'reminderTitle'))
           .catch((e) => console.error(e));
       } else if (!r.sent && r.at <= now - 24 * 3600 * 1000) {
         r.sent = true; changed = true; // trop vieux : on ne spamme pas
@@ -143,7 +250,8 @@ async function api(req, res, url) {
   const p = url.pathname;
   const method = req.method;
   const body = method === 'GET' ? {} : await readBody(req).catch(() => null);
-  if (body === null) return sendJson(res, 400, { error: 'Requête invalide.' });
+  const reqLang = normLang(body?.language);
+  if (body === null) return errJson(res, 400, 'fr', 'invalidRequest');
 
   if (p === '/api/health') return sendJson(res, 200, { ok: true, users: db.users.length });
   if (p === '/api/push/public-key') return sendJson(res, 200, { publicKey: db.vapid.publicKey });
@@ -154,19 +262,19 @@ async function api(req, res, url) {
     const username = String(body.username || '').trim().toLowerCase();
     const password = String(body.password || '');
     if (!name || !username || password.length < 4) {
-      return sendJson(res, 400, { error: 'Nom, identifiant et mot de passe (4 caractères min.) requis.' });
+      return errJson(res, 400, reqLang, 'nameUserPw');
     }
     if (db.users.some((u) => u.username === username)) {
-      return sendJson(res, 409, { error: 'Cet identifiant est déjà pris.' });
+      return errJson(res, 409, reqLang, 'usernameTaken');
     }
     const first = db.users.length === 0;
     if (!first && String(body.inviteCode || '').trim().toUpperCase() !== db.inviteCode) {
-      return sendJson(res, 403, { error: "Code d'invitation famille incorrect. Demande-le à un admin." });
+      return errJson(res, 403, reqLang, 'badInvite');
     }
     const { salt, hash } = hashPassword(password);
     const user = {
       id: uid(), name, username, salt, passwordHash: hash,
-      role: first ? 'admin' : 'normal',
+      role: first ? 'admin' : 'normal', language: normLang(body.language),
       color: COLORS[db.users.length % COLORS.length],
       createdAt: Date.now(),
     };
@@ -178,13 +286,14 @@ async function api(req, res, url) {
     const username = String(body.username || '').trim().toLowerCase();
     const user = db.users.find((u) => u.username === username);
     if (!user || !checkPassword(body.password || '', user)) {
-      return sendJson(res, 401, { error: 'Identifiant ou mot de passe incorrect.' });
+      return errJson(res, 401, reqLang, 'badLogin');
     }
     return sendJson(res, 200, { token: makeSession(user), user: publicUser(user) });
   }
 
   const me = authUser(req);
-  if (!me) return sendJson(res, 401, { error: 'Connecte-toi d’abord.' });
+  if (!me) return errJson(res, 401, reqLang, 'loginFirst');
+  const lang = normLang(me.language);
 
   if (p === '/api/me') return sendJson(res, 200, { user: publicUser(me) });
   if (p === '/api/logout' && method === 'POST') {
@@ -200,20 +309,20 @@ async function api(req, res, url) {
   }
   /* Admin crée directement un compte membre (pratique pour les enfants). */
   if (p === '/api/users' && method === 'POST') {
-    if (!isAdmin(me)) return sendJson(res, 403, { error: 'Seuls les admins peuvent ajouter un membre.' });
+    if (!isAdmin(me)) return errJson(res, 403, lang, 'adminAddMember');
     const name = String(body.name || '').trim();
     const username = String(body.username || '').trim().toLowerCase();
     const password = String(body.password || '');
     if (!name || !username || password.length < 4) {
-      return sendJson(res, 400, { error: 'Nom, identifiant et mot de passe (4 caractères min.) requis.' });
+      return errJson(res, 400, lang, 'nameUserPw');
     }
     if (db.users.some((u) => u.username === username)) {
-      return sendJson(res, 409, { error: 'Cet identifiant est déjà pris.' });
+      return errJson(res, 409, lang, 'usernameTaken');
     }
     const { salt, hash } = hashPassword(password);
     const user = {
       id: uid(), name, username, salt, passwordHash: hash,
-      role: body.role === 'admin' ? 'admin' : 'normal',
+      role: body.role === 'admin' ? 'admin' : 'normal', language: normLang(body.language),
       color: COLORS[db.users.length % COLORS.length], createdAt: Date.now(),
     };
     db.users.push(user); saveDb();
@@ -221,25 +330,32 @@ async function api(req, res, url) {
   }
   const userMatch = /^\/api\/users\/([^/]+)$/.exec(p);
   if (userMatch && method === 'PATCH') {
-    if (!isAdmin(me)) return sendJson(res, 403, { error: 'Seuls les admins peuvent changer les rôles.' });
     const target = db.users.find((u) => u.id === userMatch[1]);
-    if (!target) return sendJson(res, 404, { error: 'Membre introuvable.' });
-    if (body.role === 'admin' || body.role === 'normal') {
+    if (!target) return errJson(res, 404, lang, 'memberNotFound');
+    const wantsRole = body.role === 'admin' || body.role === 'normal';
+    const wantsLanguage = body.language === 'fr' || body.language === 'he';
+    /* Rôle : admins seulement. Langue : admin pour les autres, chacun pour soi. */
+    if (wantsRole && !isAdmin(me)) return errJson(res, 403, lang, 'adminRoles');
+    if (wantsLanguage && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
+    if (!wantsRole && !wantsLanguage && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
+    if (wantsRole) {
       if (target.role === 'admin' && body.role === 'normal' &&
           db.users.filter((u) => u.role === 'admin').length <= 1) {
-        return sendJson(res, 400, { error: 'Impossible de retirer le dernier admin.' });
+        return errJson(res, 400, lang, 'lastAdmin');
       }
-      target.role = body.role; saveDb();
+      target.role = body.role;
     }
+    if (wantsLanguage) target.language = normLang(body.language);
+    saveDb();
     return sendJson(res, 200, { user: publicUser(target) });
   }
   if (userMatch && method === 'DELETE') {
-    if (!isAdmin(me)) return sendJson(res, 403, { error: 'Seuls les admins peuvent retirer un membre.' });
+    if (!isAdmin(me)) return errJson(res, 403, lang, 'adminRemoveMember');
     const target = db.users.find((u) => u.id === userMatch[1]);
-    if (!target) return sendJson(res, 404, { error: 'Membre introuvable.' });
-    if (target.id === me.id) return sendJson(res, 400, { error: 'Tu ne peux pas te retirer toi-même.' });
+    if (!target) return errJson(res, 404, lang, 'memberNotFound');
+    if (target.id === me.id) return errJson(res, 400, lang, 'cantRemoveSelf');
     if (target.role === 'admin' && db.users.filter((u) => u.role === 'admin').length <= 1) {
-      return sendJson(res, 400, { error: 'Impossible de retirer le dernier admin.' });
+      return errJson(res, 400, lang, 'lastAdmin');
     }
     db.users = db.users.filter((u) => u.id !== target.id);
     db.sessions = db.sessions.filter((s) => s.userId !== target.id);
@@ -248,7 +364,7 @@ async function api(req, res, url) {
   }
 
   if (p === '/api/tasks' && method === 'GET') {
-    const tasks = [...db.tasks].sort((a, b) => a.dueAt - b.dueAt);
+    const tasks = [...db.tasks].sort((a, b) => a.dueAt - b.dueAt).map((task) => taskForUser(task, lang));
     return sendJson(res, 200, { tasks });
   }
   if (p === '/api/tasks' && method === 'POST') {
@@ -257,26 +373,28 @@ async function api(req, res, url) {
     let assigneeIds = Array.isArray(body.assigneeIds) ? body.assigneeIds.filter((id) => db.users.some((u) => u.id === id)) : [];
     if (body.allFamily) assigneeIds = db.users.map((u) => u.id);
     if (!title || !dueAt || assigneeIds.length === 0) {
-      return sendJson(res, 400, { error: 'Titre, date et au moins un destinataire requis.' });
+      return errJson(res, 400, lang, 'taskFields');
     }
     const reminders = (Array.isArray(body.reminders) ? body.reminders : [])
       .filter((r) => r && Number(r.at) > 0)
       .map((r) => ({ kind: String(r.kind || 'rappel'), at: Number(r.at), sent: false }));
+    const titleLang = normLang(me.language);
+    const titles = await localizedTitles(title, titleLang);
     const task = {
-      id: uid(), title, dueAt, assigneeIds, reminders,
+      id: uid(), title, titleLang, titles, dueAt, assigneeIds, reminders,
       done: false, doneBy: null, createdBy: me.id, createdAt: Date.now(),
     };
     db.tasks.push(task); saveDb();
     const recipients = assigneeIds.filter((id) => id !== me.id);
     const push = recipients.length
-      ? await pushToUsers(recipients, taskPayload(task, '📋 Nouvelle tâche famille'))
+      ? await pushToUsers(recipients, taskPayload(task, 'newTaskTitle'))
       : { sent: 0, failed: 0, devices: 0, removed: 0, errors: [] };
-    return sendJson(res, 201, { task, pushed: push.sent, push });
+    return sendJson(res, 201, { task: taskForUser(task, lang), pushed: push.sent, push });
   }
   const taskMatch = /^\/api\/tasks\/([^/]+)$/.exec(p);
   if (taskMatch && method === 'PATCH') {
     const task = db.tasks.find((t) => t.id === taskMatch[1]);
-    if (!task) return sendJson(res, 404, { error: 'Tâche introuvable.' });
+    if (!task) return errJson(res, 404, lang, 'taskNotFound');
     if (typeof body.done === 'boolean') {
       task.done = body.done;
       task.doneBy = body.done ? me.id : null;
@@ -284,19 +402,20 @@ async function api(req, res, url) {
         const others = task.assigneeIds.filter((id) => id !== me.id);
         const admins = db.users.filter((u) => u.role === 'admin' && u.id !== me.id).map((u) => u.id);
         pushToUsers([...new Set([...others, ...admins])],
-          { title: '✅ Tâche faite', body: `${task.title} — fait par ${me.name}`, url: '/', tag: 'task-' + task.id })
+          (recipient) => { const l = normLang(recipient?.language);
+            return { title: t(l, 'doneTitle'), body: `${(task.titles && task.titles[l]) || task.title} — ${STR[l].doneBy(me.name)}`, url: '/', tag: 'task-' + task.id }; })
           .catch((e) => console.error(e));
       }
     }
-    saveDb(); return sendJson(res, 200, { task });
+    saveDb(); return sendJson(res, 200, { task: taskForUser(task, lang) });
   }
   if (taskMatch && method === 'DELETE') {
     if (!isAdmin(me)) {
-      return sendJson(res, 403, { error: 'Seuls les admins (Papa et Maman) peuvent supprimer une tâche.' });
+      return errJson(res, 403, lang, 'adminDeleteTask');
     }
     const before = db.tasks.length;
     db.tasks = db.tasks.filter((t) => t.id !== taskMatch[1]);
-    if (db.tasks.length === before) return sendJson(res, 404, { error: 'Tâche introuvable.' });
+    if (db.tasks.length === before) return errJson(res, 404, lang, 'taskNotFound');
     saveDb(); return sendJson(res, 200, { ok: true });
   }
 
@@ -310,7 +429,7 @@ async function api(req, res, url) {
   if (p === '/api/push/subscribe' && method === 'POST') {
     const sub = body.subscription;
     if (!sub || !sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) {
-      return sendJson(res, 400, { error: 'Abonnement push incomplet (endpoint ou clés manquants). Réessaie « Activer les notifications ».' });
+      return errJson(res, 400, lang, 'pushIncomplete');
     }
     db.pushSubs = db.pushSubs.filter((s) => s.subscription.endpoint !== sub.endpoint);
     db.pushSubs.push({
@@ -322,12 +441,13 @@ async function api(req, res, url) {
     return sendJson(res, 200, { ok: true, devices: db.pushSubs.filter((s) => s.userId === me.id).length });
   }
   if (p === '/api/push/test' && method === 'POST') {
-    const result = await pushToUsers([me.id], {
-      title: '🔔 Test famille', body: 'Les notifications marchent sur cet appareil. 🎉', url: '/', tag: 'test-' + Date.now(),
+    const result = await pushToUsers([me.id], (recipient) => {
+      const l = normLang(recipient?.language);
+      return { title: t(l, 'testTitle'), body: t(l, 'testBody'), url: '/', tag: 'test-' + Date.now() };
     });
     return sendJson(res, 200, { ok: true, sent: result.sent, ...result });
   }
-  return sendJson(res, 404, { error: 'Introuvable.' });
+  return errJson(res, 404, lang, 'notFound');
 }
 function makeSession(user) {
   const token = crypto.randomBytes(32).toString('hex');

@@ -11,7 +11,7 @@ const BASE = `http://localhost:${PORT}`;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'famille-test-'));
 const server = spawn('node', ['server.js'], {
   cwd: __dirname,
-  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir },
+  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, FAMILY_TRANSLATE_MOCK: '1' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let failures = 0;
@@ -44,6 +44,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     const admin = await req('/api/register', { method: 'POST', body: { name: 'Papa', username: 'papa', password: 'secret1' } });
     check('inscription premier compte sans code = admin', admin.status === 201 && admin.json.user.role === 'admin');
+    check('langue par défaut = français', admin.json.user.language === 'fr');
     const adminToken = admin.json.token;
 
     const boot1 = await req('/api/bootstrap');
@@ -56,15 +57,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const invite = usersList.json.inviteCode;
     check('code famille visible par admin', typeof invite === 'string' && invite.length >= 4);
     const viaCode = await req('/api/register', {
-      method: 'POST', body: { name: 'Maman', username: 'maman', password: 'secret4', inviteCode: invite },
+      method: 'POST', body: { name: 'Maman', username: 'maman', password: 'secret4', inviteCode: invite, language: 'he' },
     });
     check('inscription avec code famille = normal', viaCode.status === 201 && viaCode.json.user.role === 'normal');
+    check('inscription avec code : langue hébreu choisie', viaCode.json.user.language === 'he');
 
     const member = await req('/api/users', {
       method: 'POST', token: adminToken,
-      body: { name: 'Yair', username: 'yair', password: 'secret2', role: 'normal' },
+      body: { name: 'Yair', username: 'yair', password: 'secret2', role: 'normal', language: 'he' },
     });
     check('admin crée un membre normal', member.status === 201 && member.json.user.role === 'normal');
+    check('admin choisit la langue du membre (hébreu)', member.json.user.language === 'he');
     const yairId = member.json.user.id;
 
     const member2 = await req('/api/users', {
@@ -76,6 +79,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const login = await req('/api/login', { method: 'POST', body: { username: 'yair', password: 'secret2' } });
     check('connexion membre normal', login.status === 200 && !!login.json.token);
     const yairToken = login.json.token;
+    check('langue persistée à la connexion', login.json.user.language === 'he');
+    const selfLang = await req('/api/users/' + yairId, { method: 'PATCH', token: yairToken, body: { language: 'fr' } });
+    check('chacun peut changer sa propre langue', selfLang.status === 200 && selfLang.json.user.language === 'fr');
+    const backHe = await req('/api/users/' + yairId, { method: 'PATCH', token: adminToken, body: { language: 'he' } });
+    check('admin peut changer la langue d’un membre', backHe.status === 200 && backHe.json.user.language === 'he');
+    const otherLang = await req('/api/users/' + ellaId, { method: 'PATCH', token: yairToken, body: { language: 'he' } });
+    check('normal ne peut pas changer la langue d’un autre', otherLang.status === 403);
+    const roleByNormal = await req('/api/users/' + yairId, { method: 'PATCH', token: yairToken, body: { role: 'admin' } });
+    check('normal ne peut pas se promouvoir admin', roleByNormal.status === 403);
     check('mauvais mot de passe refusé',
       (await req('/api/login', { method: 'POST', body: { username: 'yair', password: 'faux' } })).status === 401);
 
@@ -89,6 +101,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     });
     check('tâche multi-destinataires + rappels multiples',
       task.status === 201 && task.json.task.assigneeIds.length === 2 && task.json.task.reminders.length === 2);
+    check('tâche : versions fr + he stockées (traduction mockée)',
+      task.json.task.titles.fr === 'Devoirs de maths' && task.json.task.titles.he === '[he] Devoirs de maths' &&
+      task.json.task.titleLang === 'fr' && task.json.task.titleOriginal === 'Devoirs de maths');
+    const tasksHe = await req('/api/tasks', { token: yairToken });
+    check('destinataire hébreu voit la tâche traduite + original',
+      tasksHe.json.tasks[0].title === '[he] Devoirs de maths' && tasksHe.json.tasks[0].titleOriginal === 'Devoirs de maths');
+    const tasksFr = await req('/api/tasks', { token: adminToken });
+    check('auteur français voit la tâche en français', tasksFr.json.tasks[0].title === 'Devoirs de maths');
     const taskId = task.json.task.id;
 
     const delNormal = await req('/api/tasks/' + taskId, { method: 'DELETE', token: yairToken });

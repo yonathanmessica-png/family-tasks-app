@@ -71,3 +71,22 @@ rappels programmés et le Web Push. Un fichier `render.yaml` est fourni
 
 Alternative quasi gratuite plus fiable : **Fly.io** avec le `Dockerfile`
 de ce dossier et un volume monté sur `/data` (`DATA_DIR=/data`).
+
+## Langues français / hébreu et traduction des tâches
+
+Chaque compte a une langue (`fr` par défaut, ou `he`), choisie par l'admin
+à l'ajout d'un membre, à l'inscription avec le code famille, modifiable
+ensuite par l'admin pour chaque membre et par chacun pour lui-même
+(onglet Famille). L'interface hébreu est en RTL complet, dates/heures
+formatées selon la langue, notifications push dans la langue du
+destinataire.
+
+Quand une tâche est créée, son titre est traduit automatiquement dans
+l'autre langue et les deux versions sont stockées : chacun voit la tâche
+dans sa langue (liste + notifications), avec le texte original en petit
+sous la traduction. Traduction côté serveur, gratuite sans clé : endpoint
+Google Translate non officiel, repli MyMemory (quota quotidien par IP),
+cache persistant, timeout 2,5 s, et repli sur le texte original en cas
+d'échec — la création d'une tâche n'est jamais bloquée. Point de
+branchement pour un autre fournisseur : `translateViaApi()` dans
+`server.js`.
