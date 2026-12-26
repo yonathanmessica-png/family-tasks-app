@@ -301,3 +301,7 @@ input[type=date]:focus,input[type=time]:focus{outline:none;border-color:var(--ac
 .exam-card.exam-soon{border-color:var(--accent);box-shadow:0 0 0 2px rgba(1,118,211,.18),var(--shadow)}
 nav.tabs button{font-size:11.5px;padding-inline:2px}
 nav.tabs button .ico svg{width:23px;height:23px}
+
+/* Navigation 6 onglets : Famille/Profil toujours visible, jamais coupé */
+nav.tabs button{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button.me-chip{font:inherit;cursor:pointer;text-align:start}

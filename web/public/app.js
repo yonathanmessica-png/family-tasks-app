@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-26';
+const APP_VERSION = '2026-12-26-27';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -136,6 +136,7 @@ const STR = {
     errNoSpace: 'Pas d’espace dans l’identifiant.',
     memberAdded: '{name} ajouté(e). Donne-lui son identifiant « {username} » et son mot de passe.',
     confirmRemoveMember: 'Retirer ce membre de la famille ?', languageChanged: 'Langue mise à jour.',
+    confirmRoleChange: 'Changer le rôle de {name} ?', membersPhotosTitle: 'Membres et photos',
     notifTitle: 'Notifications sur cet appareil', checking: 'Vérification…',
     pushEnable: 'Activer / réparer les notifications', pushTestBtn: 'Tester une notification',
     appInstalled: 'Appli installée sur cet appareil.',
@@ -299,6 +300,7 @@ const STR = {
     errNoSpace: 'בלי רווח בשם המשתמש.',
     memberAdded: '{name} נוסף/ה. תן לו/ה את שם המשתמש « {username} » ואת הסיסמה.',
     confirmRemoveMember: 'להסיר את החבר הזה מהמשפחה?', languageChanged: 'השפה עודכנה.',
+    confirmRoleChange: 'לשנות את התפקיד של {name}?', membersPhotosTitle: 'חברים ותמונות',
     notifTitle: 'התראות במכשיר הזה', checking: 'בודק…',
     pushEnable: 'הפעל / תקן התראות', pushTestBtn: 'בדוק התראה',
     appInstalled: 'האפליקציה מותקנת במכשיר הזה.',
@@ -789,10 +791,10 @@ function render() {
     <header class="top">
       <div class="brand"><img class="brand-mark" src="/icons/icon-192.png?v=5" alt="">
         <div><h1>${t('appName')}</h1></div></div>
-      <div class="me-chip">${avatar(me)}
+      <button type="button" class="me-chip" id="me-chip" aria-label="${esc(isAdmin() ? t('tabFamily') : t('tabProfile'))}">${avatar(me)}
         <div><div class="me-name">${esc(displayName(me))}</div>
         <span class="badge ${isAdmin() ? '' : 'normal'}">${isAdmin() ? t('admin') : t('normal')}</span></div>
-      </div>
+      </button>
     </header>
     ${msgHtml()}
     <main id="tab-content"></main>
@@ -806,6 +808,9 @@ function render() {
         ? `<button data-tab="famille" class="${tab === 'famille' ? 'on' : ''}"><span class="ico">${icon('family')}</span>${t('tabFamily')}</button>`
         : `<button data-tab="profil" class="${tab === 'profil' ? 'on' : ''}"><span class="ico">${icon('bell')}</span>${t('tabProfile')}</button>`}
     </div></nav>`;
+  document.getElementById('me-chip')?.addEventListener('click', () => {
+    tab = isAdmin() ? 'famille' : 'profil'; editingTask = null; setMsg(null); render(); window.scrollTo(0, 0);
+  });
   document.querySelectorAll('nav.tabs button').forEach((b) =>
     b.addEventListener('click', async () => { tab = b.dataset.tab; if (tab !== 'ajouter') editingTask = null; setMsg(null); render(); window.scrollTo(0, 0);
       if (tab === 'courses') { try { shopping = (await api('/api/shopping')).items || []; render(); translatePendingShoppingFromPhone(); } catch (_) {} }
@@ -1698,6 +1703,7 @@ function renderFamily() {
   const el = document.getElementById('tab-content');
   el.innerHTML = `
     <h2>${t('familyTitle')}</h2>
+    <h3 class="shop-store-title">${esc(t('membersPhotosTitle'))}</h3>
     ${users.map((u) => `<div class="card member">
       <div class="member-main">
         ${avatar(u)}
@@ -1730,6 +1736,8 @@ function renderFamily() {
   bindEyes(); bindInstallBtn(); bindPhotoControls(el);
   el.querySelectorAll('[data-role]').forEach((b) => b.addEventListener('click', async () => {
     const [id, role] = b.dataset.role.split(':');
+    const target = userById(id);
+    if (target && target.role !== role && !confirm(t('confirmRoleChange', { name: displayName(target) }))) return;
     try { await api('/api/users/' + id, { method: 'PATCH', body: { role } }); await refresh(); render(); }
     catch (err) { setMsg('err', err.message); render(); }
   }));

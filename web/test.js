@@ -836,6 +836,33 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const missing = [...frK].filter((k) => !heK.has(k)).concat([...heK].filter((k) => !frK.has(k)));
       check('i18n : parité FR/HE des clés', missing.length === 0, missing.join(','));
     }
+
+    /* --- Accès admin Famille : pas de rétrogradation de soi-même,
+       récupération si plus aucun admin, navigation 6 onglets --- */
+    const { ensureAdminExists } = require('./server');
+    const noAdminState = { users: [
+      { username: 'ella', role: 'normal', createdAt: 200 },
+      { username: 'yonathan', role: 'normal', createdAt: 100 },
+    ] };
+    check('admin : aucun admin -> compte le plus ancien promu',
+      ensureAdminExists(noAdminState) === true
+      && noAdminState.users.find((u) => u.username === 'yonathan').role === 'admin');
+    const hasAdminState = { users: [
+      { username: 'yonathan', role: 'normal', createdAt: 100 },
+      { username: 'deborah', role: 'admin', createdAt: 200 },
+    ] };
+    check('admin : un admin existe (Deborah) -> aucun rôle touché',
+      ensureAdminExists(hasAdminState) === false
+      && hasAdminState.users.find((u) => u.username === 'yonathan').role === 'normal');
+    const selfDemote = await req('/api/users/' + admin.json.user.id,
+      { method: 'PATCH', token: adminToken, body: { role: 'normal' } });
+    check('admin : impossible de se rétrograder soi-même', selfDemote.status === 400,
+      JSON.stringify(selfDemote.json));
+    check('app.js : Famille admin toujours atteignable (onglet + chip en-tête + membres/photos)',
+      appJs.text.includes('data-tab="famille"') && appJs.text.includes('data-tab="profil"')
+      && appJs.text.includes("tab = isAdmin() ? 'famille' : 'profil'")
+      && (appJs.text.match(/membersPhotosTitle:/g) || []).length === 2
+      && appJs.text.includes('photoControlsHtml(u)'));
     const delAdmin = await req('/api/tasks/' + taskId, { method: 'DELETE', token: adminToken });
     check('admin peut supprimer', delAdmin.status === 200);
 

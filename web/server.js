@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-26';
+const APP_VERSION = '2026-12-26-27';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -47,6 +47,7 @@ async function loadDb() {
   db.users ||= []; db.tasks ||= []; db.shopping ||= []; db.exams ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {}; db.activationLog ||= {};
   for (const u of db.users) u.language = normLang(u.language);
   migrateUserOrderAndColors();
+  ensureAdminExists(db);
   for (const [k, v] of Object.entries(db.translations || {})) {
     const parts = k.split('|');
     if (parts.length >= 3) db.translations[k] = correctTranslation(v, parts.slice(2).join('|'), parts[0], parts[1]);
@@ -147,6 +148,19 @@ function knownOrder(u) { const v = FAMILY_ORDER[normName(u.name)]; return v === 
 function knownColor(u) { return FAMILY_COLORS[normName(u.name)] || null; }
 function knownNames(u) { return FAMILY_NAMES[normName(u.name)] || FAMILY_NAMES[normName(u.nameFr)] || null; }
 function displayName(u, lang) { if (!u) return ''; const k=knownNames(u); return (lang==='he' ? (u.nameHe||k?.he) : (u.nameFr||k?.fr)) || u.name; }
+/* Filet de sécurité : si plus aucun admin n'existe (rétrogradation
+   accidentelle), la famille serait verrouillée hors de l'onglet
+   Famille (membres, photos, rôles). On promeut le compte le plus
+   ancien. Si un admin existe (ex. Deborah), on ne touche à rien :
+   c'est à cet admin de promouvoir les autres. */
+function ensureAdminExists(state) {
+  if (!state?.users?.length) return false;
+  if (state.users.some((u) => u.role === 'admin')) return false;
+  const oldest = [...state.users].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))[0];
+  oldest.role = 'admin';
+  console.log(`[admin] aucun admin dans la base : ${oldest.username} (compte le plus ancien) promu admin.`);
+  return true;
+}
 function migrateUserOrderAndColors() {
   const byCreation = [...db.users].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   byCreation.forEach((u, i) => {
@@ -215,6 +229,7 @@ const STR = {
     usernameTaken: 'Cet identifiant est déjà pris.', badInvite: "Code d'invitation famille incorrect. Demande-le à un admin.",
     badLogin: 'Identifiant ou mot de passe incorrect.', loginFirst: 'Connecte-toi d’abord.',
     adminAddMember: 'Seuls les admins peuvent ajouter un membre.', adminRoles: 'Seuls les admins peuvent changer les rôles.',
+    cantDemoteSelf: 'Tu ne peux pas retirer ton propre rôle admin. Demande à un autre admin.',
     memberNotFound: 'Membre introuvable.', lastAdmin: 'Impossible de retirer le dernier admin.',
     adminRemoveMember: 'Seuls les admins peuvent retirer un membre.', cantRemoveSelf: 'Tu ne peux pas te retirer toi-même.',
     taskFields: 'Titre, date et au moins un destinataire requis.', taskNotFound: 'Tâche introuvable.',
@@ -252,6 +267,7 @@ const STR = {
     usernameTaken: 'שם המשתמש הזה כבר תפוס.', badInvite: 'קוד ההזמנה של המשפחה לא נכון. בקש אותו ממנהל.',
     badLogin: 'שם המשתמש או הסיסמה לא נכונים.', loginFirst: 'קודם צריך להתחבר.',
     adminAddMember: 'רק מנהלים יכולים להוסיף חבר.', adminRoles: 'רק מנהלים יכולים לשנות תפקידים.',
+    cantDemoteSelf: 'אי אפשר להסיר את תפקיד המנהל של עצמך. בקש ממנהל אחר.',
     memberNotFound: 'החבר לא נמצא.', lastAdmin: 'אי אפשר להסיר את המנהל האחרון.',
     adminRemoveMember: 'רק מנהלים יכולים להסיר חבר.', cantRemoveSelf: 'אי אפשר להסיר את עצמך.',
     taskFields: 'צריך כותרת, תאריך ולפחות נמען אחד.', taskNotFound: 'המשימה לא נמצאה.',
@@ -1070,6 +1086,9 @@ async function api(req, res, url) {
     if (wantsPhoto && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'cantPhoto');
     if (!wantsRole && !wantsLanguage && !wantsOrder && !wantsNames && !wantsPhoto && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
     if (wantsRole) {
+      if (target.id === me.id && target.role === 'admin' && body.role === 'normal') {
+        return errJson(res, 400, lang, 'cantDemoteSelf');
+      }
       if (target.role === 'admin' && body.role === 'normal' &&
           db.users.filter((u) => u.role === 'admin').length <= 1) {
         return errJson(res, 400, lang, 'lastAdmin');
@@ -1631,4 +1650,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, parseExamDate, subjectDictLookup };
+module.exports = { lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, parseExamDate, subjectDictLookup, ensureAdminExists };
