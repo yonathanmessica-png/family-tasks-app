@@ -200,7 +200,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('manifest : marque HomeFlow', manifest.json.name === 'HomeFlow' && manifest.json.short_name === 'HomeFlow');
     const sw = await req('/sw.js');
     check('service worker servi', sw.status === 200 && sw.text.includes("addEventListener('push'"));
-    check('notification : aucun icon/badge en double', !/showNotification\([\s\S]*?\b(icon|badge)\s*:/.test(sw.text));
+    check('notification : badge monochrome, aucune grande icône couleur en double',
+      /showNotification\([\s\S]*?badge:\s*'\/icons\/badge-192\.png/.test(sw.text) &&
+      !/showNotification\([\s\S]*?\bicon\s*:/.test(sw.text));
+    const badgeIcon = await fetch(BASE + '/icons/badge-192.png');
+    check('badge notification servi en PNG', badgeIcon.status === 200 &&
+      (badgeIcon.headers.get('content-type') || '').includes('png'));
     const appJsFamily = await req('/app.js');
     check('chip Toute la famille : icône famille taille avatar',
       appJsFamily.text.includes('id="all-family">${familyAvatar()}') &&

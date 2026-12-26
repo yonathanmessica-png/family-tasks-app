@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-50';
+const APP_VERSION = '2026-12-26-51';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -1882,6 +1882,10 @@ const server = http.createServer(async (req, res) => {
     if (iconMatch) {
       res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400, immutable' });
       return res.end(Buffer.from(ICONS[iconMatch[1]], 'base64'));
+    }
+    if (url.pathname === '/icons/badge-192.png') {
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400, immutable' });
+      return res.end(Buffer.from(ICONS.badge, 'base64'));
     }
     let file = url.pathname === '/' ? '/index.html' : url.pathname;
     const full = path.normalize(path.join(PUBLIC_DIR, file));
