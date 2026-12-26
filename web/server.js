@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-28';
+const APP_VERSION = '2026-12-26-29';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -1472,7 +1472,11 @@ async function api(req, res, url) {
           .catch((e) => console.error('[translation]', e.message));
       }
     }
-    const exams = [...db.exams].sort((a, b) => a.dueAt - b.dueAt).map((e) => examForUser(e, lang));
+    /* Visibilité : admins/parents (Yonathan, Deborah) voient tout le
+       monde ; un enfant ne voit que ses propres contrôles/devoirs
+       (Yair -> Yair seulement, Ella -> Ella seulement). */
+    const visible = isAdmin(me) ? db.exams : db.exams.filter((e) => e.childId === me.id);
+    const exams = [...visible].sort((a, b) => a.dueAt - b.dueAt).map((e) => examForUser(e, lang));
     return sendJson(res, 200, { exams });
   }
   if (p === '/api/exams' && method === 'POST') {
@@ -1500,6 +1504,7 @@ async function api(req, res, url) {
   if (examTransMatch && method === 'POST') {
     const exam = db.exams.find((x) => x.id === examTransMatch[1]);
     if (!exam) return errJson(res, 404, lang, 'examNotFound');
+    if (!isAdmin(me) && exam.childId !== me.id) return errJson(res, 403, lang, 'cantEditExam');
     const to = normLang(body.lang);
     const text = String(body.text || '').trim().slice(0, 200);
     const scriptOk = to === 'he' ? /[\u0590-\u05FF]/.test(text) : /[A-Za-zÀ-ÿ]/.test(text);

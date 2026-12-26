@@ -793,9 +793,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && exam1.json.exam.subjects.he === 'מתמטיקה'
       && exam1.json.exam.reminders.length === 4
       && exam1.json.exam.childId === ellaId, JSON.stringify(exam1.json.exam));
-    const examHe = await req('/api/exams', { token: yairToken });
-    check('contrôles : Yair (hébreu) voit la matière en hébreu',
-      examHe.json.exams[0].subject === 'מתמטיקה', JSON.stringify(examHe.json.exams[0]));
+    const ellaHeLogin = await req('/api/login', { method: 'POST', body: { username: 'ella', password: 'secret3' } });
+    const examHe = await req('/api/exams', { token: ellaHeLogin.json.token });
+    check('contrôles : Ella voit son contrôle, matière en hébreu si langue hébreu (ici fr par défaut, subjects.he présent)',
+      examHe.json.exams[0].subjects.he === 'מתמטיקה', JSON.stringify(examHe.json.exams[0]));
     const examOwn = await req('/api/exams', { method: 'POST', token: yairToken,
       body: { type: 'homework', childId: yairId, subject: 'אנגלית', date: '2026-12-30', time: '08:00' } });
     check('contrôles : Yair ajoute son devoir important, אנגלית = Anglais',
@@ -867,6 +868,24 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('app.js : onglet Paramètres / הגדרות (plus Profil / פרופיל en onglet)',
       appJs.text.includes("tabProfile: 'Paramètres'") && appJs.text.includes("tabProfile: 'הגדרות'")
       && !appJs.text.includes("tabProfile: 'Profil'") && !appJs.text.includes("tabProfile: 'פרופיל'"));
+
+    /* Visibilité contrôles : enfant = les siens seulement, admin = tous */
+    const visExamElla = await req('/api/exams', { method: 'POST', token: adminToken,
+      body: { type: 'exam', childId: ellaId, subject: 'Histoire', date: '2027-01-05' } });
+    const visExamYair = await req('/api/exams', { method: 'POST', token: adminToken,
+      body: { type: 'exam', childId: yairId, subject: 'Sciences', date: '2027-01-06' } });
+    const yairSees = await req('/api/exams', { token: yairToken });
+    check('contrôles visibilité : Yair ne voit que Yair',
+      yairSees.json.exams.length === 1 && yairSees.json.exams[0].childId === yairId,
+      JSON.stringify(yairSees.json.exams.map((e) => e.childId)));
+    const ellaSees = await req('/api/exams', { token: ellaShopToken });
+    check('contrôles visibilité : Ella ne voit que Ella',
+      ellaSees.json.exams.length === 1 && ellaSees.json.exams[0].childId === ellaId);
+    const adminSees = await req('/api/exams', { token: adminToken });
+    check('contrôles visibilité : admin/parent voit tout le monde',
+      adminSees.json.exams.length === 2);
+    await req('/api/exams/' + visExamElla.json.exam.id, { method: 'DELETE', token: adminToken });
+    await req('/api/exams/' + visExamYair.json.exam.id, { method: 'DELETE', token: adminToken });
     const delAdmin = await req('/api/tasks/' + taskId, { method: 'DELETE', token: adminToken });
     check('admin peut supprimer', delAdmin.status === 200);
 
