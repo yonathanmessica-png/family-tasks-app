@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-71';
+const APP_VERSION = '2026-12-26-72';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -44,7 +44,7 @@ async function loadDb() {
   if (!db || typeof db !== 'object') {
     db = { users: [], tasks: [], sessions: [], pushSubs: [], inviteCode: null, vapid: null };
   }
-  db.users ||= []; db.tasks ||= []; db.shopping ||= []; db.exams ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {}; db.activationLog ||= {}; db.locations ||= {}; db.locationRequests ||= [];
+  db.users ||= []; db.tasks ||= []; db.shopping ||= []; db.exams ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {}; db.activationLog ||= {}; db.locations ||= {}; db.locationRequests ||= []; db.weatherAlerts ||= {};
   for (const u of db.users) u.language = normLang(u.language);
   migrateUserOrderAndColors();
   restoreOwnerAdmin(db);
@@ -339,6 +339,8 @@ const STR = {
     locTitle: 'HomeFlow — Localisation',
     locRequestBody: (name) => `${name} te demande où tu es. Ouvre HomeFlow et appuie sur « Partager ma position ».`,
     locSharedBody: (name) => `${name} a partagé sa position. Ouvre HomeFlow pour la voir sur la carte.`,
+    weatherTitle: 'HomeFlow — Pluie aujourd’hui',
+    weatherBody: 'Il va pleuvoir aujourd’hui à Tel Aviv. Prends un parapluie !',
     forNames: (names) => `pour ${names || 'la famille'}`,
     doneBy: (name) => `fait par ${name}`,
   },
@@ -386,6 +388,8 @@ const STR = {
     locTitle: 'HomeFlow — מיקום',
     locRequestBody: (name) => `${name} שואל/ת איפה אתה/את. פתח/י את HomeFlow ולחץ/י על « שתף את המיקום שלי ».`,
     locSharedBody: (name) => `${name} שיתף/ה את המיקום. פתח/י את HomeFlow כדי לראות אותו על המפה.`,
+    weatherTitle: 'HomeFlow — גשם היום',
+    weatherBody: 'היום צפוי גשם בתל אביב. קח/י מטרייה!',
     forNames: (names) => `עבור ${names || 'המשפחה'}`,
     doneBy: (name) => `בוצע על ידי ${name}`,
   },
@@ -1241,6 +1245,126 @@ function examPayload(exam, reminder) {
   };
 }
 
+
+/* ---------------- Alerte pluie / parapluie (demande יונתן 2026-12-26) ----------------
+   Aucun onglet : chaque jour à 07:30 Asia/Jerusalem, le serveur regarde
+   la météo de Tel Aviv et, seulement si de la pluie est prévue dans la
+   journée, envoie un push « prends un parapluie » aux enfants
+   non-admins (Ella, Yair, לירוי si abonné) — jamais aux parents/admins.
+   Source gratuite sans clé : MET Norway (api.met.no), repli Open-Meteo.
+   Dédoublonnage persistant par date dans db.weatherAlerts. */
+const WEATHER_LAT = 32.0853;
+const WEATHER_LON = 34.7818;
+function weatherDateKey(now = Date.now()) {
+  const p = tzParts(now);
+  return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+}
+/* Fenêtre 07:30–09:30 : si le serveur dormait à 07:30 pile, l'alerte
+   part au réveil le matin même, mais jamais l'après-midi. */
+function isWeatherAlertDue(now = Date.now()) {
+  const p = tzParts(now);
+  const mins = p.hour * 60 + p.minute;
+  return mins >= 7 * 60 + 30 && mins <= 9 * 60 + 30;
+}
+function weatherRecipients(users) {
+  return (users || []).filter((u) => u && !isAdmin(u) && !isParent(u));
+}
+const RAIN_SYMBOL = /(rain|showers|thunder|sleet)/i;
+function evaluateMetWeather(data, dateKey) {
+  const series = data?.properties?.timeseries;
+  if (!Array.isArray(series)) return null;
+  let precipMm = 0; let rainHours = 0; let heavy = false; let seen = 0;
+  for (const entry of series) {
+    const ts = Date.parse(entry?.time || '');
+    if (!Number.isFinite(ts)) continue;
+    const p = tzParts(ts);
+    const key = `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+    if (key !== dateKey || p.hour < 7) continue;
+    const next1 = entry?.data?.next_1_hours;
+    if (!next1) continue;
+    seen++;
+    const amount = Number(next1.details?.precipitation_amount) || 0;
+    precipMm += amount;
+    const symbol = String(next1.summary?.symbol_code || '');
+    if (RAIN_SYMBOL.test(symbol) && amount > 0) rainHours++;
+    if (/(heavyrain|thunder)/i.test(symbol)) heavy = true;
+  }
+  if (!seen) return null;
+  precipMm = Math.round(precipMm * 10) / 10;
+  return { rain: precipMm >= 0.2 || rainHours >= 2 || heavy, precipMm, rainHours, source: 'met.no' };
+}
+function evaluateOpenMeteoWeather(data, dateKey) {
+  const daily = data?.daily;
+  if (!daily || !Array.isArray(daily.time)) return null;
+  const i = daily.time.indexOf(dateKey);
+  if (i < 0) return null;
+  const precipMm = Number(daily.precipitation_sum?.[i]) || 0;
+  const probability = Number(daily.precipitation_probability_max?.[i]) || 0;
+  const code = Number(daily.weather_code?.[i]);
+  const rainCode = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99].includes(code);
+  return { rain: precipMm >= 0.2 || probability >= 50 || (rainCode && probability >= 40),
+    precipMm, probability, source: 'open-meteo' };
+}
+async function fetchTelAvivWeather(dateKey) {
+  if (process.env.FAMILY_WEATHER_MOCK === 'rain') return { rain: true, precipMm: 2.4, rainHours: 3, source: 'mock' };
+  if (process.env.FAMILY_WEATHER_MOCK === 'dry') return { rain: false, precipMm: 0, rainHours: 0, source: 'mock' };
+  const met = await fetchJson(
+    `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${WEATHER_LAT}&lon=${WEATHER_LON}`, 6000);
+  const fromMet = evaluateMetWeather(met, dateKey);
+  if (fromMet) return fromMet;
+  const om = await fetchJson(
+    `https://api.open-meteo.com/v1/forecast?latitude=${WEATHER_LAT}&longitude=${WEATHER_LON}` +
+    '&daily=weather_code,precipitation_sum,precipitation_probability_max&timezone=Asia%2FJerusalem&forecast_days=2', 6000);
+  return evaluateOpenMeteoWeather(om, dateKey);
+}
+let checkingWeather = false;
+async function checkWeatherAlert(now = Date.now()) {
+  if (checkingWeather || !db || !isWeatherAlertDue(now)) return false;
+  db.weatherAlerts ||= {};
+  const dateKey = weatherDateKey(now);
+  const state = db.weatherAlerts[dateKey] || {};
+  if (state.done) return false;
+  if (state.nextRetryAt && state.nextRetryAt > now) return false;
+  checkingWeather = true;
+  try {
+    const weather = await fetchTelAvivWeather(dateKey);
+    if (!weather) {
+      db.weatherAlerts[dateKey] = { ...state, attempts: (state.attempts || 0) + 1,
+        lastAttemptAt: now, nextRetryAt: now + 10 * 60000, error: 'weather-unavailable' };
+      console.log(`[meteo] ${dateKey} météo Tel Aviv indisponible, nouvel essai dans 10 min.`);
+      return true;
+    }
+    if (!weather.rain) {
+      db.weatherAlerts[dateKey] = { done: true, checkedAt: now, rain: false, ...weather };
+      console.log(`[meteo] ${dateKey} pas de pluie prévue à Tel Aviv (${weather.precipMm} mm, ${weather.source}), aucune notification.`);
+      return true;
+    }
+    const targets = weatherRecipients(db.users).map((u) => u.id);
+    const result = await pushToUsers(targets, (recipient) => {
+      const l = normLang(recipient?.language);
+      return { title: t(l, 'weatherTitle'), body: t(l, 'weatherBody'),
+        url: '/', tag: 'weather-umbrella-' + dateKey };
+    }, 'meteo-parapluie');
+    const attempts = (state.attempts || 0) + 1;
+    if (result.sent > 0 || attempts >= 3) {
+      db.weatherAlerts[dateKey] = { done: true, checkedAt: now, rain: true, ...weather,
+        sent: result.sent, devices: result.devices, attempts };
+      console.log(`[meteo] ${dateKey} pluie prévue à Tel Aviv (${weather.precipMm} mm, ${weather.source}) : ` +
+        `parapluie envoyé à ${result.sent}/${result.devices} appareil(s) enfant(s), parents exclus.`);
+    } else {
+      db.weatherAlerts[dateKey] = { ...state, rain: true, ...weather, attempts,
+        lastAttemptAt: now, nextRetryAt: now + 20 * 60000, sent: 0, devices: result.devices };
+      console.log(`[meteo] ${dateKey} pluie prévue mais aucun appareil enfant joignable, nouvel essai dans 20 min.`);
+    }
+    return true;
+  } catch (e) {
+    console.error('checkWeatherAlert', e);
+    return false;
+  } finally {
+    checkingWeather = false;
+  }
+}
+
 /* Rappels programmés : vérification périodique côté serveur.
    Un rappel n'est marqué envoyé que si au moins un appareil l'a reçu.
    Sans appareil abonné ou en cas d'échec, on réessaie avec un délai
@@ -1255,6 +1379,7 @@ async function checkReminders() {
     const now = Date.now();
     let changed = rollRecurringTasks(now);
     if (clearShoppingOnFriday(now)) changed = true;
+    if (await checkWeatherAlert(now)) changed = true;
     for (const task of db.tasks) {
       if (task.translationPending?.length && await ensureTaskTranslations(task)) changed = true;
     }
@@ -2105,4 +2230,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles };
+module.exports = { weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles };

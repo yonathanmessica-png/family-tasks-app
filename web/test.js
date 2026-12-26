@@ -1324,6 +1324,53 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         && appJsBidi.includes("task.done ? '' : icon('check')"));
     }
 
+
+    /* --- Alerte pluie parapluie 07:30 (simulée, aucun réseau) --- */
+    {
+      const { weatherDateKey, isWeatherAlertDue, weatherRecipients,
+        evaluateMetWeather, evaluateOpenMeteoWeather } = require('./server');
+      const atJerusalem = (iso) => Date.parse(iso); // +02:00 en décembre
+      check('météo : pas avant 07:30 Israël', isWeatherAlertDue(atJerusalem('2026-12-27T07:29:00+02:00')) === false);
+      check('météo : due à 07:30 Israël', isWeatherAlertDue(atJerusalem('2026-12-27T07:30:00+02:00')) === true);
+      check('météo : rattrapage matin jusqu’à 09:30, pas l’après-midi',
+        isWeatherAlertDue(atJerusalem('2026-12-27T09:30:00+02:00')) === true
+        && isWeatherAlertDue(atJerusalem('2026-12-27T12:00:00+02:00')) === false);
+      check('météo : clé date Israël', weatherDateKey(atJerusalem('2026-12-27T07:30:00+02:00')) === '2026-12-27');
+      const family = [
+        { id: '1', username: 'yonathan', nameFr: 'Yonathan', role: 'admin' },
+        { id: '2', username: 'deborah', nameFr: 'Deborah', role: 'admin' },
+        { id: '3', username: 'ella', nameFr: 'Ella', role: 'normal' },
+        { id: '4', username: 'yair', nameFr: 'Yair', role: 'normal' },
+        { id: '5', username: 'liroy', nameFr: 'Liroy', role: 'normal' },
+      ];
+      check('météo : enfants non-admins seulement, parents exclus',
+        weatherRecipients(family).map((u) => u.id).join(',') === '3,4,5');
+      check('météo : Deborah exclue même si non-admin (parent)',
+        weatherRecipients([{ id: '2', username: 'deborah', nameFr: 'Deborah', role: 'normal' }]).length === 0);
+      const metEntry = (time, symbol, amount) => ({ time,
+        data: { next_1_hours: { summary: { symbol_code: symbol }, details: { precipitation_amount: amount } } } });
+      const rainy = evaluateMetWeather({ properties: { timeseries: [
+        metEntry('2026-12-27T06:00:00Z', 'rain', 0.8), // 08:00 Israël
+        metEntry('2026-12-27T07:00:00Z', 'lightrainshowers_day', 0.4),
+        metEntry('2026-12-27T08:00:00Z', 'cloudy', 0),
+      ] } }, '2026-12-27');
+      check('météo simulée pluie : alerte parapluie', rainy?.rain === true && rainy.precipMm === 1.2);
+      const dry = evaluateMetWeather({ properties: { timeseries: [
+        metEntry('2026-12-27T06:00:00Z', 'fair_day', 0),
+        metEntry('2026-12-27T07:00:00Z', 'partlycloudy_day', 0),
+      ] } }, '2026-12-27');
+      check('météo simulée sèche : aucune notification', dry?.rain === false && dry.precipMm === 0);
+      const omRain = evaluateOpenMeteoWeather({ daily: { time: ['2026-12-27'],
+        precipitation_sum: [3.1], precipitation_probability_max: [80], weather_code: [61] } }, '2026-12-27');
+      const omDry = evaluateOpenMeteoWeather({ daily: { time: ['2026-12-27'],
+        precipitation_sum: [0], precipitation_probability_max: [10], weather_code: [1] } }, '2026-12-27');
+      check('météo repli Open-Meteo : pluie oui, sec non', omRain?.rain === true && omDry?.rain === false);
+      const serverSrc = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+      check('météo : textes FR/HE parapluie + dédoublonnage par date',
+        serverSrc.includes('Prends un parapluie') && serverSrc.includes('קח/י מטרייה')
+        && serverSrc.includes('db.weatherAlerts[dateKey]') && serverSrc.includes('weather-umbrella-'));
+    }
+
     /* --- Persistance Postgres simulée (faux pool, aucun réseau) --- */
     const { createPostgresStore, createSaver } = require('./storage');
     const rows = new Map();
