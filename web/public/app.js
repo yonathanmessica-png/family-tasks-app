@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-60';
+const APP_VERSION = '2026-12-26-61';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -393,7 +393,7 @@ async function api(path, opts = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || t('error') + ' (' + res.status + ')');
-    err.key = data.errorKey || null;
+    err.key = data.errorKey || null; err.status = res.status;
     throw err;
   }
   return data;
@@ -693,9 +693,13 @@ async function loadAll() {
     exams = (await api('/api/exams')).exams || [];
     render();
     syncPushSubscription();
-  } catch (_) {
-    token = ''; localStorage.removeItem('famille-token'); me = null;
-    renderAuth();
+  } catch (err) {
+    /* Pendant un redéploiement Render, l'API peut répondre 502/503 ou
+       être injoignable quelques secondes : surtout ne pas effacer la
+       session (cause des déconnexions iPhone après chaque push).
+       On ne déconnecte que sur un vrai 401, sinon on réessaie. */
+    if (err.status === 401) { token = ''; localStorage.removeItem('famille-token'); me = null; renderAuth(); }
+    else setTimeout(loadAll, 4000);
   }
 }
 let translatingTitles = false;
@@ -2165,4 +2169,5 @@ if ('serviceWorker' in navigator) {
     }
   });
 }
-if (token) loadAll(); else renderAuth();
+navigator.storage?.persist?.().catch(() => {});
+loadAll();

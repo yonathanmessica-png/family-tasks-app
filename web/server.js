@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-60';
+const APP_VERSION = '2026-12-26-61';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -222,16 +222,22 @@ function publicUser(u) {
     sortOrder: Number.isInteger(u.sortOrder) ? u.sortOrder : 999,
     color: u.color || knownColor(u) || COLORS[0], language: normLang(u.language), photo: u.photo || null };
 }
-function authUser(req) {
+function authToken(req) {
   const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
-  if (!m) return null;
-  const s = db.sessions.find((x) => x.tokenHash === tokenHash(m[1]));
+  if (m) return m[1];
+  const cookie = /(?:^|;\s*)famille-token=([^;]+)/.exec(req.headers.cookie || '');
+  return cookie ? decodeURIComponent(cookie[1]) : null;
+}
+function authUser(req) {
+  const token = authToken(req);
+  if (!token) return null;
+  const s = db.sessions.find((x) => x.tokenHash === tokenHash(token));
   if (!s) return null;
   return db.users.find((u) => u.id === s.userId) || null;
 }
-function sendJson(res, code, obj) {
+function sendJson(res, code, obj, headers = {}) {
   const body = JSON.stringify(obj);
-  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
   res.end(body);
 }
 function readBody(req) {
@@ -1260,7 +1266,7 @@ async function api(req, res, url) {
       createdAt: Date.now(),
     };
     db.users.push(user); await saveDb();
-    return sendJson(res, 201, { token: await makeSession(user), user: publicUser(user), first });
+    { const token = await makeSession(user); return sendJson(res, 201, { token, user: publicUser(user), first }, { 'Set-Cookie': sessionCookie(token) }); }
   }
 
   if (p === '/api/login' && method === 'POST') {
@@ -1269,7 +1275,7 @@ async function api(req, res, url) {
     if (!user || !checkPassword(body.password || '', user)) {
       return errJson(res, 401, reqLang, 'badLogin');
     }
-    return sendJson(res, 200, { token: await makeSession(user), user: publicUser(user) });
+    { const token = await makeSession(user); return sendJson(res, 200, { token, user: publicUser(user) }, { 'Set-Cookie': sessionCookie(token) }); }
   }
 
   const me = authUser(req);
@@ -1278,9 +1284,9 @@ async function api(req, res, url) {
 
   if (p === '/api/me') return sendJson(res, 200, { user: publicUser(me) });
   if (p === '/api/logout' && method === 'POST') {
-    const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
-    if (m) db.sessions = db.sessions.filter((s) => s.tokenHash !== tokenHash(m[1]));
-    await saveDb(); return sendJson(res, 200, { ok: true });
+    const token = authToken(req);
+    if (token) db.sessions = db.sessions.filter((s) => s.tokenHash !== tokenHash(token));
+    await saveDb(); return sendJson(res, 200, { ok: true }, { 'Set-Cookie': 'famille-token=; Path=/; Max-Age=0; SameSite=Lax; Secure; HttpOnly' });
   }
   if (p === '/api/users' && method === 'GET') {
     return sendJson(res, 200, {
@@ -1896,6 +1902,7 @@ async function api(req, res, url) {
   }
   return errJson(res, 404, lang, 'notFound');
 }
+const sessionCookie = (token) => `famille-token=${encodeURIComponent(token)}; Path=/; Max-Age=${60*60*24*365}; SameSite=Lax; Secure; HttpOnly`;
 async function makeSession(user) {
   const token = crypto.randomBytes(32).toString('hex');
   db.sessions.push({ tokenHash: tokenHash(token), userId: user.id, createdAt: Date.now() });
