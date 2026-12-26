@@ -241,6 +241,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('statut push : cet appareil précis reconnu', pushStatusThis.status === 200 && pushStatusThis.json.thisDevice === true);
     const pushStatusOther = await req('/api/push/status', { method: 'POST', token: yairToken, body: { endpoint: 'https://example.invalid/push/autre' } });
     check('statut push : autre appareil non confondu', pushStatusOther.status === 200 && pushStatusOther.json.thisDevice === false && pushStatusOther.json.devices === 1);
+    const appJsPush = fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8');
+    check('statut push : cherche abonnement dans toutes les inscriptions SW + vérité autre appareil FR/HE',
+      appJsPush.includes('getLocalPushSubscription') && appJsPush.includes('getRegistrations()')
+      && appJsPush.includes('pushOtherDevice') && appJsPush.includes('status?.devices > 0'));
     const badSub = await req('/api/push/subscribe', {
       method: 'POST', token: yairToken, body: { subscription: { endpoint: 'https://example.invalid/x' } },
     });

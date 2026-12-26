@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-76';
+const APP_VERSION = '2026-12-26-77';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -178,6 +178,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     pushOn: '✅ Notifications activées : cet appareil est abonné et le serveur connaît {n} appareil{s} pour ton compte.',
     pushLocalOnly: '⚠️ Cet appareil est abonné dans le navigateur, mais le serveur ne le connaît pas encore. Appuie sur « Activer / réparer » pour l’enregistrer.',
     pushOff: 'Pas encore activées sur cet appareil. Appuie sur le bouton ci-dessous et choisis « Autoriser ».',
+    pushOtherDevice: '✅ Notifications actives pour ton compte : le serveur connaît {n} appareil{s} (le test peut arriver via une autre appli/navigateur de ce téléphone). Pour lier aussi cette appli-ci, appuie sur « Activer / réparer les notifications ».',
     checkImpossible: 'Vérification impossible : {msg}',
     activating: 'Activation en cours…',
     pushIosStep: 'Sur iPhone : Partager ⬆️ → « Sur l’écran d’accueil », puis ouvre l’appli depuis son icône et réessaie ici.',
@@ -352,6 +353,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     pushOn: '✅ ההתראות מופעלות: המכשיר הזה מנוי והשרת מכיר {n} מכשירים לחשבון שלך.',
     pushLocalOnly: '⚠️ המכשיר הזה מנוי בדפדפן, אבל השרת עוד לא מכיר אותו. לחץ על « הפעל / תקן » כדי לרשום אותו.',
     pushOff: 'עוד לא מופעל במכשיר הזה. לחץ על הכפתור למטה ובחר « אפשר ».',
+    pushOtherDevice: '✅ ההתראות פעילות לחשבון שלך: השרת מכיר {n} מכשירים (הבדיקה יכולה להגיע דרך אפליקציה/דפדפן אחר בטלפון הזה). כדי לחבר גם את האפליקציה הזו, לחץ על « הפעל / תקן התראות ».',
     checkImpossible: 'אי אפשר לבדוק: {msg}',
     activating: 'מפעיל…',
     pushIosStep: 'באייפון: שיתוף ⬆️ ← « הוסף למסך הבית », ואז פתח את האפליקציה מהסמל שלה ונסה שוב כאן.',
@@ -2165,8 +2167,30 @@ async function swReady() {
   }
   return ready;
 }
+
+/* Cherche l'abonnement push dans TOUTES les inscriptions du service
+   worker de cette origine, pas seulement celle renvoyée par
+   serviceWorker.ready : sur Xiaomi/Chrome, ready peut pointer sur une
+   inscription sans abonnement alors qu'une autre en a un, et l'écran
+   annonçait « pas activées » pendant que le test arrivait. */
+async function getLocalPushSubscription() {
+  const regs = [];
+  try { regs.push(await swReady()); } catch (_) {}
+  try { regs.push(...await navigator.serviceWorker.getRegistrations()); } catch (_) {}
+  const seen = new Set();
+  for (const reg of regs) {
+    if (!reg || seen.has(reg.scope)) continue;
+    seen.add(reg.scope);
+    try {
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) return { reg, sub };
+    } catch (_) {}
+  }
+  return { reg: regs[0] || null, sub: null };
+}
 async function syncSubscription(reg, publicKey, { quiet = false } = {}) {
   let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = (await getLocalPushSubscription()).sub;
   if (sub && !keyMatches(sub, publicKey)) {
     if (!quiet) pushStep(t('oldSubReplacing'), 'warn');
     await sub.unsubscribe().catch(() => {});
@@ -2214,8 +2238,7 @@ async function updatePushStatus() {
        pouvait annoncer « pas activées » alors que l'abonnement existait
        et était en train d'être réenregistré : faux positif Xiaomi. */
     if (Notification.permission === 'granted') await syncPushSubscription({ force: true });
-    const reg = await swReady();
-    const sub = await reg.pushManager.getSubscription();
+    const { sub } = await getLocalPushSubscription();
     const status = await api('/api/push/status', {
       method: 'POST', body: { endpoint: sub?.endpoint || null },
     }).catch(() => null);
@@ -2223,6 +2246,11 @@ async function updatePushStatus() {
     else if (sub && status?.thisDevice) el.textContent = t('pushOn', { n: status.devices });
     else if (sub && status) el.textContent = t('pushLocalOnly');
     else if (sub) el.textContent = t('pushOn', { n: 1 });
+    /* Pas d'abonnement dans CE navigateur/appli, mais le serveur en
+       connaît un pour le compte : le test arrive (autre navigateur du
+       même téléphone, ex. Firefox vs APK Chrome). Ne plus afficher
+       « pas activées » en contradiction avec la notification reçue. */
+    else if (status?.devices > 0) el.textContent = t('pushOtherDevice', { n: status.devices });
     else el.textContent = t('pushOff');
   } catch (err) { el.textContent = t('checkImpossible', { msg: err.message }); }
 }
