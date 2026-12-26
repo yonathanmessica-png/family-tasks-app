@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-73';
+const APP_VERSION = '2026-12-26-74';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -1043,6 +1043,40 @@ function examReminderInstants(dueAt, specs) {
   }).filter((r) => r.at < Number(dueAt)).sort((a, b) => a.at - b.at);
 }
 
+/* Automatisation e-mails école -> HomeFlow (demande יונתן 2026-12-26) :
+   endpoint d'import protégé par clé privée (seul son SHA-256 est ici,
+   dépôt public). Dédoublonnage sémantique enfant+type+date+matière
+   normalisée FR/HE + clé source Gmail : aucun doublon au réimport. */
+const AUTOMATION_KEY_SHA256 = '7b3370ff25a3bb49916477e55e2e3c2755ad6f8de4b54742ec41220883051dc9';
+function automationAuthorized(req) {
+  const key = String(req.headers['x-homeflow-automation-key'] || '');
+  if (!key) return false;
+  const digest = crypto.createHash('sha256').update(key).digest();
+  const expected = Buffer.from(AUTOMATION_KEY_SHA256, 'hex');
+  return digest.length === expected.length && crypto.timingSafeEqual(digest, expected);
+}
+function normalizedSubjectKey(subject) {
+  const hit = subjectDictLookup(subject);
+  return normName(hit ? hit.fr : subject).replace(/\s+/g, ' ').trim();
+}
+function examDuplicate(existing, candidate) {
+  if (!existing || existing.childId !== candidate.childId || existing.type !== candidate.type
+      || existing.date !== candidate.date) return false;
+  if (candidate.sourceKey && existing.sourceKey === candidate.sourceKey) return true;
+  const keys = [existing.subject, existing.subjects?.fr, existing.subjects?.he]
+    .filter(Boolean).map(normalizedSubjectKey);
+  return keys.includes(normalizedSubjectKey(candidate.subject));
+}
+function findExamChild(users, child) {
+  const c = normName(child);
+  const names = c === 'yair' || child === 'יאיר' ? ['yair','יאיר']
+    : c === 'ella' || child === 'אלה' ? ['ella','אלה'] : null;
+  if (!names) return null;
+  return (users || []).find((u) => isExamChild(u) && (
+    names.includes(normName(u.username)) || names.includes(normName(u.name))
+    || names.includes(normName(u.nameFr)) || names.includes(u.nameHe) || names.includes(u.name))) || null;
+}
+
 /* Seed ponctuel approuvé par יונתן le 2026-12-26 : tâches + contrôles
    d'Ella et Yair pour la semaine du 27/12/2026. Idempotent : marqueur
    persistant + déduplication par titre/date/destinataire, aucun doublon
@@ -1575,6 +1609,55 @@ async function api(req, res, url) {
       return errJson(res, 401, reqLang, 'badLogin');
     }
     { const token = await makeSession(user); return sendJson(res, 200, { token, user: publicUser(user) }, { 'Set-Cookie': sessionCookie(token) }); }
+  }
+
+
+  /* Import automatisé des contrôles/devoirs depuis les e-mails d'école.
+     Clé privée requise ; seuls Yair/Ella, dates claires déjà extraites
+     par le contrôle Gmail. Réponse : créés / doublons ignorés / rejetés. */
+  if (p === '/api/automation/exams' && method === 'POST') {
+    if (!automationAuthorized(req)) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+    const items = Array.isArray(body.items) ? body.items.slice(0, 50) : [];
+    const creator = db.users.find((u) => isAdmin(u)
+      && (['yonathan','yonatan','jonathan'].includes(normName(u.username))
+        || ['yonathan','yonatan','jonathan'].includes(normName(u.nameFr)) || u.nameHe === 'יונתן'))
+      || db.users.find((u) => isAdmin(u));
+    const created = [], skipped = [], rejected = [];
+    for (const item of items) {
+      const child = findExamChild(db.users, item?.child);
+      const type = EXAM_TYPES.includes(item?.type) ? item.type : null;
+      const subject = String(item?.subject || '').trim().slice(0, 80);
+      const parsed = parseExamDate(item?.date, item?.time);
+      const sourceKey = String(item?.sourceKey || '').trim().slice(0, 200) || null;
+      if (!child || !type || !subject || !parsed) {
+        rejected.push({ child: item?.child || null, type: item?.type || null,
+          subject: subject || null, date: item?.date || null, reason: 'invalid' });
+        continue;
+      }
+      const candidate = { childId: child.id, type, subject, date: parsed.date, sourceKey };
+      if (db.exams.some((e) => examDuplicate(e, candidate))) {
+        skipped.push({ child: item.child, type, subject, date: parsed.date, reason: 'duplicate' });
+        continue;
+      }
+      const subjectLang = /[\u0590-\u05FF]/.test(subject) ? 'he' : 'fr';
+      const localized = await localizedSubject(subject, subjectLang);
+      const specs = normalizeExamReminderSpecs(
+        Array.isArray(item.reminderSpecs) && item.reminderSpecs.length ? item.reminderSpecs : ['d2', 'veille']);
+      const exam = {
+        id: uid(), type, childId: child.id, subject, subjectLang,
+        subjects: localized.subjects, translationPending: localized.pending,
+        translationLastAttemptAt: Date.now(), date: parsed.date, time: parsed.time,
+        dueAt: parsed.dueAt, reminderSpecs: specs,
+        reminders: examReminderInstants(parsed.dueAt, specs),
+        done: false, doneBy: null, doneAt: null,
+        createdBy: creator?.id || child.id, createdAt: Date.now(),
+        source: 'school-email-automation', sourceKey,
+      };
+      db.exams.push(exam);
+      created.push({ id: exam.id, child: item.child, type, subject, date: parsed.date });
+    }
+    if (created.length) await saveDb();
+    return sendJson(res, 200, { ok: true, created, skipped, rejected });
   }
 
   const me = authUser(req);
@@ -2318,4 +2401,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles };
+module.exports = { isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild };
