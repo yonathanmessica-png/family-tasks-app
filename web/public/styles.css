@@ -357,10 +357,21 @@ input[dir="ltr"]{text-align:left}
 .cal-cell:active{background:var(--accent-soft)}
 .cal-cell.other{opacity:.38}
 .cal-cell.today{border-color:var(--accent);box-shadow:0 0 0 2px rgba(1,118,211,.18)}
-.cal-cell.sel{background:var(--accent-soft);border-color:var(--accent)}
+.cal-cell.sel{background:transparent;border-color:transparent}.cal-cell.sel .cal-cell-num{background:var(--accent);color:#fff;border-radius:50%;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center}
 .cal-cell-num{font-weight:800;font-size:15.5px;line-height:1.1}
 .cal-cell.today .cal-cell-num{color:var(--accent-dark)}
-.cal-dots{color:var(--accent);font-size:7px;letter-spacing:2px;line-height:1;min-height:8px}
+.cal-dots{display:inline-flex;gap:3px;align-items:center;justify-content:center;min-height:8px;line-height:1}
+.cal-dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex:0 0 auto}
+.cal-dot.task{background:#0176d3}.cal-dot.exam{background:#f59e0b}.cal-dot.shop{background:#ec407a}
+.cal-dot.big{width:14px;height:14px}
+.cal-legend{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:10px;color:var(--muted);font-size:13px;font-weight:700}
+.cal-legend span{display:inline-flex;align-items:center;gap:6px}
+.cal-essential-head{display:flex;align-items:center;gap:9px;color:var(--navy);text-transform:capitalize;margin:18px 2px 8px;font-size:19px}
+.cal-essential-row{display:flex;align-items:center;gap:12px;width:100%;text-align:start;background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin:7px 0;color:var(--ink);font:inherit;box-shadow:var(--shadow)}
+button.cal-essential-row{cursor:pointer}button.cal-essential-row:active{background:var(--accent-soft)}
+.cal-essential-row.done{opacity:.6}.cal-essential-row.done .cal-essential-title{text-decoration:line-through}
+.cal-essential-row .cal-time{min-width:52px}
+.cal-essential-title{font-weight:600;font-size:15.5px;line-height:1.35;unicode-bidi:plaintext;min-width:0}
 .cal-dots.empty{color:transparent}
 .cal-count{font-size:10.5px;font-weight:800;color:var(--accent-dark)}
 .avatar.has-photo{overflow:hidden;background:#e4ebf3;padding:0}

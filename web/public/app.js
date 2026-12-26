@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-92';
+const APP_VERSION = '2026-12-26-93';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -92,7 +92,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     shopCleared: 'Articles achetés enlevés de la liste.', shopDeleted: 'Article enlevé de la liste.',
     shopConfirmDelete: 'Enlever cet article de la liste ?', shopToBuy: '{n} à acheter',
     claimBtn: 'Je m’en occupe', claimedBy: '{name} s’en occupe', claimRelease: 'Je ne m’en occupe plus', claimAssign: 'Assigner à…', claimNobody: 'Personne', claimYou: 'Tu t’en occupes',
-    calPrev: 'Semaine précédente', calNext: 'Semaine suivante', calThisWeek: 'Cette semaine', calEmptyDay: 'Rien', calDetail: 'Détail de la tâche', calViewMonth: 'Mois', calViewWeek: 'Semaine', calViewList: 'Liste', calPrevMonth: 'Mois précédent', calNextMonth: 'Mois suivant', calThisMonth: 'Ce mois', calListEmpty: 'Aucune tâche à venir.',
+    calPrev: 'Semaine précédente', calNext: 'Semaine suivante', calThisWeek: 'Cette semaine', calEmptyDay: 'Rien', calDetail: 'Détail de la tâche', calViewMonth: 'Mois', calViewWeek: 'Semaine', calViewList: 'Liste', calPrevMonth: 'Mois précédent', calNextMonth: 'Mois suivant', calThisMonth: 'Ce mois', calListEmpty: 'Aucune tâche à venir.', calLegendTask: 'Tâche', calLegendExam: 'Contrôle', calLegendShop: 'Courses', calShopToBuy: '{n} à acheter',
     today: 'Aujourd’hui', tomorrow: 'Demain', overdue: 'En retard', secLater: 'Plus tard', secPastDone: 'Passées et faites', secExamPastDone: 'Passés et faits', tapToChoose: 'Appuie pour changer',
     secWhat: 'La tâche', secWho: 'Pour qui ?', secWhen: 'Quand, et à quel rythme ?', secReminders: 'Les rappels',
     reminderExact: 'À l’heure même', reminderM10: '10 min avant', reminderM15: '15 min avant',
@@ -262,7 +262,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     shopCleared: 'המוצרים שנקנו הוסרו מהרשימה.', shopDeleted: 'המוצר הוסר מהרשימה.',
     shopConfirmDelete: 'להסיר את המוצר הזה מהרשימה?', shopToBuy: '{n} לקנות',
     claimBtn: 'אני מטפל/ת בזה', claimedBy: '{name} מטפל/ת בזה', claimRelease: 'אני כבר לא מטפל/ת בזה', claimAssign: 'להעביר אל…', claimNobody: 'אף אחד', claimYou: 'אתה מטפל/ת בזה',
-    calPrev: 'שבוע קודם', calNext: 'שבוע הבא', calThisWeek: 'השבוע', calEmptyDay: 'אין כלום', calDetail: 'פרטי המשימה', calViewMonth: 'חודש', calViewWeek: 'שבוע', calViewList: 'רשימה', calPrevMonth: 'חודש קודם', calNextMonth: 'חודש הבא', calThisMonth: 'החודש', calListEmpty: 'אין משימות קרובות.',
+    calPrev: 'שבוע קודם', calNext: 'שבוע הבא', calThisWeek: 'השבוע', calEmptyDay: 'אין כלום', calDetail: 'פרטי המשימה', calViewMonth: 'חודש', calViewWeek: 'שבוע', calViewList: 'רשימה', calPrevMonth: 'חודש קודם', calNextMonth: 'חודש הבא', calThisMonth: 'החודש', calListEmpty: 'אין משימות קרובות.', calLegendTask: 'משימה', calLegendExam: 'מבחן', calLegendShop: 'קניות', calShopToBuy: '{n} לקנות',
     today: 'היום', tomorrow: 'מחר', overdue: 'באיחור', secLater: 'בהמשך', secPastDone: 'עברו ובוצעו', secExamPastDone: 'עברו ובוצעו', tapToChoose: 'לחץ כדי לשנות',
     secWhat: 'המשימה', secWho: 'עבור מי?', secWhen: 'מתי, ובאיזה קצב?', secReminders: 'התזכורות',
     reminderExact: 'בדיוק בזמן', reminderM10: '10 דקות לפני', reminderM15: '15 דקות לפני',
@@ -1129,6 +1129,64 @@ function calItemsForDay(day) {
   }
   return items.sort((a, b) => a.occ - b.occ);
 }
+/* Proposition 2 validée 2026-12-26 : calendrier lisible, points de
+   couleur bleu tâche / orange contrôle / rose courses, jour choisi
+   = seulement l'essentiel en dessous. Courses sans date : point
+   rose aujourd'hui s'il reste des articles à acheter. */
+function calExamsForDay(day) {
+  return exams.filter((e) => { const d = new Date(e.dueAt);
+    return d.getFullYear() === day.getFullYear() && d.getMonth() === day.getMonth() && d.getDate() === day.getDate(); })
+    .sort((a, b) => a.dueAt - b.dueAt);
+}
+function calShopCount(day) {
+  const now = new Date();
+  const isToday = day.getFullYear() === now.getFullYear() && day.getMonth() === now.getMonth() && day.getDate() === now.getDate();
+  return isToday ? shopping.filter((i) => !i.bought).length : 0;
+}
+function calDotsHtml(day) {
+  const dots = [];
+  if (calItemsForDay(day).length) dots.push('<span class="cal-dot task" title="' + esc(t('calLegendTask')) + '"></span>');
+  if (calExamsForDay(day).length) dots.push('<span class="cal-dot exam" title="' + esc(t('calLegendExam')) + '"></span>');
+  if (calShopCount(day)) dots.push('<span class="cal-dot shop" title="' + esc(t('calLegendShop')) + '"></span>');
+  return dots.length ? `<span class="cal-dots">${dots.join('')}</span>` : '<span class="cal-dots empty"></span>';
+}
+function calLegendHtml() {
+  return `<div class="cal-legend">
+    <span><span class="cal-dot task"></span>${esc(t('calLegendTask'))}</span>
+    <span><span class="cal-dot exam"></span>${esc(t('calLegendExam'))}</span>
+    <span><span class="cal-dot shop"></span>${esc(t('calLegendShop'))}</span>
+  </div>`;
+}
+function calEssentialHtml(day, fmtDay, todayStr) {
+  const items = calItemsForDay(day);
+  const dayExams = calExamsForDay(day);
+  const shopN = calShopCount(day);
+  const dayName = (STR[lang].weekdaysLong || STR.fr.weekdaysLong)[day.getDay()];
+  const rows = [];
+  for (const { task, occ } of items) {
+    const assignees = users.filter((u) => task.assigneeIds.includes(u.id));
+    const time = new Date(occ).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+    rows.push(`<button type="button" class="cal-essential-row ${task.done && occ === task.dueAt ? 'done' : ''}" data-cal-task="${task.id}" data-cal-occ="${occ}">
+      <span class="cal-dot task big"></span><span class="cal-time">${esc(time)}</span>
+      <span class="cal-essential-title" dir="auto">${assignees.length ? esc(assignees.map((u) => displayName(u)).join(', ')) + ' · ' : ''}${bidiText(task.title)}</span>
+      ${task.recurrence ? `<span class="recur-badge cal" title="${esc(t('recurringBadge'))}">${icon('repeat')}</span>` : ''}
+    </button>`);
+  }
+  for (const exam of dayExams) {
+    const child = userById(exam.childId);
+    rows.push(`<div class="cal-essential-row ${exam.done ? 'done' : ''}">
+      <span class="cal-dot exam big"></span><span class="cal-time">${esc(exam.time || '')}</span>
+      <span class="cal-essential-title" dir="auto">${child ? esc(displayName(child)) + ' · ' : ''}${esc(exam.type === 'homework' ? t('examTypeHomework') : t('examTypeExam'))} · ${bidiText(exam.subject)}</span>
+    </div>`);
+  }
+  if (shopN) rows.push(`<div class="cal-essential-row">
+      <span class="cal-dot shop big"></span><span class="cal-time"></span>
+      <span class="cal-essential-title">${esc(t('calLegendShop'))} · ${esc(t('calShopToBuy', { n: shopN }))}</span>
+    </div>`);
+  return `<h3 class="cal-essential-head">${esc(dayName)} ${day.getDate()}<span class="cal-date">${esc(fmtDay(day))}</span>
+    ${day.toDateString() === todayStr ? `<span class="badge">${esc(t('today'))}</span>` : ''}</h3>
+    ${rows.length ? rows.join('') : `<p class="cal-empty">${esc(t('calEmptyDay'))}</p>`}`;
+}
 function calDayCardHtml(day, items, fmtDay, todayStr) {
   const dayName = (STR[lang].weekdaysLong || STR.fr.weekdaysLong)[day.getDay()];
   return `<div class="card cal-day ${day.toDateString() === todayStr ? 'today' : ''}">
@@ -1197,11 +1255,10 @@ function renderCalendar() {
     const cells = [];
     for (let i = 0; i < 42; i++) {
       const day = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
-      const n = calItemsForDay(day).length;
-      const sel = calSelectedDay && new Date(calSelectedDay).toDateString() === day.toDateString();
+      const sel = (calSelectedDay ? new Date(calSelectedDay) : (calMonthOffset === 0 ? today : base)).toDateString() === day.toDateString();
       cells.push(`<button type="button" class="cal-cell ${day.getMonth() !== base.getMonth() ? 'other' : ''} ${day.toDateString() === todayStr ? 'today' : ''} ${sel ? 'sel' : ''}" data-cal-day="${day.getTime()}">
         <span class="cal-cell-num">${day.getDate()}</span>
-        ${n ? `<span class="cal-dots">${'●'.repeat(Math.min(n, 3))}</span>${n > 3 ? `<span class="cal-count">${n}</span>` : ''}` : '<span class="cal-dots empty">·</span>'}
+        ${calDotsHtml(day)}
       </button>`);
       if (i >= 35 && day.getMonth() !== base.getMonth() && day.getDay() === 6) break;
     }
@@ -1217,8 +1274,9 @@ function renderCalendar() {
     <div class="card cal-month">
       <div class="cal-weekdays">${[0,1,2,3,4,5,6].map((d) => `<span>${esc((STR[lang].weekdaysShort || STR.fr.weekdaysShort)[d])}</span>`).join('')}</div>
       <div class="cal-grid">${cells.join('')}</div>
+      ${calLegendHtml()}
     </div>
-    ${calDayCardHtml(selDay, calItemsForDay(selDay), fmtDay, todayStr)}`;
+    ${calEssentialHtml(selDay, fmtDay, todayStr)}`;
   } else if (calView === 'list') {
     const startDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
     const items = [];

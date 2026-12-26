@@ -820,6 +820,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes('occurrencesInRange')
       && !appJs.text.includes('addTaskNote')
       && !appJs.text.includes('Aucune notification à la création'));
+    check('app.js : calendrier lisible points bleu tâche orange contrôle rose courses FR/HE',
+      (appJs.text.match(/calLegendTask:/g) || []).length === 2
+      && (appJs.text.match(/calLegendExam:/g) || []).length === 2
+      && (appJs.text.match(/calLegendShop:/g) || []).length === 2
+      && appJs.text.includes('calDotsHtml') && appJs.text.includes('calEssentialHtml')
+      && appJs.text.includes('cal-dot task') && appJs.text.includes('cal-dot exam') && appJs.text.includes('cal-dot shop'));
 
     /* --- Liste de courses : tout le monde ajoute, magasins séparés,
        rayons dans l'ordre de יונתן, coche acheté, droits --- */
