@@ -101,6 +101,8 @@ header.top{display:flex;justify-content:space-between;align-items:center;gap:12p
 .avatar{width:38px;height:38px;border-radius:50%;color:#032d60;box-shadow:inset 0 0 0 1px rgba(47,58,69,.08);font-weight:700;display:inline-flex;
   align-items:center;justify-content:center;font-size:16px;flex:0 0 auto}
 .avatar.sm{width:24px;height:24px;font-size:12px}
+.avatar.family-avatar{background:var(--accent-soft);color:var(--accent-dark)}
+.avatar.family-avatar svg{width:16px;height:16px}
 .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;
   background:#fdf3d7;color:#7a5c00}
 .badge.normal{background:var(--bg);color:var(--muted)}

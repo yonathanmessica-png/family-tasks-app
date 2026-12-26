@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-49';
+const APP_VERSION = '2026-12-26-50';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -433,6 +433,10 @@ function avatar(u, sm) {
   if (!u) return '';
   if (u.photo) return `<span class="avatar ${sm ? 'sm' : ''} has-photo"><img src="${esc(u.photo)}" alt="${esc(displayName(u))}"></span>`;
   return `<span class="avatar ${sm ? 'sm' : ''}" style="background:${esc(u.color)}">${esc(displayName(u).trim().charAt(0).toUpperCase())}</span>`;
+}
+/* Même petit cercle que les photos des membres, avec l'icône famille. */
+function familyAvatar() {
+  return `<span class="avatar sm family-avatar" aria-hidden="true">${icon('family')}</span>`;
 }
 function photoControlsHtml(u) {
   return `<span class="photo-controls">
@@ -1484,7 +1488,7 @@ function renderAdd() {
       <div class="section-head"><span class="section-num">2</span><h3>${t('secWho')}</h3></div>
       <label>${t('forWho')}</label>
       <div class="chips" id="assignees">
-        <button type="button" class="chip" id="all-family">${t('allFamily')}</button>
+        <button type="button" class="chip" id="all-family">${familyAvatar()} ${t('allFamily')}</button>
         ${users.map((u) => `<button type="button" class="chip" data-user="${u.id}">${avatar(u, true)} ${esc(displayName(u))}</button>`).join('')}
       </div>
       <p class="field-error" id="assignees-err"></p>

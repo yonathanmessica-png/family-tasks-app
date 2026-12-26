@@ -201,6 +201,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const sw = await req('/sw.js');
     check('service worker servi', sw.status === 200 && sw.text.includes("addEventListener('push'"));
     check('notification : aucun icon/badge en double', !/showNotification\([\s\S]*?\b(icon|badge)\s*:/.test(sw.text));
+    const appJsFamily = await req('/app.js');
+    check('chip Toute la famille : icône famille taille avatar',
+      appJsFamily.text.includes('id="all-family">${familyAvatar()}') &&
+      appJsFamily.text.includes('class="avatar sm family-avatar"') &&
+      appJsFamily.text.includes("allFamily: 'Toute la famille'") &&
+      appJsFamily.text.includes("allFamily: 'כל המשפחה'"));
     const icon = await fetch(BASE + '/icons/icon-192.png');
     check('icône 192 servie', icon.status === 200 && (icon.headers.get('content-type') || '').includes('png'));
 
