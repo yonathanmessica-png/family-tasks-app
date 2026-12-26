@@ -849,6 +849,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && (appJs.text.match(/calLegendShop:/g) || []).length === 2
       && appJs.text.includes('calDotsHtml') && appJs.text.includes('calEssentialHtml')
       && appJs.text.includes('cal-dot task') && appJs.text.includes('cal-dot exam') && appJs.text.includes('cal-dot shop'));
+    check('app.js : calendrier proposition A semaine d’abord, timeline, bandeau contrôle demain FR/HE',
+      (appJs.text.match(/calExamTomorrow:/g) || []).length === 2
+      && (appJs.text.match(/calHomeworkTomorrow:/g) || []).length === 2
+      && appJs.text.includes('calWeekStripHtml') && appJs.text.includes('data-cal-week-day')
+      && appJs.text.includes('calTimelineHtml') && appJs.text.includes('cal-timeline-bar')
+      && appJs.text.includes('calExamTomorrowBannerHtml') && appJs.text.includes('cal-exam-banner')
+      && appJs.text.includes("let calView = 'week'"));
 
     /* --- Liste de courses : tout le monde ajoute, magasins séparés,
        rayons dans l'ordre de יונתן, coche acheté, droits --- */

@@ -440,3 +440,43 @@ nav.tabs button .ico svg{width:21px;height:21px}
 .member-chevron{flex:0 0 auto;width:34px;height:34px;border-radius:50%;background:#eef5fc;color:var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;line-height:1}
 .member-details{padding:0 16px 16px}
 .member-details .diag{margin-top:0}
+
+/* Calendrier proposition A validée 2026-12-26 23:03 : semaine d'abord.
+   7 jours en gros (dimanche→samedi, RTL hébreu), jour choisi bleu,
+   timeline heure/tâche/enfant/barre de couleur, bandeau orange demain. */
+.cal-week-nav{align-items:stretch}
+.cal-week-nav .btn:first-child,.cal-week-nav .btn:last-child{flex:0 0 52px;font-size:22px;line-height:1}
+.cal-week-nav .btn:nth-child(2){flex:1}
+.cal-week-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;padding:10px 8px;margin:0 0 4px}
+.cal-week-day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  min-height:78px;border:1.5px solid transparent;border-radius:16px;background:transparent;
+  color:var(--ink);font:inherit;cursor:pointer;padding:7px 1px}
+.cal-week-day:active{background:var(--accent-soft)}
+.cal-week-day-name{font-size:12.5px;font-weight:800;color:var(--muted);text-transform:capitalize;line-height:1.1;white-space:nowrap}
+.cal-week-day-num{font-size:23px;font-weight:900;color:var(--navy);line-height:1.05}
+.cal-week-day.today{border-color:var(--accent)}
+.cal-week-day.today .cal-week-day-name{color:var(--accent-dark)}
+.cal-week-day.sel{background:var(--accent);border-color:var(--accent);box-shadow:0 6px 16px rgba(1,118,211,.28)}
+.cal-week-day.sel .cal-week-day-name,.cal-week-day.sel .cal-week-day-num{color:#fff}
+.cal-week-day.sel .cal-dot.task{background:#fff}
+.cal-exam-banner{display:flex;align-items:center;gap:12px;background:#fff3e0;border:1.5px solid #f59e0b;
+  border-radius:16px;padding:12px 14px;margin:0 0 12px;color:#7c4a03;box-shadow:var(--shadow)}
+.cal-exam-banner-ico{display:inline-flex;flex:0 0 auto;width:38px;height:38px;border-radius:50%;
+  background:#f59e0b;color:#fff;align-items:center;justify-content:center}
+.cal-exam-banner-ico svg{width:20px;height:20px}
+.cal-exam-banner-text{display:flex;flex-direction:column;gap:1px;min-width:0;font-size:15px;line-height:1.35}
+.cal-exam-banner-text strong{font-size:16px;color:#9a5b00}
+.cal-timeline{display:flex;flex-direction:column;gap:8px}
+.cal-timeline-row{display:flex;align-items:stretch;gap:11px;width:100%;text-align:start;background:#fff;
+  border:1px solid var(--line);border-radius:15px;padding:12px 13px;color:var(--ink);font:inherit;box-shadow:var(--shadow)}
+button.cal-timeline-row{cursor:pointer}
+button.cal-timeline-row:active{background:var(--accent-soft)}
+.cal-timeline-row.done{opacity:.6}
+.cal-timeline-row.done .cal-timeline-title{text-decoration:line-through}
+.cal-timeline-time{flex:0 0 52px;font-weight:900;color:var(--navy);font-size:15.5px;direction:ltr;
+  display:flex;align-items:center;justify-content:center}
+.cal-timeline-bar{flex:0 0 5px;border-radius:99px;background:var(--bar,#0176d3);min-height:40px}
+.cal-timeline-main{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3px}
+.cal-timeline-title{font-weight:750;font-size:15.5px;line-height:1.35;unicode-bidi:plaintext}
+.cal-timeline-who{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:13.5px;font-weight:650}
+.cal-timeline-row .recur-badge{align-self:center}
