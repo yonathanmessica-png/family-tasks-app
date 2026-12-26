@@ -212,9 +212,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       /showNotification\([\s\S]*?badge:\s*'\/icons\/icon-192\.png/.test(sw.text));
     const appJsFamily = await req('/app.js');
     const stylesNav = await req('/styles.css');
-    check('barre du bas : badges en surimpression, icônes alignées',
+    check('barre du bas : pastilles pastel proposition A, badges en surimpression, logo inchangé',
       stylesNav.text.includes('.tab-badge{position:absolute') &&
-      stylesNav.text.includes('nav.tabs button .ico{display:flex;position:relative}') &&
+      stylesNav.text.includes('border-radius:50%') && stylesNav.text.includes('--tab-soft:#dcecfb') && stylesNav.text.includes('--tab-soft:#f0e2f7') && stylesNav.text.includes('--tab-soft:#fde8d7') && stylesNav.text.includes('--tab-soft:#d9f2e4') && stylesNav.text.includes('--tab-soft:#fbdce8') && stylesNav.text.includes('--tab-soft:#d7f0f2') && stylesNav.text.includes('--tab-soft:#e4ebef') &&
       appJsFamily.text.includes("${icon('cart')}${shopping.some") &&
       appJsFamily.text.includes("${icon('book')}${examsUpcoming7()"));
     const badgeIcon = await fetch(BASE + '/icons/badge-192.png');
