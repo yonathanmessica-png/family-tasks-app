@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-89';
+const APP_VERSION = '2026-12-26-90';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -44,7 +44,7 @@ async function loadDb() {
   if (!db || typeof db !== 'object') {
     db = { users: [], tasks: [], sessions: [], pushSubs: [], inviteCode: null, vapid: null };
   }
-  db.users ||= []; db.tasks ||= []; db.shopping ||= []; db.exams ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {}; db.activationLog ||= {}; db.locations ||= {}; db.locationRequests ||= []; db.weatherAlerts ||= {}; db.homeworkLateAlerts ||= {};
+  db.users ||= []; db.tasks ||= []; db.shopping ||= []; db.exams ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {}; db.activationLog ||= {}; db.locations ||= {}; db.locationRequests ||= []; db.weatherAlerts ||= {}; db.homeworkLateAlerts ||= {}; db.productPhotoCache ||= {};
   for (const u of db.users) u.language = normLang(u.language);
   migrateUserOrderAndColors();
   restoreOwnerAdmin(db);
@@ -53,6 +53,7 @@ async function loadDb() {
   seedYairDoctor(db);
   fixSeededBidiTitles(db);
   fixMilkyShopping(db);
+  backfillShoppingPhotos(db);
   for (const [k, v] of Object.entries(db.translations || {})) {
     const parts = k.split('|');
     if (parts.length >= 3) db.translations[k] = correctTranslation(v, parts.slice(2).join('|'), parts[0], parts[1]);
@@ -656,9 +657,125 @@ function shopCategory(name, requested) {
   for (const [cat, re] of SHOP_KEYWORDS) if (re.test(n) || re.test(raw)) return cat;
   return 'other';
 }
+/* Photos produits (יונתן 2026-12-26 22:40, maquette petites vignettes
+   validée) : on ne stocke JAMAIS l'image en base, seulement une petite
+   URL https. Dictionnaire produits connus d'abord (dont les 5 articles
+   actuels), puis recherche sûre Open Food Facts (domaine d'images en
+   liste blanche, correspondance de nom exigée), cache borné d'URL,
+   repli sans photo si rien de fiable. */
+const PRODUCT_PHOTO_DICT = [
+  [/לחם\s*(ה)?מבורגר|hamburger\s*bun|pain\s*(à|a)?\s*hamburger|burger\s*bun/, 'https://megag.com.br/v21/wp-content/uploads/2025/01/16304-1.jpg'],
+  [/milky|מילקי/, 'https://d25t2285lxl5rf.cloudfront.net/images/dishes/a435e12d-08c9-40af-91a6-ea07bf9cf8c5.jpg'],
+  [/קוטג|cottage/, 'https://m.pricez.co.il/ProductPictures/7290004127077.jpg'],
+  [/בננה|banane|banana/, 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1c/Bananas_white_background.jpg/960px-Bananas_white_background.jpg'],
+  [/תותים|תות|fraise|strawberr/, 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Strawberries.jpg/1280px-Strawberries.jpg'],
+];
+const PRODUCT_SEARCH_TERMS = [
+  [/חלב|\blait\b|\bmilk\b/, 'milk'], [/ביצים|oeufs|œufs|\beggs?\b/, 'eggs'],
+  [/גבינה|fromage|cheese/, 'cheese'], [/יוגורט|yaourt|yogourt|yogurt/, 'yogurt'],
+  [/חמאה|beurre|butter/, 'butter'], [/לחם|\bpain\b|bread/, 'bread'],
+  [/עגבני|tomate|tomato/, 'tomato'], [/מלפפון|concombre|cucumber/, 'cucumber'],
+  [/תפוח אדמה|pomme de terre|patate|potato/, 'potato'],
+  [/תפוח|\bpomme\b|apple/, 'apple'], [/תפוז|orange/, 'orange'],
+  [/בצל|oignon|onion/, 'onion'], [/גזר|carotte|carrot/, 'carrot'],
+  [/פסטה|pates|pasta/, 'pasta'], [/אורז|\briz\b|rice/, 'rice'],
+  [/טונה|\bthon\b|tuna/, 'tuna'], [/קולה|coca|cola/, 'coca cola'],
+  [/שוקולד|chocolat|chocolate/, 'chocolate'], [/עוף|poulet|chicken/, 'chicken'],
+  [/מים|\beau\b|water/, 'mineral water'], [/מיץ|\bjus\b|juice/, 'juice'],
+  [/קפה|cafe|coffee/, 'coffee'], [/סוכר|sucre|sugar/, 'sugar'],
+  [/קמח|farine|flour/, 'flour'], [/שמן|huile|\boil\b/, 'oil'],
+];
+function normalizeProductName(text) {
+  return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[׳'’`"]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+function productNamesText(item) {
+  return normalizeProductName([item?.name, item?.names?.fr, item?.names?.he].filter(Boolean).join(' '));
+}
+function validProductImageUrl(url) {
+  if (typeof url !== 'string' || url.length > 500 || /^data:/i.test(url)) return null;
+  try { const u = new URL(url); return u.protocol === 'https:' ? url : null; } catch (_) { return null; }
+}
+function dictionaryProductPhoto(item) {
+  const text = productNamesText(item);
+  for (const [re, url] of PRODUCT_PHOTO_DICT) if (re.test(text)) return url;
+  return null;
+}
+function backfillShoppingPhotos(database) {
+  let changed = 0;
+  for (const item of database.shopping || []) {
+    const url = dictionaryProductPhoto(item);
+    if (url && item.imageUrl !== url) { item.imageUrl = url; changed++; }
+    else if (!validProductImageUrl(item.imageUrl)) item.imageUrl = null;
+  }
+  return changed;
+}
+async function searchProductPhoto(item) {
+  if (process.env.FAMILY_PRODUCT_SEARCH_MOCK === 'off') return null;
+  const text = productNamesText(item);
+  const queries = [];
+  for (const [re, q] of PRODUCT_SEARCH_TERMS) if (re.test(text)) { queries.push(q); break; }
+  if (item?.names?.fr) queries.push(item.names.fr);
+  if (item?.name) queries.push(item.name);
+  for (const query of [...new Set(queries.map((q) => String(q).trim()).filter(Boolean))].slice(0, 2)) {
+    const url = 'https://world.openfoodfacts.org/cgi/search.pl?search_terms=' + encodeURIComponent(query.slice(0, 80))
+      + '&search_simple=1&action=process&json=1&page_size=10'
+      + '&fields=product_name,generic_name,image_front_small_url,image_url,countries_tags';
+    const data = await fetchJson(url, 2200);
+    const products = Array.isArray(data?.products) ? data.products : [];
+    const tokens = normalizeProductName(query).split(' ').filter((w) => w.length > 2);
+    let best = null;
+    for (const prod of products) {
+      const img = validProductImageUrl(prod.image_front_small_url || prod.image_url);
+      if (!img) continue;
+      try { if (new URL(img).hostname !== 'images.openfoodfacts.org') continue; } catch (_) { continue; }
+      const label = normalizeProductName([prod.product_name, prod.generic_name].filter(Boolean).join(' '));
+      const hits = tokens.filter((tok) => label.includes(tok)).length;
+      if (!tokens.length || hits < tokens.length) continue; // correspondance exigée, pas de photo au hasard
+      const score = hits * 10 + (Array.isArray(prod.countries_tags) && prod.countries_tags.includes('en:israel') ? 5 : 0)
+        + (prod.image_front_small_url ? 1 : 0);
+      if (!best || score > best.score) best = { url: img, score };
+    }
+    if (best) return best.url;
+  }
+  return null;
+}
+async function findProductPhoto(item) {
+  const dict = dictionaryProductPhoto(item);
+  if (dict) return dict;
+  if (!db) return searchProductPhoto(item);
+  db.productPhotoCache ||= {};
+  const key = productNamesText(item).slice(0, 120);
+  if (!key) return null;
+  const cached = db.productPhotoCache[key];
+  const ttl = cached?.url ? 30 * 86400000 : 86400000;
+  if (cached && Date.now() - Number(cached.at || 0) < ttl) return validProductImageUrl(cached.url);
+  const url = await searchProductPhoto(item).catch(() => null);
+  db.productPhotoCache[key] = { url: validProductImageUrl(url), at: Date.now() };
+  const keys = Object.keys(db.productPhotoCache);
+  if (keys.length > 200) {
+    keys.sort((a, b) => Number(db.productPhotoCache[a].at || 0) - Number(db.productPhotoCache[b].at || 0))
+      .slice(0, keys.length - 200).forEach((k) => delete db.productPhotoCache[k]);
+  }
+  return db.productPhotoCache[key].url;
+}
+const productPhotoInFlight = new Set();
+function backfillMissingShoppingPhotosAsync() {
+  for (const item of db.shopping || []) {
+    if (validProductImageUrl(item.imageUrl) || productPhotoInFlight.has(item.id)) continue;
+    if (item.photoLookupAt && Date.now() - item.photoLookupAt < 6 * 3600000) continue;
+    productPhotoInFlight.add(item.id);
+    findProductPhoto(item).then(async (url) => {
+      item.imageUrl = validProductImageUrl(url);
+      item.photoLookupAt = Date.now();
+      await saveDb();
+    }).catch(() => {}).finally(() => productPhotoInFlight.delete(item.id));
+  }
+}
 function shoppingForUser(item, lang) {
   const names = item.names || { fr: item.name, he: item.name };
-  return { ...item, name: names[normLang(lang)] || item.name, nameOriginal: item.name, names };
+  return { ...item, name: names[normLang(lang)] || item.name, nameOriginal: item.name, names,
+    imageUrl: validProductImageUrl(item.imageUrl) };
 }
 function sortShopping(items) {
   return [...items].sort((a, b) =>
@@ -1382,7 +1499,7 @@ async function fetchTelAvivWeather(dateKey) {
 let checkingWeather = false;
 async function checkWeatherAlert(now = Date.now()) {
   if (checkingWeather || !db || !isWeatherAlertDue(now)) return false;
-  db.weatherAlerts ||= {}; db.homeworkLateAlerts ||= {};
+  db.weatherAlerts ||= {}; db.homeworkLateAlerts ||= {}; db.productPhotoCache ||= {};
   const dateKey = weatherDateKey(now);
   const state = db.weatherAlerts[dateKey] || {};
   if (state.done) return false;
@@ -1464,7 +1581,7 @@ function lateHomeworkCandidates(exams, now = Date.now()) {
 let checkingHomeworkLate = false;
 async function checkHomeworkLateAlert(now = Date.now()) {
   if (checkingHomeworkLate || !db || !isHomeworkLateAlertDue(now)) return false;
-  db.homeworkLateAlerts ||= {};
+  db.homeworkLateAlerts ||= {}; db.productPhotoCache ||= {};
   const dateKey = weatherDateKey(now);
   const candidates = lateHomeworkCandidates(db.exams, now)
     .filter(({ exam }) => !db.homeworkLateAlerts[`${exam.id}|${dateKey}`]?.done
@@ -2059,7 +2176,9 @@ async function api(req, res, url) {
 
 
   if (p === '/api/shopping' && method === 'GET') {
-    if (clearShoppingOnFriday()) await saveDb();
+    const photoBackfill = backfillShoppingPhotos(db);
+    if (clearShoppingOnFriday() || photoBackfill) await saveDb();
+    backfillMissingShoppingPhotosAsync();
     return sendJson(res, 200, { items: sortShopping(db.shopping).map((i) => shoppingForUser(i, lang)) });
   }
   if (p === '/api/shopping' && method === 'POST') {
@@ -2075,7 +2194,9 @@ async function api(req, res, url) {
       store, category: shopCategory(name, body.category),
       addedBy: me.id, createdAt: Date.now(),
       bought: false, boughtBy: null, boughtAt: null,
+      imageUrl: null, photoLookupAt: Date.now(),
     };
+    item.imageUrl = await findProductPhoto(item).catch(() => null);
     if (clearShoppingOnFriday()) { /* marqueur vendredi à jour avant ajout */ }
     db.shopping.push(item); await saveDb();
     /* Notification aux admins (Yonathan/Deborah) sauf celui qui ajoute,
@@ -2112,6 +2233,10 @@ async function api(req, res, url) {
     item.names[to] = correctTranslation(text, item.name, normLang(item.nameLang), to);
     item.translationPending = (item.translationPending || []).filter((l) => l !== to);
     db.translations[`${normLang(item.nameLang)}|${to}|${item.name}`] = item.names[to];
+    if (!validProductImageUrl(item.imageUrl)) {
+      item.imageUrl = await findProductPhoto(item).catch(() => null);
+      item.photoLookupAt = Date.now();
+    }
     await saveDb();
     return sendJson(res, 200, { ok: true, item: shoppingForUser(item, lang) });
   }
@@ -2427,4 +2552,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild };
+module.exports = { isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName };

@@ -13,7 +13,7 @@ const translateMockFile = path.join(dataDir, 'translate-mock.txt');
 fs.writeFileSync(translateMockFile, 'ok');
 const server = spawn('node', ['server.js'], {
   cwd: __dirname,
-  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, FAMILY_TRANSLATE_MOCK: '1', FAMILY_TRANSLATE_MOCK_FILE: translateMockFile, DATABASE_URL: '', TZ: 'UTC', REMINDER_CHECK_MS: '500' },
+  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, FAMILY_TRANSLATE_MOCK: '1', FAMILY_TRANSLATE_MOCK_FILE: translateMockFile, FAMILY_PRODUCT_SEARCH_MOCK: 'off', DATABASE_URL: '', TZ: 'UTC', REMINDER_CHECK_MS: '500' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let failures = 0;
@@ -865,6 +865,39 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('courses : admin vide les achetés', clearByAdmin.status === 200 && clearByAdmin.json.removed === 1);
     const delShopOwn = await req('/api/shopping/' + shop1.json.item.id, { method: 'DELETE', token: ellaShopToken });
     check('courses : celle qui a ajouté peut supprimer', delShopOwn.status === 200);
+    /* Photos produits petites vignettes : dictionnaire connu, URL seule
+       en base (jamais data:), repli sans photo si inconnu. */
+    const photoCases = [
+      ['בננה', ellaShopToken], ['תותים', ellaShopToken], ['לחם המבורגר', yairToken],
+      ['מילקי בטעמים שונים', ellaShopToken], ['קוטג׳', ellaShopToken],
+    ];
+    const photoItems = [];
+    for (const [name, token] of photoCases) {
+      const r = await req('/api/shopping', { method: 'POST', token, body: { name, store: 'rami' } });
+      photoItems.push(r.json.item);
+    }
+    check('courses photos : les 5 produits actuels ont une vignette URL https, pas d’image en base',
+      photoItems.every((i) => i && /^https:\/\//.test(i.imageUrl || '') && !/^data:/.test(i.imageUrl)),
+      photoItems.map((i) => i?.name + '=' + i?.imageUrl).join(' | '));
+    const unknownPhoto = await req('/api/shopping', { method: 'POST', token: ellaShopToken,
+      body: { name: 'Produit inconnu xyzqq', store: 'other' } });
+    check('courses photos : produit inconnu = repli sans photo, ajout quand même réussi',
+      unknownPhoto.status === 201 && !unknownPhoto.json.item.imageUrl);
+    const { dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl } = require('./server');
+    const legacy = { shopping: [{ name: 'בננה', names: { fr: 'Banane', he: 'בננה' } },
+      { name: 'xyzqq', imageUrl: 'data:image/png;base64,AAAA' }] };
+    check('courses photos : backfill anciens articles + data: rejeté',
+      backfillShoppingPhotos(legacy) === 1 && /^https:/.test(legacy.shopping[0].imageUrl)
+      && legacy.shopping[1].imageUrl === null && validProductImageUrl('data:image/png;base64,AAAA') === null
+      && !!dictionaryProductPhoto({ name: 'Milky différentes saveurs' }));
+    check('app.js/css : petite vignette produit 44px, lazy, onerror retire, rond 30px inchangé',
+      appJs.text.includes('shop-product-photo') && appJs.text.includes('loading="lazy"')
+      && appJs.text.includes('onerror="this.remove()"')
+      && stylesCss.text.includes('.shop-product-photo{width:44px;height:44px')
+      && stylesCss.text.includes('.shop-check{width:30px;height:30px'));
+    for (const i of [...photoItems, unknownPhoto.json.item]) {
+      if (i?.id) await req('/api/shopping/' + i.id, { method: 'DELETE', token: adminToken });
+    }
     check('app.js : onglet Courses FR/HE + rendu + badge',
       (appJs.text.match(/tabShopping:/g) || []).length === 2
       && (appJs.text.match(/shoppingTitle:/g) || []).length === 2

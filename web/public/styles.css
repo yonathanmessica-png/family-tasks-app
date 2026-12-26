@@ -343,6 +343,7 @@ input[dir="ltr"]{text-align:left}
   background:#fff;cursor:pointer;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;color:#fff}
 .shop-check svg{width:17px;height:17px}
 .shop-check.on{background:var(--ok);border-color:var(--ok)}
+.shop-product-photo{width:44px;height:44px;flex:0 0 44px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px;padding:2px;box-sizing:border-box}
 .shop-main{flex:1;min-width:0}
 .shop-name{unicode-bidi:plaintext;font-weight:700;font-size:16.5px;line-height:1.35}
 .shop-item.bought{opacity:.6}

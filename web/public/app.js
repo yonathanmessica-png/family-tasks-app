@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-89';
+const APP_VERSION = '2026-12-26-90';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -1298,6 +1298,7 @@ function shopItemHtml(item) {
   const canDelete = isAdmin() || item.addedBy === me.id;
   return `<div class="shop-item ${item.bought ? 'bought' : ''}">
     <button type="button" class="shop-check ${item.bought ? 'on' : ''}" data-shop-toggle="${item.id}" aria-label="${esc(item.name)}">${item.bought ? icon('check') : ''}</button>
+    ${item.imageUrl ? `<img class="shop-product-photo" src="${esc(item.imageUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
     <div class="shop-main">
       <div class="shop-name" dir="auto">${bidiText(item.name)}${item.quantity ? ` <span class="pill">${esc(item.quantity)}</span>` : ''}</div>
       <div class="shop-meta">${adder ? avatar(adder, true) + esc(t('shopAddedBy', { name: displayName(adder) })) : ''}${item.bought && buyer ? ' · ' + esc(t('shopBoughtBy', { name: displayName(buyer) })) : ''}</div>
