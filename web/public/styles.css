@@ -339,9 +339,9 @@ input[dir="ltr"]{text-align:left}
   letter-spacing:.04em;margin:4px 0 6px}
 .shop-item{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .shop-item:first-of-type{border-top:0}
-.shop-check{width:34px;height:34px;border-radius:50%;border:2px solid var(--line-strong);
+.shop-check{width:30px;height:30px;border-radius:50%;border:2px solid var(--line-strong);
   background:#fff;cursor:pointer;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;color:#fff}
-.shop-check svg{width:19px;height:19px}
+.shop-check svg{width:17px;height:17px}
 .shop-check.on{background:var(--ok);border-color:var(--ok)}
 .shop-main{flex:1;min-width:0}
 .shop-name{unicode-bidi:plaintext;font-weight:700;font-size:16.5px;line-height:1.35}
