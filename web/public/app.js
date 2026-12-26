@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-78';
+const APP_VERSION = '2026-12-26-79';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -2205,8 +2205,12 @@ async function swReady() {
    annonçait « pas activées » pendant que le test arrivait. */
 async function getLocalPushSubscription() {
   const regs = [];
-  try { regs.push(await swReady()); } catch (_) {}
+  /* Inscriptions existantes d'abord, SANS register()/update() : dans le
+     chemin « statut », swReady() pouvait attendre 10-20 s sur Xiaomi et
+     l'écran restait sur l'ancien texte « pas activées » alors que le
+     serveur connaissait déjà un appareil qui reçoit les tests. */
   try { regs.push(...await withTimeout(navigator.serviceWorker.getRegistrations(), 5000, 'service-worker')); } catch (_) {}
+  if (!regs.length) { try { regs.push(await swReady()); } catch (_) {} }
   const seen = new Set();
   for (const reg of regs) {
     if (!reg || seen.has(reg.scope)) continue;
@@ -2262,16 +2266,20 @@ async function updatePushStatus() {
     return;
   }
   try {
-    if (Notification.permission === 'denied') { el.textContent = '🔕 ' + deniedHelp(); return; }
-    /* Attendre la resynchronisation déjà lancée au chargement avant de
-       conclure. Sinon, juste après un déploiement/rechargement, cet écran
-       pouvait annoncer « pas activées » alors que l'abonnement existait
-       et était en train d'être réenregistré : faux positif Xiaomi. */
+    /* Statut serveur D'ABORD (rapide) et affiché tout de suite : si le
+       compte a déjà un appareil qui reçoit (test reçu il y a 5 minutes),
+       l'écran doit le dire immédiatement, pas attendre le service
+       worker local qui peut traîner sur Xiaomi. */
+    let status = await api('/api/push/status', {
+      method: 'POST', timeoutMs: 15000, body: { endpoint: null },
+    }).catch(() => null);
+    if (status?.devices > 0) el.textContent = t('pushOtherDevice', { n: status.devices });
+    if (Notification.permission === 'denied' && !(status?.devices > 0)) { el.textContent = '🔕 ' + deniedHelp(); return; }
     if (Notification.permission === 'granted') await syncPushSubscription({ force: true });
     const { sub } = await getLocalPushSubscription();
-    const status = await api('/api/push/status', {
+    status = await api('/api/push/status', {
       method: 'POST', timeoutMs: 15000, body: { endpoint: sub?.endpoint || null },
-    }).catch(() => null);
+    }).catch(() => status);
     if (sub && status && !keyMatches(sub, status.publicKey)) el.textContent = t('pushOutdated');
     else if (sub && status?.thisDevice) el.textContent = t('pushOn', { n: status.devices });
     else if (sub && status) el.textContent = t('pushLocalOnly');
@@ -2296,14 +2304,48 @@ async function enablePush(e) {
       return;
     }
     step = 'permission';
+    /* Régression 26/12 20h54 : les notifications MARCHAIENT déjà (test
+       reçu) via un abonnement existant du compte, mais « Activer /
+       réparer » dans l'APK exigeait une nouvelle autorisation dont la
+       fenêtre ne s'affichait jamais -> blocage puis TimeoutError.
+       On vérifie donc d'abord l'existant : abonnement local présent ou
+       appareil déjà connu du serveur = notifications actives, on ne
+       casse pas ce qui marche en redemandant une autorisation. */
+    const existing = await api('/api/push/status', {
+      method: 'POST', timeoutMs: 15000, body: { endpoint: null },
+    }).catch(() => null);
+    const { sub: localSub } = await getLocalPushSubscription();
     pushStep(t('step1'));
-    /* Si l'autorisation est déjà accordée, ne pas la redemander :
-       sur Xiaomi/TWA, requestPermission() peut rester bloqué alors
-       qu'il n'y a aucune fenêtre à afficher. */
-    const permission = Notification.permission === 'granted' || Notification.permission === 'denied'
-      ? Notification.permission
-      : await withTimeout(Notification.requestPermission(), 25000, 'permission');
+    let permission = Notification.permission;
+    if (localSub) permission = 'granted';
+    else if (permission === 'default') {
+      try {
+        permission = await withTimeout(Notification.requestPermission(), 8000, 'permission');
+      } catch (err) {
+        if (existing?.devices > 0) {
+          /* Pas de fenêtre dans cette appli, mais le compte reçoit déjà :
+             succès, pas d'erreur effrayante, et on envoie le test. */
+          pushStep(t('pushOtherDevice', { n: existing.devices }), 'ok');
+          step = 'test';
+          pushStep(t('step4'));
+          const data = await api('/api/push/test', { method: 'POST', timeoutMs: 20000, body: {} });
+          pushStep(describePushResult(data), data.sent ? 'ok' : 'warn');
+          await refreshDiagnostics();
+          return;
+        }
+        throw err;
+      }
+    }
     if (permission !== 'granted') {
+      if (existing?.devices > 0) {
+        pushStep(t('pushOtherDevice', { n: existing.devices }), 'ok');
+        step = 'test';
+        pushStep(t('step4'));
+        const data = await api('/api/push/test', { method: 'POST', timeoutMs: 20000, body: {} });
+        pushStep(describePushResult(data), data.sent ? 'ok' : 'warn');
+        await refreshDiagnostics();
+        return;
+      }
       reportActivation('permission', 'error', new Error('permission=' + permission));
       pushStep('🔕 ' + deniedHelp(), 'warn');
       return;

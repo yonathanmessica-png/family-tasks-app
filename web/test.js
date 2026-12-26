@@ -246,11 +246,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       appJsPush.includes('getLocalPushSubscription') && appJsPush.includes('getRegistrations()')
       && appJsPush.includes('pushOtherDevice') && appJsPush.includes('status?.devices > 0'));
     check('activation push : aucun spinner infini, timeouts permission/SW/abonnement + erreur claire FR/HE',
-      appJsPush.includes('function withTimeout') && appJsPush.includes("withTimeout(Notification.requestPermission(), 25000, 'permission')")
+      appJsPush.includes('function withTimeout') && appJsPush.includes("withTimeout(Notification.requestPermission(), 8000, 'permission')")
       && appJsPush.includes("Notification.permission === 'granted'")
       && appJsPush.includes("withTimeout(navigator.serviceWorker.ready, 10000, 'service-worker')")
       && appJsPush.includes("pushManager.subscribe({ userVisibleOnly: true")
       && appJsPush.includes('hintPermissionTimeout') && appJsPush.includes('הטלפון לא הציג'));
+    check('activation push : appareil existant qui reçoit = succès sans redemander autorisation (régression 20h54)',
+      appJsPush.includes('existing?.devices > 0') && appJsPush.includes('localSub')
+      && appJsPush.includes('Statut serveur'));
     const badSub = await req('/api/push/subscribe', {
       method: 'POST', token: yairToken, body: { subscription: { endpoint: 'https://example.invalid/x' } },
     });
