@@ -863,6 +863,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes("tab = isAdmin() ? 'famille' : 'profil'")
       && (appJs.text.match(/membersPhotosTitle:/g) || []).length === 2
       && appJs.text.includes('photoControlsHtml(u)'));
+
+    check('app.js : onglet Paramètres / הגדרות (plus Profil / פרופיל en onglet)',
+      appJs.text.includes("tabProfile: 'Paramètres'") && appJs.text.includes("tabProfile: 'הגדרות'")
+      && !appJs.text.includes("tabProfile: 'Profil'") && !appJs.text.includes("tabProfile: 'פרופיל'"));
     const delAdmin = await req('/api/tasks/' + taskId, { method: 'DELETE', token: adminToken });
     check('admin peut supprimer', delAdmin.status === 200);
 
