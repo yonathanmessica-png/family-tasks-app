@@ -2,7 +2,9 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AppState,
   FlatList,
+  Linking,
   Platform,
   Pressable,
   SafeAreaView,
@@ -13,9 +15,11 @@ import {
 } from 'react-native';
 import {
   cancelTaskReminders,
-  ensureNotificationPermission,
+  getNotificationPermission,
+  requestNotificationPermission,
   scheduleTaskReminders,
   scheduleTestNotification,
+  type NotificationPermissionState,
 } from './src/notifications';
 import { loadMembers, loadTasks, saveMembers, saveTasks } from './src/storage';
 import {
@@ -80,6 +84,8 @@ export default function App() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [notificationPermission, setNotificationPermission] =
+    useState<NotificationPermissionState | null>(null);
   const listRef = useRef<FlatList<Task>>(null);
 
   useEffect(() => {
@@ -89,8 +95,16 @@ export default function App() {
       setTasks(t);
       setSelectedMemberIds(m[0] ? [m[0].id] : []);
       setLoaded(true);
-      ensureNotificationPermission().catch(() => undefined);
+      // Check only: do not pop the system prompt on first launch without
+      // context. The banner below explains and lets the user ask.
+      setNotificationPermission(await getNotificationPermission());
     })();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        getNotificationPermission().then(setNotificationPermission).catch(() => undefined);
+      }
+    });
+    return () => subscription.remove();
   }, []);
 
   const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
@@ -169,19 +183,24 @@ export default function App() {
     const names = task.memberIds.map((id) => memberById.get(id)?.name).filter(Boolean).join(', ');
     setFeedback(`✅ Tâche ajoutée pour ${names}.`);
     // Then schedule every selected reminder (best effort, never throws).
-    const ids = await scheduleTaskReminders(
+    const scheduled = await scheduleTaskReminders(
       task,
       task.memberIds.map((id) => memberById.get(id)).filter((m): m is Member => Boolean(m)),
     );
-    if (ids.length > 0) {
-      const updated = { ...task, notificationIds: ids };
+    setNotificationPermission(scheduled.permission);
+    if (scheduled.ids.length > 0) {
+      const updated = { ...task, notificationIds: scheduled.ids };
       await persistTasks(withTask.map((t) => (t.id === task.id ? updated : t)));
       setFeedback(
-        `✅ Tâche ajoutée pour ${names} · ${ids.length} rappel${ids.length > 1 ? 's' : ''} programmé${ids.length > 1 ? 's' : ''}.`,
+        `✅ Tâche ajoutée pour ${names} · ${scheduled.ids.length} rappel${scheduled.ids.length > 1 ? 's' : ''} programmé${scheduled.ids.length > 1 ? 's' : ''}.`,
+      );
+    } else if (task.reminders.length > 0 && !scheduled.permission.granted) {
+      setFeedback(
+        `✅ Tâche ajoutée pour ${names}. 🔕 Rappels non programmés : les notifications sont refusées. Autorise-les dans l’encadré ci-dessus.`,
       );
     } else if (task.reminders.length > 0) {
       setFeedback(
-        `✅ Tâche ajoutée pour ${names}. Rappels non programmés (heure déjà passée ou notifications refusées).`,
+        `✅ Tâche ajoutée pour ${names}. Rappels non programmés : l’heure du rappel est déjà passée.`,
       );
     }
     setAdding(false);
@@ -195,12 +214,15 @@ export default function App() {
       );
     } else {
       const reopened: Task = { ...task, done: false, notificationIds: [] };
-      const ids = await scheduleTaskReminders(
+      const scheduled = await scheduleTaskReminders(
         reopened,
         reopened.memberIds.map((id) => memberById.get(id)).filter((m): m is Member => Boolean(m)),
       );
+      setNotificationPermission(scheduled.permission);
       await persistTasks(
-        tasks.map((t) => (t.id === task.id ? { ...reopened, notificationIds: ids } : t)),
+        tasks.map((t) =>
+          t.id === task.id ? { ...reopened, notificationIds: scheduled.ids } : t,
+        ),
       );
     }
   }
@@ -211,7 +233,31 @@ export default function App() {
   }
 
   async function testNotification() {
-    setFeedback(await scheduleTestNotification());
+    const result = await scheduleTestNotification();
+    setNotificationPermission(result.permission);
+    setFeedback(result.message);
+  }
+
+  async function allowNotifications() {
+    const permission = await requestNotificationPermission();
+    setNotificationPermission(permission);
+    setFeedback(
+      permission.granted
+        ? '✅ Notifications autorisées. Teste avec le lien ci-dessous.'
+        : permission.canAskAgain
+          ? '🔕 Notifications toujours refusées. Réessaie et choisis « Autoriser ».'
+          : '🔕 Android ne redemandera plus : ouvre les réglages et autorise les notifications pour Expo Go.',
+    );
+  }
+
+  async function openNotificationSettings() {
+    try {
+      await Linking.openSettings();
+    } catch {
+      setFeedback(
+        'Ouvre les réglages du téléphone : Paramètres → Applications → Expo Go → Notifications → Autoriser.',
+      );
+    }
   }
 
   const header = (
@@ -225,6 +271,37 @@ export default function App() {
             : `${remaining} tâche${remaining > 1 ? 's' : ''} à faire`}
         </Text>
       </View>
+
+      {notificationPermission && !notificationPermission.granted ? (
+        <View style={styles.permissionCard}>
+          <Text style={styles.permissionTitle}>🔕 Notifications refusées</Text>
+          <Text style={styles.permissionText}>
+            Sans autorisation, les rappels ne peuvent pas arriver sur ce téléphone.
+            {notificationPermission.canAskAgain
+              ? ' Appuie sur le bouton et choisis « Autoriser ».'
+              : ' Android ne redemandera plus tout seul : il faut les autoriser dans les réglages.'}
+          </Text>
+          <Text style={styles.permissionSteps}>
+            Paramètres → Applications → Expo Go → Notifications → Autoriser
+          </Text>
+          <View style={styles.permissionButtons}>
+            {notificationPermission.canAskAgain ? (
+              <Pressable
+                style={({ pressed }) => [styles.permissionPrimary, pressed && styles.pressed]}
+                onPress={allowNotifications}
+              >
+                <Text style={styles.permissionPrimaryText}>Autoriser les notifications</Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              style={({ pressed }) => [styles.permissionSecondary, pressed && styles.pressed]}
+              onPress={openNotificationSettings}
+            >
+              <Text style={styles.permissionSecondaryText}>Ouvrir les réglages</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Nouvelle tâche</Text>
@@ -469,6 +546,34 @@ const styles = StyleSheet.create({
   heroTitle: { color: '#fff', fontSize: 30, fontWeight: '900' },
   heroSubtitle: { color: '#c7d2fe', fontSize: 15, marginTop: 4 },
   heroCount: { color: '#fff', fontWeight: '700', marginTop: 12, fontSize: 15 },
+  permissionCard: {
+    backgroundColor: '#fff7ed',
+    borderWidth: 1.5,
+    borderColor: '#fdba74',
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 14,
+  },
+  permissionTitle: { fontSize: 17, fontWeight: '900', color: '#9a3412' },
+  permissionText: { color: '#7c2d12', marginTop: 6, lineHeight: 21 },
+  permissionSteps: { color: '#9a3412', fontWeight: '800', marginTop: 8 },
+  permissionButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
+  permissionPrimary: {
+    backgroundColor: '#ea580c',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  permissionPrimaryText: { color: '#fff', fontWeight: '900' },
+  permissionSecondary: {
+    backgroundColor: '#fff',
+    borderWidth: 1.5,
+    borderColor: '#ea580c',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  permissionSecondaryText: { color: '#c2410c', fontWeight: '900' },
   card: {
     backgroundColor: '#fff',
     borderRadius: 24,

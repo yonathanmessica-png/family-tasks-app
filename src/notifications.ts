@@ -11,78 +11,144 @@ Notifications.setNotificationHandler({
   }),
 });
 
-export async function ensureNotificationPermission(): Promise<boolean> {
+export type NotificationPermissionState = {
+  granted: boolean;
+  canAskAgain: boolean;
+  status: Notifications.PermissionStatus | 'unknown';
+};
+
+const UNKNOWN_PERMISSION: NotificationPermissionState = {
+  granted: false,
+  canAskAgain: true,
+  status: 'unknown',
+};
+
+function toPermissionState(
+  permission: Notifications.NotificationPermissionsStatus,
+): NotificationPermissionState {
+  return {
+    granted: permission.granted,
+    canAskAgain: permission.canAskAgain,
+    status: permission.status,
+  };
+}
+
+async function ensureAndroidChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync('rappels', {
+    name: 'Rappels famille',
+    importance: Notifications.AndroidImportance.HIGH,
+    vibrationPattern: [0, 250, 250, 250],
+    sound: 'default',
+  });
+}
+
+/** Read the current permission without showing the system prompt. */
+export async function getNotificationPermission(): Promise<NotificationPermissionState> {
   try {
-    if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('rappels', {
-        name: 'Rappels famille',
-        importance: Notifications.AndroidImportance.HIGH,
-      });
-    }
-    const current = await Notifications.getPermissionsAsync();
-    if (current.granted) return true;
-    const asked = await Notifications.requestPermissionsAsync();
-    return asked.granted;
+    await ensureAndroidChannel();
+    return toPermissionState(await Notifications.getPermissionsAsync());
   } catch {
-    return false;
+    return UNKNOWN_PERMISSION;
   }
 }
+
+/**
+ * Ask Android/iOS for notification permission.
+ * If the user already refused definitively, Android will not show the
+ * prompt again: canAskAgain is then false and the app must send the user
+ * to the system settings instead of failing silently.
+ */
+export async function requestNotificationPermission(): Promise<NotificationPermissionState> {
+  try {
+    await ensureAndroidChannel();
+    const current = await Notifications.getPermissionsAsync();
+    if (current.granted || !current.canAskAgain) return toPermissionState(current);
+    return toPermissionState(await Notifications.requestPermissionsAsync());
+  } catch {
+    return UNKNOWN_PERMISSION;
+  }
+}
+
+export async function ensureNotificationPermission(): Promise<boolean> {
+  return (await requestNotificationPermission()).granted;
+}
+
+export type ScheduleRemindersResult = {
+  ids: string[];
+  permission: NotificationPermissionState;
+  skippedPast: number;
+};
 
 /**
  * Schedule every selected local reminder for a task.
  * Never throws: a notification problem must never block adding a task.
- * Returns the notification ids that were actually scheduled.
  */
-export async function scheduleTaskReminders(task: Task, members: Member[]): Promise<string[]> {
+export async function scheduleTaskReminders(
+  task: Task,
+  members: Member[],
+): Promise<ScheduleRemindersResult> {
   const ids: string[] = [];
-  try {
-    const granted = await ensureNotificationPermission();
-    if (!granted) return ids;
-    const due = new Date(task.dueAt);
-    const names = members.map((m) => m.name).join(', ') || 'Famille';
-    for (const reminder of task.reminders) {
-      const when = reminderDate(task.dueAt, reminder);
-      if (!when) continue;
-      try {
-        const id = await Notifications.scheduleNotificationAsync({
-          content: {
-            title: `Rappel — ${names}`,
-            body: `${task.title} · ${due.toLocaleDateString('fr-FR')} à ${due.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`,
-            sound: true,
-          },
-          trigger: {
-            type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: when,
-            channelId: 'rappels',
-          },
-        });
-        ids.push(id);
-      } catch {
-        // Skip this reminder, keep the others.
-      }
+  let skippedPast = 0;
+  const permission = await requestNotificationPermission();
+  if (!permission.granted) return { ids, permission, skippedPast };
+
+  const due = new Date(task.dueAt);
+  const names = members.map((m) => m.name).join(', ') || 'Famille';
+  for (const reminder of task.reminders) {
+    const when = reminderDate(task.dueAt, reminder);
+    if (!when) {
+      skippedPast += 1;
+      continue;
     }
-  } catch {
-    // Notifications unavailable (e.g. Expo Go limits): the task still exists.
+    try {
+      const id = await Notifications.scheduleNotificationAsync({
+        content: {
+          title: `Rappel — ${names}`,
+          body: `${task.title} · ${due.toLocaleDateString('fr-FR')} à ${due.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`,
+          sound: 'default',
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: when,
+          channelId: 'rappels',
+        },
+      });
+      ids.push(id);
+    } catch {
+      // Skip this reminder, keep the others.
+    }
   }
-  return ids;
+  return { ids, permission, skippedPast };
 }
+
+export type TestNotificationResult = {
+  ok: boolean;
+  message: string;
+  permission: NotificationPermissionState;
+};
 
 /**
  * Quick self-test: schedule a notification 10 seconds from now so the user
  * can verify on the phone that permissions + channel + delivery all work.
- * Returns a French status message to display.
  */
-export async function scheduleTestNotification(): Promise<string> {
+export async function scheduleTestNotification(): Promise<TestNotificationResult> {
+  const permission = await requestNotificationPermission();
+  if (!permission.granted) {
+    return {
+      ok: false,
+      permission,
+      message: permission.canAskAgain
+        ? '🔕 Notification refusée : appuie sur « Autoriser les notifications » et choisis « Autoriser ».'
+        : '🔕 Notification refusée définitivement : Android ne redemandera plus. Ouvre les réglages avec le bouton ci-dessus, puis Notifications → Autoriser.',
+    };
+  }
   try {
-    const granted = await ensureNotificationPermission();
-    if (!granted) {
-      return 'Notifications refusées : autorise-les dans les réglages du téléphone pour cette appli.';
-    }
     await Notifications.scheduleNotificationAsync({
       content: {
         title: 'Test — Famille',
         body: 'Ça marche ! Les rappels arriveront comme ça. 😎',
-        sound: true,
+        sound: 'default',
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
@@ -90,9 +156,17 @@ export async function scheduleTestNotification(): Promise<string> {
         channelId: 'rappels',
       },
     });
-    return 'Notification de test programmée : elle arrive dans 10 secondes.';
+    return {
+      ok: true,
+      permission,
+      message: '✅ Notification de test programmée : elle arrive dans 10 secondes.',
+    };
   } catch (error) {
-    return `Impossible de programmer le test : ${error instanceof Error ? error.message : 'erreur inconnue'}`;
+    return {
+      ok: false,
+      permission,
+      message: `Impossible de programmer le test : ${error instanceof Error ? error.message : 'erreur inconnue'}`,
+    };
   }
 }
 
