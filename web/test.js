@@ -53,6 +53,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('app.js : aucun bandeau traduction (réessai silencieux téléphone)', !appJs.text.includes('Traduction en attente') && appJs.text.includes('translatePendingTitlesFromPhone'));
     const stylesCss = await req('/styles.css');
     check('styles.css : icônes des boutons contraintes (plus de bouton géant)', stylesCss.text.includes('.btn svg{width:20px;height:20px'));
+    check('styles.css : flèches récurrence vertes sur fond bleu clair',
+      stylesCss.text.includes('.recur-badge{') && stylesCss.text.includes('background:var(--accent-soft);color:var(--ok)'));
     check('styles.css : je m’en occupe non réclamé = blanc neutre, réclamé par moi = bleu plein, autre = atténué',
       stylesCss.text.includes('.action-btn.claim-btn{background:#fff')
       && stylesCss.text.includes('.action-btn.claim-btn.on{background:var(--accent)')

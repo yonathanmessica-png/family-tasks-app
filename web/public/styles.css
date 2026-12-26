@@ -148,7 +148,7 @@ nav.tabs button:active{background:var(--bg)}
 .task-past-chevron.open{transform:rotate(180deg)}
 .task{padding:15px 16px;position:relative}
 .recur-badge{position:absolute;top:12px;inset-inline-end:12px;width:30px;height:30px;border-radius:50%;
-  background:var(--accent-soft);color:var(--accent-dark);display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+  background:var(--accent-soft);color:var(--ok);display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
 .recur-badge svg{width:17px;height:17px}
 .recur-badge.cal{position:static;width:26px;height:26px;margin-inline-start:auto}
 .recur-badge.cal svg{width:15px;height:15px}
