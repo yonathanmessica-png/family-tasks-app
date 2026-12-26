@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-68';
+const APP_VERSION = '2026-12-26-69';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -863,9 +863,9 @@ function render() {
     <main id="tab-content"></main>
     <nav class="tabs"><div class="inner">
       <button data-tab="taches" class="${tab === 'taches' ? 'on' : ''}"><span class="ico">${icon('tasks')}</span>${t('tabTasks')}</button>
-      <button data-tab="calendrier" class="${tab === 'calendrier' ? 'on' : ''}"><span class="ico">${icon('cal')}</span>${t('tabCalendar')}</button>
       <button data-tab="ajouter" class="${tab === 'ajouter' ? 'on' : ''}"><span class="ico">${icon('plus')}</span>${t('tabAdd')}</button>
       <button data-tab="controles" class="${tab === 'controles' ? 'on' : ''}"><span class="ico">${icon('book')}${examsUpcoming7() ? `<span class="tab-badge">${examsUpcoming7()}</span>` : ''}</span>${t('tabExams')}</button>
+      <button data-tab="calendrier" class="${tab === 'calendrier' ? 'on' : ''}"><span class="ico">${icon('cal')}</span>${t('tabCalendar')}</button>
       <button data-tab="courses" class="${tab === 'courses' ? 'on' : ''}"><span class="ico">${icon('cart')}${shopping.some((i) => !i.bought) ? `<span class="tab-badge">${shopping.filter((i) => !i.bought).length}</span>` : ''}</span>${t('tabShopping')}</button>
       <button data-tab="localisation" class="${tab === 'localisation' ? 'on' : ''}"><span class="ico">${icon('pin')}${locations.some((l) => l.pendingRequest && l.userId === me.id) ? '<span class="tab-badge">1</span>' : ''}</span>${t('tabLocation')}</button>
       <button data-tab="profil" class="${tab === 'profil' ? 'on' : ''}"><span class="ico">${icon('bell')}</span>${t('tabProfile')}</button>
