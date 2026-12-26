@@ -1,12 +1,13 @@
 'use strict';
-/* Famille — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
+/* Qui fait quoi ? — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
+const APP_VERSION = '2026-12-26-3';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const STR = {
   fr: {
-    appName: 'Famille', tagline: 'Qui fait quoi, et quand —<br>avec un rappel pour chacun.',
-    headerSub: 'Qui fait quoi, et quand.', loading: 'On ouvre la maison…',
+    appName: 'Qui fait quoi ?', tagline: 'Les petites tâches de la famille,<br>sans oublier personne.',
+    headerSub: 'Les petites tâches de la famille, sans oublier personne.', loading: 'On ouvre la maison…',
     noConnection: 'Pas de connexion au serveur. Vérifie ton internet et réessaie. (Le serveur gratuit peut mettre ~1 minute à se réveiller la première fois.)',
     error: 'Erreur', moment: 'Un instant…', showPassword: 'Voir le mot de passe',
     language: 'Langue de l’application', french: 'Français', hebrew: 'עברית',
@@ -123,8 +124,8 @@ const STR = {
     logout: 'Se déconnecter ({name})',
     pushUnsupportedIos: 'Sur iPhone, ajoute d’abord l’appli à l’écran d’accueil (voir ci-dessous), ouvre-la depuis son icône, puis reviens ici.',
     pushUnsupported: 'Ce navigateur ne gère pas les notifications push. Essaie avec Chrome sur Android.',
-    deniedIos: 'Notifications refusées. Sur iPhone : Réglages → Notifications → Famille → Autoriser, puis reviens ici et réessaie.',
-    deniedAndroid: 'Notifications refusées pour ce site. Dans Chrome Android : appuie sur le cadenas 🔒 à côté de l’adresse → Autorisations → Notifications → Autoriser. Si l’appli est installée : Réglages Android → Applications → Famille (ou Chrome) → Notifications → Autoriser. Puis reviens ici et réessaie.',
+    deniedIos: 'Notifications refusées. Sur iPhone : Réglages → Notifications → Qui fait quoi ? → Autoriser, puis reviens ici et réessaie.',
+    deniedAndroid: 'Notifications refusées pour ce site. Dans Chrome Android : appuie sur le cadenas 🔒 à côté de l’adresse → Autorisations → Notifications → Autoriser. Si l’appli est installée : Réglages Android → Applications → Qui fait quoi ? (ou Chrome) → Notifications → Autoriser. Puis reviens ici et réessaie.',
     oldSubReplacing: '♻️ Je répare l’abonnement de cet appareil…',
     pushSent: '🔔 Test envoyé par le serveur à {n} appareil{s}. La notification doit apparaître d’ici quelques secondes — sors de l’appli ou verrouille l’écran pour la voir.',
     pushNoDevice: '⚠️ Le serveur n’a aucun appareil abonné pour ton compte. Appuie d’abord sur « Activer / réparer les notifications » ci-dessus.',
@@ -148,8 +149,8 @@ const STR = {
     testImpossible: '❌ Test impossible : {msg}',
   },
   he: {
-    appName: 'משפחה', tagline: 'מי עושה מה, ומתי —<br>עם תזכורת לכל אחד.',
-    headerSub: 'מי עושה מה, ומתי.', loading: 'פותחים את הבית…',
+    appName: 'מי עושה מה?', tagline: 'המשימות הקטנות של המשפחה,<br>בלי לשכוח אף אחד.',
+    headerSub: 'המשימות הקטנות של המשפחה, בלי לשכוח אף אחד.', loading: 'פותחים את הבית…',
     noConnection: 'אין חיבור לשרת. בדוק את האינטרנט ונסה שוב. (השרת החינמי יכול לקחת כדקה להתעורר בפעם הראשונה.)',
     error: 'שגיאה', moment: 'רגע…', showPassword: 'הצג סיסמה',
     language: 'שפת האפליקציה', french: 'Français', hebrew: 'עברית',
@@ -193,7 +194,7 @@ const STR = {
     emptyTasks: 'אין כאן מה לעשות בינתיים.<br>משימה חדשה? לשונית <b>הוסף</b> למטה.',
     markDone: 'סמן כבוצע', doneBtn: 'בוצע', notDoneBtn: 'לא בוצע', delete: 'מחק', doneBy: 'בוצע על ידי {name}',
     originalText: 'טקסט מקורי: {text}',
-    normalTasksNote: 'אתה יכול לסמן את המשימות שלך כ« בוצע » עם העיגול. רק מנהלים (אבא ואמא) יכולים למחוק משימה.',
+    normalTasksNote: 'לחץ על כפתור « בוצע » כשהמשימה שלך הסתיימה. רק מנהלים (אבא ואמא) יכולים למחוק משימה.',
     confirmDeleteTask: 'למחוק את המשימה הזו?', taskDeleted: 'המשימה נמחקה.',
     newTask: 'משימה חדשה', editTask: 'עריכת משימה', saveChanges: 'שמור שינויים',
     cancel: 'ביטול', edit: 'ערוך', taskUpdated: 'השינויים נשמרו. לא נשלחה התראה',
@@ -266,7 +267,7 @@ const STR = {
     logout: 'התנתק ({name})',
     pushUnsupportedIos: 'באייפון, קודם הוסף את האפליקציה למסך הבית (ראה למטה), פתח אותה מהסמל שלה, ואז חזור לכאן.',
     pushUnsupported: 'הדפדפן הזה לא תומך בהתראות push. נסה עם Chrome באנדרואיד.',
-    deniedIos: 'ההתראות נדחו. באייפון: הגדרות ← התראות ← משפחה ← אפשר, ואז חזור לכאן ונסה שוב.',
+    deniedIos: 'ההתראות נדחו. באייפון: הגדרות ← התראות ← מי עושה מה? ← אפשר, ואז חזור לכאן ונסה שוב.',
     deniedAndroid: 'ההתראות לאתר הזה נדחו. ב-Chrome באנדרואיד: לחץ על המנעול 🔒 ליד הכתובת ← הרשאות ← התראות ← אפשר. אם האפליקציה מותקנת: הגדרות אנדרואיד ← אפליקציות ← משפחה (או Chrome) ← התראות ← אפשר. ואז חזור לכאן ונסה שוב.',
     oldSubReplacing: '♻️ אני מתקן את המנוי של המכשיר הזה…',
     pushSent: '🔔 הבדיקה נשלחה מהשרת ל-{n} מכשירים. ההתראה צריכה להופיע תוך כמה שניות — צא מהאפליקציה או נעל את המסך כדי לראות אותה.',
@@ -301,7 +302,7 @@ function t(key, vars = {}) {
 function applyLang() {
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
-  document.title = lang === 'he' ? 'משפחה — מי עושה מה?' : 'Famille — Qui fait quoi ?';
+  document.title = lang === 'he' ? 'מי עושה מה?' : 'Qui fait quoi ?';
   localStorage.setItem('famille-lang', lang);
 }
 function setLang(l) { lang = l === 'he' ? 'he' : 'fr'; applyLang(); }
@@ -398,7 +399,7 @@ function clearFieldErrors(ids) { ids.forEach((id) => fieldError(id, '')); }
 /* ---------------- Connexion / inscription ---------------- */
 function authHeroHtml() {
   return `<div class="auth-hero">
-      <img class="auth-logo" src="/icons/icon-192.png" alt="">
+      <img class="auth-logo" src="/icons/icon-192.png?v=3" alt="">
       <h1>${t('appName')}</h1>
       <p class="sub">${t('tagline')}</p>
     </div>`;
@@ -612,7 +613,7 @@ function render() {
   if (!me) return renderAuth();
   $app.innerHTML = `
     <header class="top">
-      <div class="brand"><img class="brand-mark" src="/icons/icon-192.png" alt="">
+      <div class="brand"><img class="brand-mark" src="/icons/icon-192.png?v=3" alt="">
         <div><h1>${t('appName')}</h1><p class="sub">${t('headerSub')}</p></div></div>
       <div class="me-chip">${avatar(me)}
         <div><div class="me-name">${esc(me.name)}</div>
@@ -1296,8 +1297,34 @@ async function testPush(e) {
 }
 
 /* ---------------- Démarrage ---------------- */
+/* Mise à jour forcée : si le serveur sert une version plus récente que
+   celle chargée sur ce téléphone, on recharge une seule fois (garde
+   anti-boucle par version) pour ne jamais rester bloqué sur un cache. */
+async function checkForUpdate() {
+  try {
+    const res = await fetch('/api/health', { cache: 'no-store' });
+    const data = await res.json();
+    if (data.version && data.version !== APP_VERSION
+        && sessionStorage.getItem('qfq-reloaded-for') !== data.version) {
+      sessionStorage.setItem('qfq-reloaded-for', data.version);
+      location.reload();
+    }
+  } catch (_) { /* hors ligne : on garde la version actuelle */ }
+}
+checkForUpdate();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch((e) => console.error('SW', e));
+  let reloadingForSw = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloadingForSw) return;
+    if (sessionStorage.getItem('qfq-sw-reloaded') === APP_VERSION) return;
+    reloadingForSw = true;
+    sessionStorage.setItem('qfq-sw-reloaded', APP_VERSION);
+    location.reload();
+  });
+  navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+    .then((reg) => reg.update())
+    .catch((e) => console.error('SW', e));
   navigator.serviceWorker.addEventListener('message', async (e) => {
     if (e.data?.type === 'push-subscription-changed' && e.data.subscription && token) {
       try {

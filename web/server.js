@@ -11,6 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
+const APP_VERSION = '2026-12-26-3';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -150,8 +151,8 @@ const STR = {
     cantEditTask: 'Tu ne peux modifier que tes propres tâches. Demande à un admin pour celle-ci.',
     pushIncomplete: 'Abonnement push incomplet (endpoint ou clés manquants). Réessaie « Activer les notifications ».',
     notFound: 'Introuvable.', serverError: 'Erreur serveur.',
-    reminderTitle: 'Rappel famille',
-    doneTitle: 'Tâche faite, bravo !', testTitle: 'Test notifications',
+    reminderTitle: 'Qui fait quoi ?',
+    doneTitle: 'Tâche faite, bravo !', testTitle: 'Qui fait quoi ? — test',
     testBody: 'Parfait, les notifications marchent sur cet appareil.',
     forNames: (names) => `pour ${names || 'la famille'}`,
     doneBy: (name) => `fait par ${name}`,
@@ -168,8 +169,8 @@ const STR = {
     cantEditTask: 'אפשר לערוך רק משימות שיצרת. בקש ממנהל לערוך את זו.',
     pushIncomplete: 'המנוי להתראות לא שלם (חסר endpoint או מפתחות). נסה שוב « הפעל התראות ».',
     notFound: 'לא נמצא.', serverError: 'שגיאת שרת.',
-    reminderTitle: 'תזכורת משפחתית',
-    doneTitle: 'המשימה בוצעה, כל הכבוד!', testTitle: 'בדיקת התראות',
+    reminderTitle: 'מי עושה מה?',
+    doneTitle: 'המשימה בוצעה, כל הכבוד!', testTitle: 'מי עושה מה? — בדיקה',
     testBody: 'מעולה, ההתראות עובדות במכשיר הזה.',
     forNames: (names) => `עבור ${names || 'המשפחה'}`,
     doneBy: (name) => `בוצע על ידי ${name}`,
@@ -639,7 +640,7 @@ async function api(req, res, url) {
   const reqLang = normLang(body?.language);
   if (body === null) return errJson(res, 400, 'fr', 'invalidRequest');
 
-  if (p === '/api/health') return sendJson(res, 200, { ok: true, users: db.users.length, storage: store.kind, persistent: store.persistent });
+  if (p === '/api/health') return sendJson(res, 200, { ok: true, version: APP_VERSION, users: db.users.length, storage: store.kind, persistent: store.persistent });
   if (p === '/api/push/public-key') return sendJson(res, 200, { publicKey: db.vapid.publicKey });
   if (p === '/api/bootstrap') return sendJson(res, 200, { hasUsers: db.users.length > 0, storage: store.kind, persistent: store.persistent });
 
@@ -979,7 +980,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     const iconMatch = /^\/icons\/icon-(192|512|180)\.png$/.exec(url.pathname);
     if (iconMatch) {
-      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400, immutable' });
       return res.end(Buffer.from(ICONS[iconMatch[1]], 'base64'));
     }
     let file = url.pathname === '/' ? '/index.html' : url.pathname;
@@ -990,7 +991,7 @@ const server = http.createServer(async (req, res) => {
     const target = path.join(PUBLIC_DIR, file);
     res.writeHead(200, {
       'Content-Type': MIME[path.extname(target)] || 'application/octet-stream',
-      'Cache-Control': file === '/sw.js' ? 'no-cache' : 'public, max-age=300',
+      'Cache-Control': 'no-cache, must-revalidate',
     });
     fs.createReadStream(target).pipe(res);
   } catch (err) {

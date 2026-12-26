@@ -106,9 +106,6 @@ nav.tabs button .ico{display:block;font-size:21px;margin-bottom:2px;line-height:
 .task.done{opacity:.72}
 .task.done .title{text-decoration:line-through;color:var(--muted)}
 .task .meta{color:var(--muted);font-size:14.5px;margin-top:6px;line-height:1.65}
-.donebox{width:32px;height:32px;border-radius:50%;border:2.5px solid #cfd8d3;background:#fff;cursor:pointer;flex:0 0 auto;font-size:17px;font-weight:900;color:#fff;display:flex;align-items:center;justify-content:center;margin-top:1px;transition:all .13s}
-.donebox:active{transform:scale(.9)}
-.donebox.on{background:var(--ok);border-color:var(--ok)}
 .iconbtn{background:#faf8f4;border:1px solid var(--line);border-radius:12px;font-size:17px;cursor:pointer;padding:8px 10px;flex:0 0 auto}
 .iconbtn:active{background:var(--danger-soft)}
 .empty{text-align:center;color:var(--muted);padding:44px 22px;font-size:16.5px;line-height:1.65;background:rgba(255,255,255,.65);border:1.5px dashed var(--line2);border-radius:var(--radius);margin:16px 0}
@@ -215,8 +212,6 @@ nav.tabs button:active{transform:scale(.97)}
 .task.overdue::before{background:var(--coral)}
 .task.done::before{background:var(--ok-soft)}
 .task .title{font-size:18.5px}
-.donebox{width:44px;height:44px;border-width:2.5px;font-size:20px;margin-top:0}
-.donebox.on{animation:pop .35s ease}
 .task-meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
 .pill{display:inline-flex;align-items:center;gap:6px;background:#f6f2e9;color:var(--soft);
   border:1px solid var(--line);border-radius:999px;padding:6px 11px;font-size:13.5px;font-weight:700;line-height:1.25}

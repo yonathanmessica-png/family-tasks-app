@@ -39,7 +39,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       try { const h = await req('/api/health'); if (h.json?.ok) break; } catch (_) {}
       await sleep(200);
     }
-    check('health', (await req('/api/health')).json.ok === true);
+    const health = await req('/api/health');
+    check('health', health.json.ok === true);
+    check('health expose la version (mise à jour forcée)', typeof health.json.version === 'string' && health.json.version.length > 0);
+    const appJs = await req('/app.js');
+    check('app.js : même version que le serveur', appJs.text.includes("APP_VERSION = '" + health.json.version + "'"));
+    check('app.js : aucun grand rond (donebox) sur les tâches', !appJs.text.includes('donebox'));
+    check('app.js : nouveau nom FR/HE', appJs.text.includes("appName: 'Qui fait quoi ?'") && appJs.text.includes("appName: 'מי עושה מה?'"));
 
     const boot0 = await req('/api/bootstrap');
     check('bootstrap : aucun compte au départ', boot0.status === 200 && boot0.json.hasUsers === false);
@@ -126,6 +132,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     const manifest = await req('/manifest.webmanifest');
     check('manifest servi', manifest.status === 200 && manifest.json.display === 'standalone' && manifest.json.icons.length >= 2);
+    check('manifest : nouveau nom', manifest.json.name === 'Qui fait quoi ?' && manifest.json.short_name === 'Qui fait quoi ?');
     const sw = await req('/sw.js');
     check('service worker servi', sw.status === 200 && sw.text.includes("addEventListener('push'"));
     const icon = await fetch(BASE + '/icons/icon-192.png');

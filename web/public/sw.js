@@ -1,8 +1,9 @@
 /* Service worker — cache app shell + réception Web Push. */
-const CACHE = 'famille-v12';
+const CACHE = 'qfq-v13';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest',
-  '/icons/icon-192.png', '/icons/icon-512.png'];
+  '/icons/icon-192.png?v=3', '/icons/icon-512.png?v=3'];
 
+self.addEventListener('message', (e) => { if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); });
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
@@ -17,23 +18,22 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.pathname.startsWith('/api/')) return; // toujours le réseau pour les données
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-cache' })
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy));
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
         return res;
       })
       .catch(() => caches.match(e.request).then((r) => r || caches.match('/index.html')))
   );
 });
 self.addEventListener('push', (e) => {
-  let data = { title: 'Famille', body: 'Petit rappel de la famille.', url: '/' };
+  let data = { title: 'Qui fait quoi ?', body: 'Petit rappel de la famille.', url: '/' };
   try { data = { ...data, ...e.data.json() }; } catch (_) { if (e.data) data.body = e.data.text(); }
   e.waitUntil(self.registration.showNotification(data.title, {
     body: data.body,
-    icon: '/icons/icon-192.png',
-    badge: '/icons/icon-192.png',
-    tag: data.tag || 'famille',
+    icon: '/icons/icon-192.png?v=3',
+    badge: '/icons/icon-192.png?v=3',
+    tag: data.tag || 'qfq',
     renotify: true,
     vibrate: [200, 100, 200],
     data: { url: data.url || '/' },
