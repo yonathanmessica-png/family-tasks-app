@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-55';
+const APP_VERSION = '2026-12-26-56';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -104,7 +104,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     errRecurrenceDay: 'Choisis un jour du mois entre 1 et 31.',
     weekdaysShort: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'],
     weekdaysLong: ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
-    recurDaily: 'Tous les jours', recurWeekly: 'Chaque {days}', recurMonthly: 'Le {day} de chaque mois',
+    recurringBadge: 'Récurrent', recurDaily: 'Tous les jours', recurWeekly: 'Chaque {days}', recurMonthly: 'Le {day} de chaque mois',
     nextOccurrence: 'Prochaine : {when}', confirmDeleteSeries: 'Supprimer toute la série récurrente ?',
     diagLastPayload: 'Dernière notification : {title} — {body}',
     taskDoneNext: 'Fait, bravo ! Prochaine fois : {when}',
@@ -263,7 +263,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     errRecurrenceDay: 'בחר יום בחודש בין 1 ל-31.',
     weekdaysShort: ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'שבת'],
     weekdaysLong: ['יום ראשון', 'יום שני', 'יום שלישי', 'יום רביעי', 'יום חמישי', 'יום שישי', 'שבת'],
-    recurDaily: 'כל יום', recurWeekly: 'כל {days}', recurMonthly: 'ב-{day} בכל חודש',
+    recurringBadge: 'חוזר', recurDaily: 'כל יום', recurWeekly: 'כל {days}', recurMonthly: 'ב-{day} בכל חודש',
     nextOccurrence: 'הבא: {when}', confirmDeleteSeries: 'למחוק את כל הסדרה החוזרת?',
     diagLastPayload: 'התראה אחרונה: {title} — {body}',
     taskDoneNext: 'בוצע, כל הכבוד! הפעם הבאה: {when}',
@@ -869,6 +869,9 @@ function recurrenceLabel(task) {
   return '';
 }
 
+function recurrenceBadge(task) {
+  return task.recurrence ? `<span class="recur-badge" title="${esc(t('recurringBadge'))}" aria-label="${esc(t('recurringBadge'))}">${icon('repeat')}</span>` : '';
+}
 function taskCardHtml(task, occurrenceDueAt) {
   const assignees = users.filter((u) => task.assigneeIds.includes(u.id));
   const names = assignees.map((u) => displayName(u)).join(', ');
@@ -880,13 +883,13 @@ function taskCardHtml(task, occurrenceDueAt) {
   const claim = (task.claim && task.claim.occurrenceDueAt === task.dueAt) ? task.claim : null;
   const claimer = claim ? userById(claim.userId) : null;
   const multi = task.assigneeIds.length > 1;
-  return `<div class="card task ${task.done ? 'done' : ''} ${overdue ? 'overdue' : ''}">
+  return `<div class="card task ${task.done ? 'done' : ''} ${overdue ? 'overdue' : ''}">${recurrenceBadge(task)}
     <div class="task-main">
       <div class="title" dir="auto">${bidiText(task.title)}</div>
       <div class="task-meta">
         <span class="pill"><span class="avatar-stack">${assignees.map((u) => avatar(u, true)).join('')}</span>${esc(names)}</span>
         <span class="pill ${overdue ? 'overdue' : 'when'}">${icon('cal')}${esc(recur && dueAt === task.dueAt ? t('nextOccurrence', { when: dayLabel(dueAt) }) : dayLabel(dueAt))}${overdue ? ' · ' + esc(t('overdue')) : ''}</span>
-        ${recur ? `<span class="pill recur">${icon('repeat')}${esc(recur)}</span>` : ''}
+        ${recur ? `<span class="pill recur">${esc(recur)}</span>` : ''}
         ${reminders ? `<span class="pill">${icon('bell')}${esc(reminders)}</span>` : ''}
         ${multi && claimer ? `<span class="pill claim-pill">${avatar(claimer, true)}${esc(claimer.id === me.id ? t('claimYou') : t('claimedBy', { name: displayName(claimer) }))}</span>` : ''}
         ${task.done && task.doneBy ? `<span class="pill">${icon('check')}${esc(t('doneBy', { name: displayName(userById(task.doneBy)) }))}</span>` : ''}
@@ -1045,6 +1048,7 @@ function calDayCardHtml(day, items, fmtDay, todayStr) {
         <span class="cal-time">${esc(time)}</span>
         <span class="cal-item-main"><span class="cal-item-title" dir="auto">${bidiText(task.title)}</span>
         <span class="cal-item-who"><span class="avatar-stack">${assignees.map((u) => avatar(u, true)).join('')}</span>${esc(assignees.map((u) => displayName(u)).join(', '))}${claimer && task.assigneeIds.length > 1 ? ' · 🙋 ' + esc(displayName(claimer)) : ''}</span></span>
+        ${task.recurrence ? `<span class="recur-badge cal" title="${esc(t('recurringBadge'))}" aria-label="${esc(t('recurringBadge'))}">${icon('repeat')}</span>` : ''}
       </button>`;
     }).join('')}
   </div>`;

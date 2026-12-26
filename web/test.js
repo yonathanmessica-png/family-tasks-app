@@ -47,6 +47,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('app.js : aucun grand rond (donebox) sur les tâches', !appJs.text.includes('donebox'));
     check('app.js : marque HomeFlow FR/HE', (appJs.text.match(/appName: 'HomeFlow'/g) || []).length === 2);
     check('app.js : aucun filtre membre sur la page Tâches', !appJs.text.includes('data-filter'));
+    check('app.js : indicateur récurrence coin carte + calendrier FR/HE',
+      appJs.text.includes("recurringBadge: 'Récurrent'") && appJs.text.includes("recurringBadge: 'חוזר'")
+      && appJs.text.includes('recurrenceBadge(task)') && appJs.text.includes('recur-badge cal'));
     check('app.js : aucun bandeau traduction (réessai silencieux téléphone)', !appJs.text.includes('Traduction en attente') && appJs.text.includes('translatePendingTitlesFromPhone'));
     const stylesCss = await req('/styles.css');
     check('styles.css : icônes des boutons contraintes (plus de bouton géant)', stylesCss.text.includes('.btn svg{width:20px;height:20px'));
