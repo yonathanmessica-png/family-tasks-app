@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-65';
+const APP_VERSION = '2026-12-26-66';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -44,7 +44,7 @@ async function loadDb() {
   if (!db || typeof db !== 'object') {
     db = { users: [], tasks: [], sessions: [], pushSubs: [], inviteCode: null, vapid: null };
   }
-  db.users ||= []; db.tasks ||= []; db.shopping ||= []; db.exams ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {}; db.activationLog ||= {};
+  db.users ||= []; db.tasks ||= []; db.shopping ||= []; db.exams ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {}; db.activationLog ||= {}; db.locations ||= {}; db.locationRequests ||= [];
   for (const u of db.users) u.language = normLang(u.language);
   migrateUserOrderAndColors();
   restoreOwnerAdmin(db);
@@ -331,6 +331,13 @@ const STR = {
     adminClearShopping: 'Seuls les admins peuvent vider les articles achetés.',
     photoInvalid: 'Photo invalide ou trop lourde. Choisis une autre image.',
     cantPhoto: 'Tu ne peux changer que ta propre photo de profil.',
+    locAdminOnly: 'Seuls les admins peuvent demander une position.',
+    locChildOnly: 'Seuls Ella et Yair peuvent partager leur position.',
+    locTargetOnly: 'On peut demander la position seulement à Ella ou Yair.',
+    locInvalid: 'Position invalide. Réessaie dehors ou près d’une fenêtre.',
+    locTitle: 'HomeFlow — Localisation',
+    locRequestBody: (name) => `${name} te demande où tu es. Ouvre HomeFlow et appuie sur « Partager ma position ».`,
+    locSharedBody: (name) => `${name} a partagé sa position. Ouvre HomeFlow pour la voir sur la carte.`,
     forNames: (names) => `pour ${names || 'la famille'}`,
     doneBy: (name) => `fait par ${name}`,
   },
@@ -370,6 +377,13 @@ const STR = {
     adminClearShopping: 'רק מנהלים יכולים לרוקן את המוצרים שנקנו.',
     photoInvalid: 'תמונה לא תקינה או כבדה מדי. בחר תמונה אחרת.',
     cantPhoto: 'אפשר לשנות רק את תמונת הפרופיל שלך.',
+    locAdminOnly: 'רק מנהלים יכולים לבקש מיקום.',
+    locChildOnly: 'רק אלה ויאיר יכולים לשתף את המיקום שלהם.',
+    locTargetOnly: 'אפשר לבקש מיקום רק מאלה או מיאיר.',
+    locInvalid: 'מיקום לא תקין. נסה שוב בחוץ או ליד חלון.',
+    locTitle: 'HomeFlow — מיקום',
+    locRequestBody: (name) => `${name} שואל/ת איפה אתה/את. פתח/י את HomeFlow ולחץ/י על « שתף את המיקום שלי ».`,
+    locSharedBody: (name) => `${name} שיתף/ה את המיקום. פתח/י את HomeFlow כדי לראות אותו על המפה.`,
     forNames: (names) => `עבור ${names || 'המשפחה'}`,
     doneBy: (name) => `בוצע על ידי ${name}`,
   },
@@ -1454,6 +1468,8 @@ async function api(req, res, url) {
     db.pushSubs = db.pushSubs.filter((s) => s.userId !== target.id);
     delete db.pushLog[target.id];
     delete db.activationLog[target.id];
+    if (db.locations) delete db.locations[target.id];
+    db.locationRequests = (db.locationRequests || []).filter((r) => r.toId !== target.id && r.fromId !== target.id);
     await saveDb(); return sendJson(res, 200, { ok: true });
   }
 
@@ -1928,6 +1944,62 @@ async function api(req, res, url) {
     if (!isAdmin(me) && exam.createdBy !== me.id) return errJson(res, 403, lang, 'cantEditExam');
     db.exams = db.exams.filter((x) => x.id !== exam.id);
     await saveDb(); return sendJson(res, 200, { ok: true });
+  }
+
+  /* Localisation à la demande (approuvé 2026-12-26) : pas de suivi
+     permanent, seule la DERNIÈRE position partagée par Ella/Yair est
+     gardée. Admins voient tout, un enfant seulement la sienne. */
+  if (p === '/api/locations' && method === 'GET') {
+    const children = sortedUsers().filter((u) => isExamChild(u));
+    const visible = isAdmin(me) ? children : children.filter((u) => u.id === me.id);
+    return sendJson(res, 200, { locations: visible.map((u) => ({
+      userId: u.id,
+      position: db.locations[u.id] || null,
+      pendingRequest: db.locationRequests.find((r) => r.toId === u.id && r.status === 'pending') || null,
+    })) });
+  }
+  if (p === '/api/locations/request' && method === 'POST') {
+    if (!isAdmin(me)) return errJson(res, 403, lang, 'locAdminOnly');
+    const target = db.users.find((u) => u.id === body.userId);
+    if (!target || !isExamChild(target)) return errJson(res, 400, lang, 'locTargetOnly');
+    db.locationRequests = db.locationRequests.filter((r) => !(r.toId === target.id && r.status === 'pending'));
+    const request = { id: uid(), fromId: me.id, toId: target.id, at: Date.now(), status: 'pending' };
+    db.locationRequests.push(request);
+    await saveDb();
+    const result = await pushToUsers([target.id], (recipient) => {
+      const l = normLang(recipient?.language);
+      return { title: t(l, 'locTitle'), body: STR[l].locRequestBody(displayName(me, l)),
+        url: '/?tab=localisation', tag: 'location-request-' + target.id };
+    }, 'localisation-demande').catch((e) => ({ sent: 0, devices: 0, error: e.message }));
+    return sendJson(res, 200, { ok: true, request, pushed: result.sent || 0, devices: result.devices || 0 });
+  }
+  if (p === '/api/locations/share' && method === 'POST') {
+    if (!isExamChild(me)) return errJson(res, 403, lang, 'locChildOnly');
+    const lat = Number(body.lat), lng = Number(body.lng), accuracy = Number(body.accuracy);
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180
+        || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 10000) {
+      return errJson(res, 400, lang, 'locInvalid');
+    }
+    const position = { lat, lng, accuracy: Math.round(accuracy), at: Date.now() };
+    db.locations[me.id] = position; // dernière position seulement, pas d'historique
+    for (const r of db.locationRequests) {
+      if (r.toId === me.id && r.status === 'pending') { r.status = 'done'; r.doneAt = Date.now(); }
+    }
+    db.locationRequests = db.locationRequests.slice(-20);
+    await saveDb();
+    const adminIds = db.users.filter((u) => isAdmin(u)).map((u) => u.id);
+    pushToUsers(adminIds, (recipient) => {
+      const l = normLang(recipient?.language);
+      return { title: t(l, 'locTitle'), body: STR[l].locSharedBody(displayName(me, l)),
+        url: '/?tab=localisation', tag: 'location-shared-' + me.id };
+    }, 'localisation-partagee').catch((e) => console.error('location push', e.message));
+    return sendJson(res, 200, { ok: true, position });
+  }
+  if (p === '/api/locations/me' && method === 'DELETE') {
+    if (!isExamChild(me)) return errJson(res, 403, lang, 'locChildOnly');
+    delete db.locations[me.id];
+    await saveDb();
+    return sendJson(res, 200, { ok: true });
   }
   if (p === '/api/push/status' && method === 'GET') {
     return sendJson(res, 200, {

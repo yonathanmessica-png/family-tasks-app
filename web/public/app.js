@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-65';
+const APP_VERSION = '2026-12-26-66';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -53,6 +53,21 @@ const STR = {
     admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille', tabProfile: 'Paramètres', profileTitle: 'Paramètres', photoAdd: '📷 Ajouter une photo', photoChange: '📷 Changer la photo', photoRemove: 'Retirer la photo', photoSaved: 'Photo de profil enregistrée.', photoRemoved: 'Photo retirée.', photoError: 'Impossible de lire cette image.', tabCalendar: 'Calendrier', calendarTitle: 'Calendrier',
     tabShopping: 'Courses', shoppingTitle: 'Liste de courses', shopAdd: 'Ajouter à la liste', shopAddTitle: 'Ajouter un article',
     tabExams: 'Contrôles', examsTitle: 'Contrôles et devoirs importants',
+    tabLocation: 'Position', locationTitle: 'Localisation',
+    locWhere: 'Où es-tu ?', locAsking: 'Demande envoyée…', locAsked: 'Demande envoyée à {name}. Dès qu’il/elle appuie sur « Partager ma position », tu la verras ici.',
+    locNoDevice: '⚠️ {name} n’a pas d’appareil abonné aux notifications : appelle-le/la ou dis-lui d’ouvrir HomeFlow, onglet Position.',
+    locNever: 'Aucune position partagée pour le moment.',
+    locSharedAt: 'Partagée le {when}', locAccuracy: 'Précision : environ {n} m',
+    locOpenMap: 'Ouvrir sur la carte', locWaiting: 'En attente de sa réponse…',
+    locRequestFrom: '{name} te demande où tu es.',
+    locShareBtn: 'Partager ma position', locSharing: 'Localisation en cours…',
+    locSharedOk: 'Position partagée. Papa et Maman peuvent la voir dans HomeFlow.',
+    locMyLast: 'Ta dernière position partagée : {when}',
+    locDeleteMine: 'Effacer ma position', locDeleted: 'Ta position a été effacée.',
+    locDenied: 'Position refusée. Autorise la localisation pour HomeFlow : sur iPhone, Réglages, Confidentialité, Service de localisation, Safari ou HomeFlow, Pendant l’utilisation. Sur Android, cadenas ou réglages de l’appli, Autorisations, Position, Autoriser. Puis réessaie.',
+    locUnavailable: 'Position introuvable. Sors dehors ou près d’une fenêtre, active le GPS, puis réessaie.',
+    locTimeout: 'Ça prend trop de temps. Réessaie dehors, GPS activé.',
+    locUnsupported: 'Ce téléphone ne donne pas la position à cette appli. Essaie depuis l’icône HomeFlow installée.',
     examAddTitle: 'Ajouter un contrôle', examEditTitle: 'Modifier le contrôle',
     examTypeExam: 'Contrôle', examTypeHomework: 'Devoir important',
     examChild: 'Pour qui ?', examSubject: 'Matière', examSubjectEx: 'Ex. Maths, Anglais, Mikra…',
@@ -212,6 +227,21 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה', tabProfile: 'הגדרות', profileTitle: 'הגדרות', photoAdd: '📷 הוסף תמונה', photoChange: '📷 החלף תמונה', photoRemove: 'הסר תמונה', photoSaved: 'תמונת הפרופיל נשמרה.', photoRemoved: 'התמונה הוסרה.', photoError: 'אי אפשר לקרוא את התמונה הזו.', tabCalendar: 'לוח שנה', calendarTitle: 'לוח שנה',
     tabShopping: 'קניות', shoppingTitle: 'רשימת קניות', shopAdd: 'הוסף לרשימה', shopAddTitle: 'הוספת פריט',
     tabExams: 'מבחנים', examsTitle: 'מבחנים / עבודת בית להגשה',
+    tabLocation: 'מיקום', locationTitle: 'מיקום',
+    locWhere: 'איפה אתה/את?', locAsking: 'שולח בקשה…', locAsked: 'הבקשה נשלחה ל{name}. ברגע שהוא/היא ילחץ/תלחץ על « שתף את המיקום שלי », תראה אותו כאן.',
+    locNoDevice: '⚠️ ל{name} אין מכשיר מנוי להתראות: התקשר/י אליו/אליה או בקש/י לפתוח את HomeFlow, לשונית מיקום.',
+    locNever: 'עוד לא שותף מיקום.',
+    locSharedAt: 'שותף ב{when}', locAccuracy: 'דיוק: כ-{n} מטר',
+    locOpenMap: 'פתח במפה', locWaiting: 'מחכה לתשובה…',
+    locRequestFrom: '{name} שואל/ת איפה אתה/את.',
+    locShareBtn: 'שתף את המיקום שלי', locSharing: 'מאתר מיקום…',
+    locSharedOk: 'המיקום שותף. אבא ואמא יכולים לראות אותו ב-HomeFlow.',
+    locMyLast: 'המיקום האחרון ששיתפת: {when}',
+    locDeleteMine: 'מחק את המיקום שלי', locDeleted: 'המיקום שלך נמחק.',
+    locDenied: 'המיקום נדחה. אפשר מיקום ל-HomeFlow: באייפון, הגדרות, פרטיות, שירותי מיקום, Safari או HomeFlow, בזמן השימוש. באנדרואיד, הגדרות האפליקציה, הרשאות, מיקום, אפשר. ואז נסה שוב.',
+    locUnavailable: 'אי אפשר למצוא מיקום. צא החוצה או ליד חלון, הפעל GPS, ונסה שוב.',
+    locTimeout: 'זה לוקח יותר מדי זמן. נסה שוב בחוץ, עם GPS פעיל.',
+    locUnsupported: 'הטלפון הזה לא נותן מיקום לאפליקציה הזו. נסה מהסמל של HomeFlow המותקן.',
     examAddTitle: 'הוספת מבחן', examEditTitle: 'עריכת מבחן',
     examTypeExam: 'מבחן', examTypeHomework: 'עבודת בית להגשה',
     examChild: 'עבור מי?', examSubject: 'מקצוע', examSubjectEx: 'לדוגמה מתמטיקה, אנגלית, מקרא…',
@@ -372,9 +402,9 @@ function bindLangToggle(rerender) {
 }
 
 let token = localStorage.getItem('famille-token') || '';
-let me = null, users = [], tasks = [], shopping = [], exams = [], inviteCode = null;
+let me = null, users = [], tasks = [], shopping = [], exams = [], locations = [], inviteCode = null;
 let editingExam = null;
-let tab = 'taches', message = null, editingTask = null;
+let tab = new URLSearchParams(location.search).get('tab') === 'localisation' ? 'localisation' : 'taches', message = null, editingTask = null;
 let calWeekOffset = 0, calSelected = null;
 let calView = 'week', calMonthOffset = 0, calSelectedDay = null;
 let authMode = 'login';
@@ -422,6 +452,7 @@ const ICONS = {
   pencil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4Z"/><path d="m14.5 6.5 3 3"/></svg>',
   cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/><path d="M2.5 3.5h2l2.6 12.5a2 2 0 0 0 2 1.5h8.7a2 2 0 0 0 2-1.6L21.5 7H6"/></svg>',
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.8"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12.5 5 5 10-11"/></svg>',
 };
 const icon = (name) => ICONS[name] || '';
@@ -691,6 +722,7 @@ async function loadAll() {
     tasks = (await api('/api/tasks')).tasks;
     shopping = (await api('/api/shopping')).items || [];
     exams = (await api('/api/exams')).exams || [];
+    locations = (await api('/api/locations').catch(() => ({ locations: [] }))).locations || [];
     render();
     syncPushSubscription();
   } catch (err) {
@@ -806,6 +838,7 @@ async function refresh() {
   tasks = (await api('/api/tasks')).tasks;
   shopping = (await api('/api/shopping')).items || [];
   exams = (await api('/api/exams')).exams || [];
+  locations = (await api('/api/locations').catch(() => ({ locations: [] }))).locations || [];
   me = userById(me.id) || me;
   if (me.language && me.language !== lang) setLang(me.language);
   translatePendingTitlesFromPhone();
@@ -834,17 +867,20 @@ function render() {
       <button data-tab="ajouter" class="${tab === 'ajouter' ? 'on' : ''}"><span class="ico">${icon('plus')}</span>${t('tabAdd')}</button>
       <button data-tab="courses" class="${tab === 'courses' ? 'on' : ''}"><span class="ico">${icon('cart')}${shopping.some((i) => !i.bought) ? `<span class="tab-badge">${shopping.filter((i) => !i.bought).length}</span>` : ''}</span>${t('tabShopping')}</button>
       <button data-tab="controles" class="${tab === 'controles' ? 'on' : ''}"><span class="ico">${icon('book')}${examsUpcoming7() ? `<span class="tab-badge">${examsUpcoming7()}</span>` : ''}</span>${t('tabExams')}</button>
+      <button data-tab="localisation" class="${tab === 'localisation' ? 'on' : ''}"><span class="ico">${icon('pin')}${locations.some((l) => l.pendingRequest && l.userId === me.id) ? '<span class="tab-badge">1</span>' : ''}</span>${t('tabLocation')}</button>
       <button data-tab="profil" class="${tab === 'profil' ? 'on' : ''}"><span class="ico">${icon('bell')}</span>${t('tabProfile')}</button>
     </div></nav>`;
   document.querySelectorAll('nav.tabs button').forEach((b) =>
     b.addEventListener('click', async () => { tab = b.dataset.tab; if (tab !== 'ajouter') editingTask = null; setMsg(null); render(); window.scrollTo(0, 0);
       if (tab === 'courses') { try { shopping = (await api('/api/shopping')).items || []; render(); translatePendingShoppingFromPhone(); } catch (_) {} }
-      if (tab === 'controles') { try { exams = (await api('/api/exams')).exams || []; render(); translatePendingExamsFromPhone(); } catch (_) {} } }));
+      if (tab === 'controles') { try { exams = (await api('/api/exams')).exams || []; render(); translatePendingExamsFromPhone(); } catch (_) {} }
+      if (tab === 'localisation') { try { locations = (await api('/api/locations')).locations || []; render(); } catch (_) {} } }));
   if (tab === 'taches') renderTasks();
   else if (tab === 'calendrier') renderCalendar();
   else if (tab === 'ajouter') renderAdd();
   else if (tab === 'courses') renderShopping();
   else if (tab === 'controles') renderExams();
+  else if (tab === 'localisation') renderLocation();
   else if (tab === 'profil' && isAdmin()) renderFamily();
   else renderProfile();
 }
@@ -1519,6 +1555,86 @@ function nextSensibleDue(now = new Date()) {
   }
   return d;
 }
+
+/* Localisation à la demande : admins demandent, Ella/Yair partagent
+   en un appui. Pas de suivi permanent, dernière position seulement. */
+function locWhen(ts) {
+  return new Date(ts).toLocaleString(locale(), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+}
+function renderLocation() {
+  const el = document.getElementById('tab-content');
+  const children = sortFamily(users.filter((u) => locations.some((l) => l.userId === u.id)));
+  if (isAdmin()) {
+    el.innerHTML = `<h2>${icon('pin')} ${t('locationTitle')}</h2>` + children.map((u) => {
+      const loc = locations.find((l) => l.userId === u.id) || {};
+      const pos = loc.position;
+      const mapUrl = pos ? `https://www.google.com/maps/search/?api=1&query=${pos.lat},${pos.lng}` : '';
+      return `<div class="card loc-card">
+        <div class="member-main">${avatar(u)}<div class="grow">
+          <div class="name">${esc(displayName(u))}</div>
+          <div class="meta">${pos ? `${t('locSharedAt', { when: locWhen(pos.at) })}<br>${t('locAccuracy', { n: pos.accuracy })}` : t('locNever')}
+          ${loc.pendingRequest ? `<br>${t('locWaiting')}` : ''}</div>
+        </div></div>
+        <div class="task-actions">
+          <button class="action-btn done-btn" data-loc-request="${u.id}">${icon('pin')} ${t('locWhere')}</button>
+          ${pos ? `<a class="action-btn" href="${mapUrl}" target="_blank" rel="noopener">${t('locOpenMap')}</a>` : ''}
+        </div></div>`;
+    }).join('');
+    el.querySelectorAll('[data-loc-request]').forEach((b) => b.addEventListener('click', async () => {
+      const child = userById(b.dataset.locRequest);
+      setBusy(b, true, t('locAsking'));
+      try {
+        const r = await api('/api/locations/request', { method: 'POST', body: { userId: child.id } });
+        locations = (await api('/api/locations')).locations || [];
+        setMsg(r.devices ? 'ok' : 'warn', r.devices ? t('locAsked', { name: displayName(child) }) : t('locNoDevice', { name: displayName(child) }));
+      } catch (err) { setMsg('err', err.message); }
+      render();
+    }));
+    return;
+  }
+  const mine = locations.find((l) => l.userId === me.id) || {};
+  const from = mine.pendingRequest ? userById(mine.pendingRequest.fromId) : null;
+  el.innerHTML = `<h2>${icon('pin')} ${t('locationTitle')}</h2>
+    <div class="card loc-card">
+      ${from ? `<p class="loc-request-from">${esc(t('locRequestFrom', { name: displayName(from) }))}</p>` : ''}
+      <button class="btn" id="loc-share">${icon('pin')} ${t('locShareBtn')}</button>
+      ${mine.position ? `<p class="meta" style="margin-top:12px">${t('locMyLast', { when: locWhen(mine.position.at) })}</p>
+      <div class="task-actions"><button class="action-btn danger" id="loc-delete">${t('locDeleteMine')}</button></div>` : ''}
+    </div>`;
+  document.getElementById('loc-share').addEventListener('click', (e) => shareMyLocation(e.currentTarget));
+  document.getElementById('loc-delete')?.addEventListener('click', async () => {
+    try { await api('/api/locations/me', { method: 'DELETE' });
+      locations = (await api('/api/locations')).locations || [];
+      setMsg('ok', t('locDeleted')); } catch (err) { setMsg('err', err.message); }
+    render();
+  });
+}
+function shareMyLocation(btn) {
+  if (!navigator.geolocation) { setMsg('err', t('locUnsupported')); render(); return; }
+  setBusy(btn, true, t('locSharing'));
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    try {
+      await api('/api/locations/share', { method: 'POST', body: {
+        lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy } });
+      locations = (await api('/api/locations')).locations || [];
+      setMsg('ok', t('locSharedOk'));
+    } catch (err) { setMsg('err', err.message); }
+    render();
+  }, (err) => {
+    setMsg('err', err.code === 1 ? t('locDenied') : err.code === 3 ? t('locTimeout') : t('locUnavailable'));
+    render();
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+}
+/* Onglet Position ouvert chez un admin : rafraîchir pour voir la
+   réponse arriver sans recharger. */
+setInterval(async () => {
+  if (!me || tab !== 'localisation' || document.hidden) return;
+  try {
+    const fresh = (await api('/api/locations')).locations || [];
+    if (JSON.stringify(fresh) !== JSON.stringify(locations)) { locations = fresh; render(); }
+  } catch (_) {}
+}, 6000);
+
 function renderAdd() {
   const el = document.getElementById('tab-content');
   const editing = editingTask;

@@ -327,3 +327,11 @@ nav.tabs button .ico svg{width:23px;height:23px}
 
 /* Navigation 6 onglets : Famille/Profil toujours visible, jamais coupé */
 nav.tabs button{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Localisation à la demande */
+.loc-card .name{font-weight:700;font-size:16.5px}
+.loc-card .meta{color:var(--muted);font-size:14px;margin-top:4px;line-height:1.6}
+.loc-card a.action-btn{text-decoration:none}
+.loc-request-from{font-weight:700;color:var(--navy);font-size:16.5px;margin:0 0 14px}
+nav.tabs button{font-size:10.5px}
+nav.tabs button .ico svg{width:21px;height:21px}

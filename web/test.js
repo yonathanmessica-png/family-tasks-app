@@ -248,6 +248,50 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('push test avec faux endpoint : échec rapporté, pas de crash',
       pushTestYair.status === 200 && pushTestYair.json.sent === 0 && pushTestYair.json.failed === 1);
 
+
+    /* Localisation à la demande : admins demandent, Ella/Yair partagent,
+       dernière position seulement, enfant ne voit que la sienne. */
+    const locAdmin0 = await req('/api/locations', { token: adminToken });
+    check('localisation : admin voit Ella et Yair, aucune position au départ',
+      locAdmin0.status === 200 && locAdmin0.json.locations.length === 2
+      && locAdmin0.json.locations.every((l) => l.position === null));
+    const locReqByChild = await req('/api/locations/request', { method: 'POST', token: yairToken, body: { userId: ellaId } });
+    check('localisation : un enfant ne peut pas demander une position', locReqByChild.status === 403);
+    const locReq = await req('/api/locations/request', { method: 'POST', token: adminToken, body: { userId: yairId } });
+    check('localisation : admin demande à Yair (push sans appareil géré)', locReq.status === 200 && locReq.json.ok === true);
+    const locYair = await req('/api/locations', { token: yairToken });
+    check('localisation : Yair voit sa demande en attente, pas celle d’Ella',
+      locYair.json.locations.length === 1 && locYair.json.locations[0].userId === yairId
+      && !!locYair.json.locations[0].pendingRequest);
+    const locShareAdmin = await req('/api/locations/share', { method: 'POST', token: adminToken, body: { lat: 32.08, lng: 34.78, accuracy: 10 } });
+    check('localisation : un admin ne partage pas de position', locShareAdmin.status === 403);
+    const locBad = await req('/api/locations/share', { method: 'POST', token: yairToken, body: { lat: 999, lng: 34.78, accuracy: 10 } });
+    check('localisation : coordonnées invalides refusées', locBad.status === 400);
+    const locShare = await req('/api/locations/share', { method: 'POST', token: yairToken, body: { lat: 32.0853, lng: 34.7818, accuracy: 12.4 } });
+    check('localisation : Yair partage, précision arrondie', locShare.status === 200 && locShare.json.position.accuracy === 12);
+    const locAdmin1 = await req('/api/locations', { token: adminToken });
+    const yairLoc = locAdmin1.json.locations.find((l) => l.userId === yairId);
+    check('localisation : admin voit la position, demande terminée',
+      yairLoc.position.lat === 32.0853 && yairLoc.pendingRequest === null);
+    const ellaLoginLoc = await req('/api/login', { method: 'POST', body: { username: 'ella', password: 'secret3' } });
+    const locElla = await req('/api/locations', { token: ellaLoginLoc.json.token });
+    check('localisation : Ella ne voit pas la position de Yair',
+      locElla.json.locations.length === 1 && locElla.json.locations[0].userId === ellaId
+      && locElla.json.locations[0].position === null);
+    const locShare2 = await req('/api/locations/share', { method: 'POST', token: yairToken, body: { lat: 32.09, lng: 34.79, accuracy: 20 } });
+    const locAdmin2 = await req('/api/locations', { token: adminToken });
+    check('localisation : seul le dernier partage est gardé (pas d’historique)',
+      locShare2.status === 200 && locAdmin2.json.locations.find((l) => l.userId === yairId).position.lat === 32.09);
+    const locDel = await req('/api/locations/me', { method: 'DELETE', token: yairToken });
+    const locAdmin3 = await req('/api/locations', { token: adminToken });
+    check('localisation : Yair peut effacer sa position',
+      locDel.status === 200 && locAdmin3.json.locations.find((l) => l.userId === yairId).position === null);
+    check('app.js : onglet Position FR/HE + partage GPS + carte',
+      appJs.text.includes("tabLocation: 'Position'") && appJs.text.includes("tabLocation: 'מיקום'")
+      && appJs.text.includes('navigator.geolocation.getCurrentPosition')
+      && appJs.text.includes('google.com/maps/search')
+      && appJs.text.includes("data-tab=\"localisation\""));
+
     /* --- Fuseau : serveur en UTC, rappels en heure d'Israël ---
        Tâche due dimanche 27/12/2026 à 09:39 en Israël = 07:39 UTC.
        Le téléphone envoie des instants faux : le serveur recalcule. */
