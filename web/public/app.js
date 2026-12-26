@@ -48,9 +48,9 @@ const STR = {
     tasksTitle: 'Les tâches', todoCount: '{n} à faire', all: 'Tout le monde',
     emptyTitle: 'Tout est fait, bravo !',
     emptyTasks: 'Rien à faire ici pour le moment.<br>Une nouvelle tâche ? Onglet <b>Ajouter</b> en bas.',
-    markDone: 'Marquer fait', delete: 'Supprimer', doneBy: 'Fait par {name}',
+    markDone: 'Marquer fait', doneBtn: 'Fait', notDoneBtn: 'Pas fait', delete: 'Supprimer', doneBy: 'Fait par {name}',
     originalText: 'Texte original : {text}',
-    normalTasksNote: 'Tu peux cocher tes tâches « fait » avec le rond. Seuls les admins (Papa et Maman) peuvent supprimer une tâche.',
+    normalTasksNote: 'Appuie sur le bouton « Fait » quand ta tâche est terminée. Seuls les admins (Papa et Maman) peuvent supprimer une tâche.',
     confirmDeleteTask: 'Supprimer cette tâche ?', taskDeleted: 'Tâche supprimée.',
     newTask: 'Nouvelle tâche', editTask: 'Modifier la tâche', saveChanges: 'Enregistrer les changements',
     cancel: 'Annuler', edit: 'Modifier', taskUpdated: 'Changements enregistrés. Aucune notification envoyée',
@@ -125,12 +125,12 @@ const STR = {
     pushUnsupported: 'Ce navigateur ne gère pas les notifications push. Essaie avec Chrome sur Android.',
     deniedIos: 'Notifications refusées. Sur iPhone : Réglages → Notifications → Famille → Autoriser, puis reviens ici et réessaie.',
     deniedAndroid: 'Notifications refusées pour ce site. Dans Chrome Android : appuie sur le cadenas 🔒 à côté de l’adresse → Autorisations → Notifications → Autoriser. Si l’appli est installée : Réglages Android → Applications → Famille (ou Chrome) → Notifications → Autoriser. Puis reviens ici et réessaie.',
-    oldSubReplacing: '♻️ Ancien abonnement détecté (clé du serveur changée après redéploiement) : je le remplace…',
+    oldSubReplacing: '♻️ Je répare l’abonnement de cet appareil…',
     pushSent: '🔔 Test envoyé par le serveur à {n} appareil{s}. La notification doit apparaître d’ici quelques secondes — sors de l’appli ou verrouille l’écran pour la voir.',
     pushNoDevice: '⚠️ Le serveur n’a aucun appareil abonné pour ton compte. Appuie d’abord sur « Activer / réparer les notifications » ci-dessus.',
     pushFailed: '⚠️ Le serveur a essayé {n} appareil{s} mais l’envoi a échoué{detail}. Appuie sur « Activer / réparer les notifications » pour refaire l’abonnement, puis reteste.',
     pushFailedCode: ' (erreur {codes})', pushCleaned: ', et il a nettoyé l’ancien abonnement',
-    pushOutdated: '⚠️ Abonnement périmé sur cet appareil (le serveur a changé de clé après un redéploiement). Appuie sur « Activer / réparer » : ça refait l’abonnement proprement.',
+    pushOutdated: '⚠️ Les notifications de cet appareil doivent être réparées. Appuie sur « Activer / réparer les notifications ».',
     pushOn: '✅ Notifications activées : cet appareil est abonné et le serveur connaît {n} appareil{s} pour ton compte.',
     pushLocalOnly: '⚠️ Cet appareil est abonné dans le navigateur, mais le serveur ne le connaît pas encore. Appuie sur « Activer / réparer » pour l’enregistrer.',
     pushOff: 'Pas encore activées sur cet appareil. Appuie sur le bouton ci-dessous et choisis « Autoriser ».',
@@ -145,7 +145,6 @@ const STR = {
     pushEnableFailed: '❌ Échec : {msg} — vérifie ta connexion, puis réessaie. Si ça persiste, envoie une capture de ce message.',
     sendingTest: 'Envoi du test…',
     pushIosTestStep: 'Sur iPhone, installe d’abord l’appli sur l’écran d’accueil et ouvre-la depuis son icône.',
-    pushOutdatedTest: '⚠️ Abonnement périmé (clé du serveur changée). Appuie sur « Activer / réparer les notifications », ça refait tout proprement.',
     testImpossible: '❌ Test impossible : {msg}',
   },
   he: {
@@ -192,7 +191,7 @@ const STR = {
     tasksTitle: 'המשימות', todoCount: '{n} לביצוע', all: 'כולם',
     emptyTitle: 'הכול בוצע, כל הכבוד!',
     emptyTasks: 'אין כאן מה לעשות בינתיים.<br>משימה חדשה? לשונית <b>הוסף</b> למטה.',
-    markDone: 'סמן כבוצע', delete: 'מחק', doneBy: 'בוצע על ידי {name}',
+    markDone: 'סמן כבוצע', doneBtn: 'בוצע', notDoneBtn: 'לא בוצע', delete: 'מחק', doneBy: 'בוצע על ידי {name}',
     originalText: 'טקסט מקורי: {text}',
     normalTasksNote: 'אתה יכול לסמן את המשימות שלך כ« בוצע » עם העיגול. רק מנהלים (אבא ואמא) יכולים למחוק משימה.',
     confirmDeleteTask: 'למחוק את המשימה הזו?', taskDeleted: 'המשימה נמחקה.',
@@ -269,12 +268,12 @@ const STR = {
     pushUnsupported: 'הדפדפן הזה לא תומך בהתראות push. נסה עם Chrome באנדרואיד.',
     deniedIos: 'ההתראות נדחו. באייפון: הגדרות ← התראות ← משפחה ← אפשר, ואז חזור לכאן ונסה שוב.',
     deniedAndroid: 'ההתראות לאתר הזה נדחו. ב-Chrome באנדרואיד: לחץ על המנעול 🔒 ליד הכתובת ← הרשאות ← התראות ← אפשר. אם האפליקציה מותקנת: הגדרות אנדרואיד ← אפליקציות ← משפחה (או Chrome) ← התראות ← אפשר. ואז חזור לכאן ונסה שוב.',
-    oldSubReplacing: '♻️ נמצא מנוי ישן (מפתח השרת השתנה אחרי פריסה מחדש): אני מחליף אותו…',
+    oldSubReplacing: '♻️ אני מתקן את המנוי של המכשיר הזה…',
     pushSent: '🔔 הבדיקה נשלחה מהשרת ל-{n} מכשירים. ההתראה צריכה להופיע תוך כמה שניות — צא מהאפליקציה או נעל את המסך כדי לראות אותה.',
     pushNoDevice: '⚠️ לשרת אין מכשיר מנוי לחשבון שלך. קודם לחץ על « הפעל / תקן התראות » למעלה.',
     pushFailed: '⚠️ השרת ניסה {n} מכשירים אבל השליחה נכשלה{detail}. לחץ על « הפעל / תקן התראות » כדי לחדש את המנוי, ואז בדוק שוב.',
     pushFailedCode: ' (שגיאה {codes})', pushCleaned: ', והוא ניקה את המנוי הישן',
-    pushOutdated: '⚠️ המנוי במכשיר הזה פג (השרת החליף מפתח אחרי פריסה מחדש). לחץ על « הפעל / תקן »: זה מחדש את המנוי כמו שצריך.',
+    pushOutdated: '⚠️ צריך לתקן את ההתראות במכשיר הזה. לחץ על « הפעל / תקן התראות ».',
     pushOn: '✅ ההתראות מופעלות: המכשיר הזה מנוי והשרת מכיר {n} מכשירים לחשבון שלך.',
     pushLocalOnly: '⚠️ המכשיר הזה מנוי בדפדפן, אבל השרת עוד לא מכיר אותו. לחץ על « הפעל / תקן » כדי לרשום אותו.',
     pushOff: 'עוד לא מופעל במכשיר הזה. לחץ על הכפתור למטה ובחר « אפשר ».',
@@ -289,7 +288,6 @@ const STR = {
     pushEnableFailed: '❌ נכשל: {msg} — בדוק את החיבור ונסה שוב. אם זה ממשיך, שלח צילום מסך של ההודעה הזו.',
     sendingTest: 'שולח בדיקה…',
     pushIosTestStep: 'באייפון, קודם התקן את האפליקציה במסך הבית ופתח אותה מהסמל שלה.',
-    pushOutdatedTest: '⚠️ המנוי פג (מפתח השרת השתנה). לחץ על « הפעל / תקן התראות », זה מחדש הכול כמו שצריך.',
     testImpossible: '❌ אי אפשר לבדוק: {msg}',
   },
 };
@@ -563,6 +561,7 @@ function bindInstallBtn() {
 
 /* ---------------- Données ---------------- */
 let pushSyncedFor = '';
+let pushSyncAttemptAt = 0;
 /* Si cet appareil est déjà abonné aux notifications (autorisation accordée)
    mais sous un autre compte (ex. Papa a activé, puis Ella se connecte sur
    le même téléphone), on ré-enregistre l'abonnement au compte connecté.
@@ -570,15 +569,22 @@ let pushSyncedFor = '';
 async function syncPushSubscription() {
   try {
     if (!me || pushSyncedFor === me.id) return;
-    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+    if (Date.now() - pushSyncAttemptAt < 60000) return;
+    pushSyncAttemptAt = Date.now();
+    if (!pushSupported()) return;
     if (Notification.permission !== 'granted') return;
-    const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.getSubscription();
-    if (!sub) return;
+    /* Autorisation déjà accordée : on répare tout seul, sans geste.
+       Abonnement absent, périmé ou attaché à un autre compte :
+       syncSubscription refait l'abonnement et l'enregistre au
+       compte connecté. En cas d'échec (geste requis par le
+       navigateur), le bouton « Activer / réparer » reste le recours,
+       avec un seul message clair dans l'onglet Famille. */
+    const reg = await swReady();
     const { publicKey } = await api('/api/push/public-key');
-    if (!keyMatches(sub, publicKey)) return; // clé périmée : « Activer / réparer » s'en occupe
-    await api('/api/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON(), vapidPublicKey: publicKey } });
+    await syncSubscription(reg, publicKey, { quiet: true });
     pushSyncedFor = me.id;
+    refreshDiagnostics();
+    updatePushStatus();
   } catch (_) { /* silencieux : le bouton Activer reste là */ }
 }
 async function loadAll() {
@@ -674,8 +680,7 @@ function renderTasks() {
       const recur = recurrenceLabel(task);
       const showOriginal = task.titleOriginal && task.titleOriginal !== task.title;
       return `<div class="card task ${task.done ? 'done' : ''} ${overdue ? 'overdue' : ''}">
-        <button class="donebox ${task.done ? 'on' : ''}" data-done="${task.id}" title="${esc(t('markDone'))}" aria-label="${esc(t('markDone'))}">${task.done ? '✓' : ''}</button>
-        <div style="flex:1;min-width:0">
+        <div class="task-main">
           <div class="title">${esc(task.title)}</div>
           ${showOriginal ? `<div class="original" dir="${task.titleLang === 'he' ? 'rtl' : 'ltr'}">${esc(t('originalText', { text: task.titleOriginal }))}</div>` : ''}
           ${isAdmin() && task.translationPending?.length ? `<div class="original">${esc(t('translationPending', { langs: task.translationPending.map((l) => l === 'he' ? 'עברית' : 'Français').join(', ') }))}</div>` : ''}
@@ -687,9 +692,10 @@ function renderTasks() {
             ${task.done && task.doneBy ? `<span class="pill">${icon('check')}${esc(t('doneBy', { name: userById(task.doneBy)?.name || '' }))}</span>` : ''}
           </div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:8px">
-          ${(isAdmin() || task.createdBy === me.id) ? `<button class="iconbtn" data-edit="${task.id}" title="${esc(t('edit'))}" aria-label="${esc(t('edit'))}">${icon('pencil')}</button>` : ''}
-          ${isAdmin() ? `<button class="iconbtn" data-delete="${task.id}" title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}">${icon('trash')}</button>` : ''}
+        <div class="task-actions">
+          <button class="action-btn done-btn ${task.done ? 'on' : ''}" data-done="${task.id}">${icon('check')}${esc(task.done ? t('notDoneBtn') : t('doneBtn'))}</button>
+          ${(isAdmin() || task.createdBy === me.id) ? `<button class="action-btn" data-edit="${task.id}">${icon('pencil')}${esc(t('edit'))}</button>` : ''}
+          ${isAdmin() ? `<button class="action-btn danger" data-delete="${task.id}">${icon('trash')}${esc(t('delete'))}</button>` : ''}
         </div>
       </div>`;
     }).join('')}
@@ -1077,15 +1083,18 @@ function urlBase64ToUint8Array(base64) {
   const raw = atob((base64 + padding).replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
 }
-function keyMatches(sub, publicKey) {
+/* 'unknown' quand le navigateur ne révèle pas la clé de l'abonnement :
+   ce n'est PAS un abonnement périmé, ne pas alarmer pour rien. */
+function keyState(sub, publicKey) {
   try {
     const current = sub?.options?.applicationServerKey;
-    if (!current) return false;
+    if (!current) return 'unknown';
     const a = new Uint8Array(current);
     const b = urlBase64ToUint8Array(publicKey);
-    return a.length === b.length && a.every((v, i) => v === b[i]);
-  } catch (_) { return false; }
+    return a.length === b.length && a.every((v, i) => v === b[i]) ? 'match' : 'mismatch';
+  } catch (_) { return 'unknown'; }
 }
+const keyMatches = (sub, publicKey) => keyState(sub, publicKey) !== 'mismatch';
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const deniedHelp = () => t(isIOS ? 'deniedIos' : 'deniedAndroid');
 const STEP_KEYS = {
@@ -1154,10 +1163,10 @@ async function swReady() {
   }
   return ready;
 }
-async function syncSubscription(reg, publicKey) {
+async function syncSubscription(reg, publicKey, { quiet = false } = {}) {
   let sub = await reg.pushManager.getSubscription();
   if (sub && !keyMatches(sub, publicKey)) {
-    pushStep(t('oldSubReplacing'), 'warn');
+    if (!quiet) pushStep(t('oldSubReplacing'), 'warn');
     await sub.unsubscribe().catch(() => {});
     sub = null;
   }
@@ -1197,6 +1206,7 @@ async function updatePushStatus() {
     return;
   }
   try {
+    await syncPushSubscription();
     const reg = await swReady();
     const sub = await reg.pushManager.getSubscription();
     const status = await api('/api/push/status').catch(() => null);
@@ -1266,12 +1276,13 @@ async function testPush(e) {
     }
     if (Notification.permission === 'denied') { pushStep('🔕 ' + deniedHelp(), 'warn'); return; }
     const reg = await swReady();
-    const sub = await reg.pushManager.getSubscription();
-    if (sub) {
+    if (Notification.permission === 'granted') {
+      /* Répare/enregistre l'abonnement de cet appareil en silence,
+         puis envoie le test. Un seul message en cas d'échec. */
       const { publicKey } = await api('/api/push/public-key');
-      if (keyMatches(sub, publicKey)) {
-        await api('/api/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON(), vapidPublicKey: publicKey } });
-      } else { pushStep(t('pushOutdatedTest'), 'warn'); return; }
+      await syncSubscription(reg, publicKey, { quiet: true });
+      pushSyncedFor = me.id;
+      await refreshDiagnostics();
     }
     const data = await api('/api/push/test', { method: 'POST', body: {} });
     if (!data.sent) reportActivation('test', 'error', new Error('sent=0 devices=' + data.devices));
