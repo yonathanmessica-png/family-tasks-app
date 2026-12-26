@@ -480,3 +480,74 @@ button.cal-timeline-row:active{background:var(--accent-soft)}
 .cal-timeline-title{font-weight:750;font-size:15.5px;line-height:1.35;unicode-bidi:plaintext}
 .cal-timeline-who{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:13.5px;font-weight:650}
 .cal-timeline-row .recur-badge{align-self:center}
+
+/* Confort visuel personnel (יונתן, 2026-12-26 23:14) : réglages dans
+   Paramètres, propres à chaque membre. Taille du texte, contraste
+   renforcé, mode soir automatique (19h-7h) ou manuel clair/sombre. */
+.visual-card{display:flex;flex-direction:column;gap:12px}
+.visual-card h3{margin-bottom:2px}
+.visual-seg-row{align-items:center}
+.visual-seg-label{flex-basis:92px;line-height:1.25}
+.visual-seg-row .seg button{min-height:44px;padding-inline:7px}
+html[data-text-size="large"] body{zoom:1.125}
+html[data-text-size="xlarge"] body{zoom:1.25}
+html[data-contrast="high"]{
+  --ink:#00172e;--navy:#00172e;--soft:#123a5c;--muted:#294f6e;
+  --line:#8fb4d4;--line-strong:#4d7fa8;--accent:#005ea8;--accent-dark:#003d73;
+  --accent-soft:#cfe7fa;--danger-ink:#8f1008;--ok:#145c3e;
+  --shadow:0 1px 2px rgba(0,23,46,.16),0 6px 18px rgba(0,23,46,.12);
+}
+html[data-contrast="high"] .card,html[data-contrast="high"] .chip,
+html[data-contrast="high"] .action-btn,html[data-contrast="high"] input,
+html[data-contrast="high"] select,html[data-contrast="high"] .checkline,
+html[data-contrast="high"] .due-picker,html[data-contrast="high"] .cal-timeline-row{
+  border-width:2px;
+}
+html[data-contrast="high"] :focus-visible{outline-width:3.5px}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#07182b;--surface:#10263d;--ink:#f2f7fc;--navy:#ffffff;--soft:#d3e3f1;--muted:#a9bfd2;
+  --line:#294a66;--line-strong:#406887;--accent:#2f9be8;--accent-dark:#8fd0ff;--accent-soft:#173d5e;
+  --danger:#ff8a80;--danger-ink:#ffb4ab;--danger-soft:#4a211f;
+  --warn-bg:#453a12;--warn-line:#8a741f;--warn-ink:#ffe08a;
+  --ok:#7bd8ae;--ok-soft:#173d2d;
+  --shadow:0 1px 2px rgba(0,0,0,.28),0 8px 22px rgba(0,0,0,.24);
+}
+html[data-theme="dark"][data-contrast="high"]{
+  --bg:#000d1a;--surface:#07182b;--ink:#ffffff;--navy:#ffffff;--soft:#ffffff;--muted:#d7e7f5;
+  --line:#6f9fc4;--line-strong:#a8cbe8;--accent:#66c2ff;--accent-dark:#b8e2ff;--accent-soft:#123a5c;
+  --danger-ink:#ffd0cb;--ok:#9ff0c4;
+}
+html[data-theme="dark"] input[type=text],html[data-theme="dark"] input[type=password],
+html[data-theme="dark"] input[type=datetime-local],html[data-theme="dark"] input[type=number],
+html[data-theme="dark"] input[type=date],html[data-theme="dark"] input[type=time],
+html[data-theme="dark"] select,html[data-theme="dark"] .btn.ghost,
+html[data-theme="dark"] .msg.info,html[data-theme="dark"] .auth-logo,
+html[data-theme="dark"] .seg-auth button.on,html[data-theme="dark"] .brand-mark,
+html[data-theme="dark"] nav.tabs,html[data-theme="dark"] .chip,
+html[data-theme="dark"] .checkline,html[data-theme="dark"] .task-past-toggle,
+html[data-theme="dark"] .action-btn,html[data-theme="dark"] .action-btn.done-btn,
+html[data-theme="dark"] .iconbtn,html[data-theme="dark"] .empty,
+html[data-theme="dark"] .seg button.on,html[data-theme="dark"] .avatar-badge,
+html[data-theme="dark"] .due-picker,html[data-theme="dark"] .action-btn.claim-btn,
+html[data-theme="dark"] .shop-check,html[data-theme="dark"] .cal-essential-row,
+html[data-theme="dark"] .cal-timeline-row{
+  background:var(--surface);color:var(--ink);
+}
+html[data-theme="dark"] .seg-auth,html[data-theme="dark"] .seg{background:#17324d}
+html[data-theme="dark"] .name-field,html[data-theme="dark"] .diag{background:#0b2036}
+html[data-theme="dark"] .name-field input{color:var(--ink)}
+html[data-theme="dark"] .badge{background:#453a12;color:#ffe08a}
+html[data-theme="dark"] .badge.normal{background:#17324d;color:var(--muted)}
+html[data-theme="dark"] h2 .badge,html[data-theme="dark"] .task-section-head .badge{
+  background:var(--accent-soft);color:var(--accent-dark)}
+html[data-theme="dark"] .member-chevron{background:#17324d;color:var(--accent-dark)}
+html[data-theme="dark"] .avatar-stack .avatar{box-shadow:0 0 0 2px var(--surface)}
+html[data-theme="dark"] .loc-avatar{box-shadow:0 0 0 3px var(--surface),0 3px 10px rgba(0,0,0,.35)}
+html[data-theme="dark"] .cal-exam-banner{background:#45300d;border-color:#d98a16;color:#ffe0ae}
+html[data-theme="dark"] .cal-exam-banner-text strong{color:#ffd27a}
+html[data-theme="dark"] .loc-where-btn{background:#145c4c;color:#c9f7e8}
+html[data-theme="dark"] .loc-where-btn:active{background:#1b735f}
+html[data-theme="dark"] code{background:#17324d;color:var(--ink)}
+html[data-theme="dark"] input::placeholder{color:#91a9bd}
+@media (max-width:380px){.visual-seg-label{flex-basis:76px}.visual-seg-row .seg button{font-size:13px;padding-inline:4px}}

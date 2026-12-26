@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-96';
+const APP_VERSION = '2026-12-26-97';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -151,6 +151,9 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     addMember: 'Ajouter le membre', inviteFree: 'Ou inscription libre avec le code famille :',
     onlyAdminsMembers: 'Seuls les admins peuvent ajouter des membres ou changer les rôles.',
     myLanguage: 'Ma langue',
+    visualTitle: 'Confort visuel', visualTextSize: 'Taille du texte', visualNormal: 'Normal', visualLarge: 'Grand', visualXlarge: 'Très grand',
+    visualContrast: 'Contraste', visualContrastHigh: 'Renforcé', visualTheme: 'Mode soir', visualAuto: 'Automatique', visualLight: 'Clair', visualDark: 'Sombre',
+    visualSaved: 'Confort visuel enregistré pour toi.',
     errMemberName: 'Écris son prénom.', errMemberUsername: 'Écris un identifiant, ex. yair.',
     errNoSpace: 'Pas d’espace dans l’identifiant.',
     memberAdded: '{name} ajouté(e). Donne-lui son identifiant « {username} » et son mot de passe.',
@@ -323,6 +326,9 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     addMember: 'הוסף את החבר', inviteFree: 'או הרשמה חופשית עם קוד המשפחה:',
     onlyAdminsMembers: 'רק מנהלים יכולים להוסיף חברים או לשנות תפקידים.',
     myLanguage: 'השפה שלי',
+    visualTitle: 'נוחות חזותית', visualTextSize: 'גודל הטקסט', visualNormal: 'רגיל', visualLarge: 'גדול', visualXlarge: 'גדול מאוד',
+    visualContrast: 'ניגודיות', visualContrastHigh: 'מחוזקת', visualTheme: 'מצב ערב', visualAuto: 'אוטומטי', visualLight: 'בהיר', visualDark: 'כהה',
+    visualSaved: 'הנוחות החזותית נשמרה עבורך.',
     errMemberName: 'כתוב את השם שלו.', errMemberUsername: 'כתוב שם משתמש, לדוגמה yair.',
     errNoSpace: 'בלי רווח בשם המשתמש.',
     memberAdded: '{name} נוסף/ה. תן לו/ה את שם המשתמש « {username} » ואת הסיסמה.',
@@ -377,6 +383,37 @@ function applyLang() {
 }
 function setLang(l) { lang = l === 'he' ? 'he' : 'fr'; applyLang(); }
 applyLang();
+/* Confort visuel personnel : appliqué seulement au membre connecté.
+   Automatique = sombre le soir/nuit (19h-7h, heure du téléphone). */
+const VISUAL_DEFAULTS = { textSize: 'normal', contrast: 'normal', theme: 'auto' };
+function normVisualClient(v) {
+  const src = v && typeof v === 'object' ? v : {};
+  return {
+    textSize: ['normal', 'large', 'xlarge'].includes(src.textSize) ? src.textSize : 'normal',
+    contrast: ['normal', 'high'].includes(src.contrast) ? src.contrast : 'normal',
+    theme: ['auto', 'light', 'dark'].includes(src.theme) ? src.theme : 'auto',
+  };
+}
+function resolvedVisualTheme(pref, now = new Date()) {
+  if (pref === 'dark') return 'dark';
+  if (pref === 'light') return 'light';
+  const h = now.getHours();
+  return (h >= 19 || h < 7) ? 'dark' : 'light';
+}
+function applyVisualSettings(v) {
+  const visual = normVisualClient(v);
+  const root = document.documentElement;
+  root.dataset.textSize = visual.textSize;
+  root.dataset.contrast = visual.contrast;
+  root.dataset.themePreference = visual.theme;
+  root.dataset.theme = resolvedVisualTheme(visual.theme);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', root.dataset.theme === 'dark' ? '#07182b' : '#0176d3');
+  return visual;
+}
+applyVisualSettings(VISUAL_DEFAULTS);
+setInterval(() => { if (me?.visual) applyVisualSettings(me.visual); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && me?.visual) applyVisualSettings(me.visual); });
 const locale = () => (lang === 'he' ? 'he-IL' : 'fr-FR');
 function languageSelectHtml(id, selected) {
   return `<label for="${id}">${t('language')}</label>
@@ -757,6 +794,7 @@ async function syncPushSubscription({ force = false } = {}) {
 async function loadAll() {
   try {
     me = (await api('/api/me')).user;
+    applyVisualSettings(me.visual);
     setLang(me.language || 'fr');
     const u = await api('/api/users', { timeoutMs: 15000 }); users = sortFamily(u.users); inviteCode = u.inviteCode;
     tasks = (await api('/api/tasks')).tasks;
@@ -770,7 +808,7 @@ async function loadAll() {
        être injoignable quelques secondes : surtout ne pas effacer la
        session (cause des déconnexions iPhone après chaque push).
        On ne déconnecte que sur un vrai 401, sinon on réessaie. */
-    if (err.status === 401) { token = ''; localStorage.removeItem('famille-token'); me = null; renderAuth(); }
+    if (err.status === 401) { token = ''; localStorage.removeItem('famille-token'); me = null; applyVisualSettings(VISUAL_DEFAULTS); renderAuth(); }
     else setTimeout(loadAll, 4000);
   }
 }
@@ -880,6 +918,7 @@ async function refresh() {
   exams = (await api('/api/exams')).exams || [];
   locations = (await api('/api/locations').catch(() => ({ locations: [] }))).locations || [];
   me = userById(me.id) || me;
+  applyVisualSettings(me.visual);
   if (me.language && me.language !== lang) setLang(me.language);
   translatePendingTitlesFromPhone();
   translatePendingShoppingFromPhone();
@@ -2240,9 +2279,34 @@ function selfSettingsHtml() {
         <button type="button" data-my-lang="fr" class="${lang === 'fr' ? 'on' : ''}">Français</button>
         <button type="button" data-my-lang="he" class="${lang === 'he' ? 'on' : ''}">עברית</button>
       </div>
+    </div>
+    <div class="card visual-card">
+      <h3 style="margin-top:0">${t('visualTitle')}</h3>
+      ${visualSegHtml('textSize', t('visualTextSize'), [['normal', t('visualNormal')], ['large', t('visualLarge')], ['xlarge', t('visualXlarge')]])}
+      ${visualSegHtml('contrast', t('visualContrast'), [['normal', t('visualNormal')], ['high', t('visualContrastHigh')]])}
+      ${visualSegHtml('theme', t('visualTheme'), [['auto', t('visualAuto')], ['light', t('visualLight')], ['dark', t('visualDark')]])}
     </div>`;
 }
+function visualSegHtml(key, label, options) {
+  const current = normVisualClient(me?.visual)[key];
+  return `<div class="member-seg-row visual-seg-row"><span class="member-seg-label visual-seg-label">${esc(label)}</span>
+    <div class="seg seg-wide" role="group" aria-label="${esc(label)}">
+      ${options.map(([value, text]) => `<button type="button" data-visual="${key}:${value}" class="${current === value ? 'on' : ''}" aria-pressed="${current === value}">${esc(text)}</button>`).join('')}
+    </div></div>`;
+}
 function bindSelfSettings(el) {
+  el.querySelectorAll('[data-visual]').forEach((b) => b.addEventListener('click', async () => {
+    const [key, value] = b.dataset.visual.split(':');
+    const previous = normVisualClient(me.visual);
+    const visual = { ...previous, [key]: value };
+    me.visual = visual; applyVisualSettings(visual); render();
+    try {
+      const data = await api('/api/users/' + me.id, { method: 'PATCH', body: { visual } });
+      me = data.user; applyVisualSettings(me.visual); setMsg('ok', t('visualSaved')); render();
+    } catch (err) {
+      me.visual = previous; applyVisualSettings(previous); setMsg('err', err.message); render();
+    }
+  }));
   el.querySelectorAll('[data-my-lang]').forEach((b) => b.addEventListener('click', async () => {
     try {
       const data = await api('/api/users/' + me.id, { method: 'PATCH', body: { language: b.dataset.myLang } });
@@ -2252,7 +2316,7 @@ function bindSelfSettings(el) {
   }));
   document.getElementById('logout')?.addEventListener('click', async () => {
     try { await api('/api/logout', { method: 'POST', body: {} }); } catch (_) {}
-    token = ''; localStorage.removeItem('famille-token'); me = null; authMode = 'login'; setMsg(null); renderAuth();
+    token = ''; localStorage.removeItem('famille-token'); me = null; applyVisualSettings(VISUAL_DEFAULTS); authMode = 'login'; setMsg(null); renderAuth();
   });
   updatePushStatus();
   document.getElementById('push-btn')?.addEventListener('click', enablePush);

@@ -11,12 +11,25 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-96';
+const APP_VERSION = '2026-12-26-97';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const normLang = (l) => (l === 'he' ? 'he' : 'fr');
+/* Confort visuel personnel (יונתן, 2026-12-26 23:14) : chaque membre
+   règle pour lui seul taille du texte, contraste et mode soir. */
+const VISUAL_TEXT_SIZES = ['normal', 'large', 'xlarge'];
+const VISUAL_CONTRASTS = ['normal', 'high'];
+const VISUAL_THEMES = ['auto', 'light', 'dark'];
+function normVisual(v) {
+  const src = v && typeof v === 'object' ? v : {};
+  return {
+    textSize: VISUAL_TEXT_SIZES.includes(src.textSize) ? src.textSize : 'normal',
+    contrast: VISUAL_CONTRASTS.includes(src.contrast) ? src.contrast : 'normal',
+    theme: VISUAL_THEMES.includes(src.theme) ? src.theme : 'auto',
+  };
+}
 
 /* ---------------- Base de données persistante ----------------
    DATABASE_URL (Postgres gratuit Neon) : comptes, tâches, sessions,
@@ -240,10 +253,13 @@ function checkPassword(pw, user) {
   return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(user.passwordHash, 'hex'));
 }
 const tokenHash = (t) => crypto.createHash('sha256').update(t).digest('hex');
-function publicUser(u) {
-  return { id: u.id, name: u.name, nameFr: u.nameFr || knownNames(u)?.fr || u.name, nameHe: u.nameHe || knownNames(u)?.he || u.name, username: u.username, role: u.role,
+function publicUser(u, includeVisual = false) {
+  const out = { id: u.id, name: u.name, nameFr: u.nameFr || knownNames(u)?.fr || u.name, nameHe: u.nameHe || knownNames(u)?.he || u.name, username: u.username, role: u.role,
     sortOrder: Number.isInteger(u.sortOrder) ? u.sortOrder : 999,
     color: u.color || knownColor(u) || COLORS[0], language: normLang(u.language), photo: u.photo || null };
+  /* Réglages visuels : exposés seulement au membre lui-même. */
+  if (includeVisual) out.visual = normVisual(u.visual);
+  return out;
 }
 function authToken(req) {
   const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
@@ -1741,7 +1757,7 @@ async function api(req, res, url) {
       createdAt: Date.now(),
     };
     db.users.push(user); await saveDb();
-    { const token = await makeSession(user); return sendJson(res, 201, { token, user: publicUser(user), first }, { 'Set-Cookie': sessionCookie(token) }); }
+    { const token = await makeSession(user); return sendJson(res, 201, { token, user: publicUser(user, true), first }, { 'Set-Cookie': sessionCookie(token) }); }
   }
 
   if (p === '/api/login' && method === 'POST') {
@@ -1750,7 +1766,7 @@ async function api(req, res, url) {
     if (!user || !checkPassword(body.password || '', user)) {
       return errJson(res, 401, reqLang, 'badLogin');
     }
-    { const token = await makeSession(user); return sendJson(res, 200, { token, user: publicUser(user) }, { 'Set-Cookie': sessionCookie(token) }); }
+    { const token = await makeSession(user); return sendJson(res, 200, { token, user: publicUser(user, true) }, { 'Set-Cookie': sessionCookie(token) }); }
   }
 
 
@@ -1806,7 +1822,7 @@ async function api(req, res, url) {
   if (!me) return errJson(res, 401, reqLang, 'loginFirst');
   const lang = normLang(me.language);
 
-  if (p === '/api/me') return sendJson(res, 200, { user: publicUser(me) });
+  if (p === '/api/me') return sendJson(res, 200, { user: publicUser(me, true) });
   if (p === '/api/logout' && method === 'POST') {
     const token = authToken(req);
     if (token) db.sessions = db.sessions.filter((s) => s.tokenHash !== tokenHash(token));
@@ -1819,7 +1835,7 @@ async function api(req, res, url) {
            que le minimum pour créer une tâche (id, prénoms FR/HE, couleur,
            ordre). Ni identifiants, ni rôles/langues des autres, ni code
            famille, ni diagnostics des autres. Soi-même : fiche complète. */
-        const base = (isAdmin(me) || u.id === me.id) ? publicUser(u) : {
+        const base = (isAdmin(me) || u.id === me.id) ? publicUser(u, u.id === me.id) : {
           id: u.id, name: u.name,
           nameFr: u.nameFr || knownNames(u)?.fr || u.name,
           nameHe: u.nameHe || knownNames(u)?.he || u.name,
@@ -1867,11 +1883,14 @@ async function api(req, res, url) {
     const wantsOrder = Number.isInteger(body.sortOrder);
     const wantsNames = typeof body.nameFr === 'string' || typeof body.nameHe === 'string';
     const wantsPhoto = 'photo' in body;
+    const wantsVisual = 'visual' in body;
     /* Rôle : admins seulement. Langue : admin pour les autres, chacun pour soi. */
     if ((wantsRole || wantsOrder || wantsNames) && !isAdmin(me)) return errJson(res, 403, lang, 'adminRoles');
     if (wantsLanguage && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
     if (wantsPhoto && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'cantPhoto');
-    if (!wantsRole && !wantsLanguage && !wantsOrder && !wantsNames && !wantsPhoto && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
+    /* Confort visuel : strictement personnel, même un admin ne règle pas celui d'un autre. */
+    if (wantsVisual && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
+    if (!wantsRole && !wantsLanguage && !wantsOrder && !wantsNames && !wantsPhoto && !wantsVisual && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
     if (wantsRole) {
       if (target.id === me.id && target.role === 'admin' && body.role === 'normal') {
         return errJson(res, 400, lang, 'cantDemoteSelf');
@@ -1892,8 +1911,9 @@ async function api(req, res, url) {
         && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(body.photo)) target.photo = body.photo;
       else return errJson(res, 400, lang, 'photoInvalid');
     }
+    if (wantsVisual) target.visual = normVisual({ ...normVisual(target.visual), ...(body.visual && typeof body.visual === 'object' ? body.visual : {}) });
     await saveDb();
-    return sendJson(res, 200, { user: publicUser(target) });
+    return sendJson(res, 200, { user: publicUser(target, target.id === me.id) });
   }
   if (userMatch && method === 'DELETE') {
     if (!isAdmin(me)) return errJson(res, 403, lang, 'adminRemoveMember');

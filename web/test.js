@@ -173,6 +173,46 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('admin peut changer la langue d’un membre', backHe.status === 200 && backHe.json.user.language === 'he');
     const otherLang = await req('/api/users/' + ellaId, { method: 'PATCH', token: yairToken, body: { language: 'he' } });
     check('normal ne peut pas changer la langue d’un autre', otherLang.status === 403);
+    /* Confort visuel personnel : texte, contraste, mode soir auto/manuel. */
+    check('confort visuel : défauts normal/normal/auto à la connexion',
+      JSON.stringify(login.json.user.visual) === JSON.stringify({ textSize: 'normal', contrast: 'normal', theme: 'auto' }));
+    const visualSelf = await req('/api/users/' + yairId, { method: 'PATCH', token: yairToken,
+      body: { visual: { textSize: 'xlarge', contrast: 'high', theme: 'dark' } } });
+    check('confort visuel : chacun règle le sien (très grand, contraste renforcé, sombre)',
+      visualSelf.status === 200 && visualSelf.json.user.visual.textSize === 'xlarge'
+      && visualSelf.json.user.visual.contrast === 'high' && visualSelf.json.user.visual.theme === 'dark');
+    const visualOther = await req('/api/users/' + ellaId, { method: 'PATCH', token: yairToken,
+      body: { visual: { textSize: 'large', contrast: 'high', theme: 'dark' } } });
+    check('confort visuel : un membre ne règle pas celui d’un autre', visualOther.status === 403);
+    const visualAdminOther = await req('/api/users/' + ellaId, { method: 'PATCH', token: adminToken,
+      body: { visual: { textSize: 'large', contrast: 'high', theme: 'dark' } } });
+    check('confort visuel : même un admin ne règle pas celui d’un autre', visualAdminOther.status === 403);
+    const visualPartial = await req('/api/users/' + yairId, { method: 'PATCH', token: yairToken,
+      body: { visual: { theme: 'auto', textSize: 'énorme', contrast: 'extrême' } } });
+    check('confort visuel : partiel conservé, valeurs invalides ramenées au normal',
+      visualPartial.status === 200 && visualPartial.json.user.visual.theme === 'auto'
+      && visualPartial.json.user.visual.textSize === 'normal' && visualPartial.json.user.visual.contrast === 'normal');
+    const visualLogin = await req('/api/login', { method: 'POST', body: { username: 'yair', password: 'secret2' } });
+    check('confort visuel : persisté à la reconnexion',
+      visualLogin.json.user.visual.theme === 'auto' && visualLogin.json.user.visual.textSize === 'normal');
+    const visualListAdmin = (await req('/api/users', { token: adminToken })).json.users;
+    check('confort visuel : exposé seulement à soi-même, pas aux autres membres',
+      !!visualListAdmin.find((u) => u.username === 'papa')?.visual
+      && !visualListAdmin.find((u) => u.id === yairId)?.visual
+      && !visualListAdmin.find((u) => u.id === ellaId)?.visual);
+    check('confort visuel FR/HE dans Paramètres + auto soir 19h-7h + manuel clair/sombre',
+      appJs.text.includes("visualTitle: 'Confort visuel'") && appJs.text.includes("visualTitle: 'נוחות חזותית'")
+      && appJs.text.includes("visualTextSize: 'Taille du texte'") && appJs.text.includes("visualTextSize: 'גודל הטקסט'")
+      && appJs.text.includes("visualContrastHigh: 'Renforcé'") && appJs.text.includes("visualContrastHigh: 'מחוזקת'")
+      && appJs.text.includes("visualTheme: 'Mode soir'") && appJs.text.includes("visualTheme: 'מצב ערב'")
+      && appJs.text.includes('data-visual=') && appJs.text.includes('resolvedVisualTheme')
+      && appJs.text.includes('h >= 19 || h < 7'));
+    check('confort visuel CSS : texte grand/très grand, contraste renforcé, thème sombre',
+      stylesCss.text.includes('html[data-text-size="large"] body{zoom:1.125}')
+      && stylesCss.text.includes('html[data-text-size="xlarge"] body{zoom:1.25}')
+      && stylesCss.text.includes('html[data-contrast="high"]')
+      && stylesCss.text.includes('html[data-theme="dark"]')
+      && stylesCss.text.includes('html[data-theme="dark"][data-contrast="high"]'));
     const roleByNormal = await req('/api/users/' + yairId, { method: 'PATCH', token: yairToken, body: { role: 'admin' } });
     check('normal ne peut pas se promouvoir admin', roleByNormal.status === 403);
     check('mauvais mot de passe refusé',
