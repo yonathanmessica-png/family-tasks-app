@@ -352,9 +352,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes("locNotToday: 'עוד לא שותף היום'")
       && appJs.text.includes('class="loc-where-btn" data-loc-request=')
       && appJs.text.includes("locNames: '{a} et {b}'")
-      && appJs.text.includes("locNames: '{a} ו{b}'"));
+      && appJs.text.includes("locNames: '{a} ו{b}'")
+      && appJs.text.includes('maps.google.com/maps?ll=')
+      && appJs.text.includes('output=embed')
+      && !appJs.text.includes('loc-road'));
     check('styles : mini-carte Position, épingles et bouton Où es-tu ?',
-      stylesNav.text.includes('.loc-minimap{position:relative;height:230px')
+      stylesNav.text.includes('.loc-minimap{position:relative;height:260px')
+      && stylesNav.text.includes('.loc-gmap{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}')
+      && !stylesNav.text.includes('.loc-road')
       && stylesNav.text.includes('.loc-pin-dot{position:relative;width:44px;height:44px')
       && stylesNav.text.includes('.loc-where-btn{width:100%')
       && stylesNav.text.includes('background:#c9f2e4'));

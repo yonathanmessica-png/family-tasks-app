@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-94';
+const APP_VERSION = '2026-12-26-95';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -1678,9 +1678,10 @@ function locWhen(ts) {
 /* Proposition 6 validée 2026-12-26 22:52 : mini-carte rassurante,
    épingles Ella/Yair, fraîcheur + précision, bouton Où es-tu ? clair.
    Toujours à la demande : dernière position seulement, pas d'historique,
-   pas de suivi permanent. Mini-carte dessinée en CSS (aucune tuile
-   externe) : les épingles sont placées selon les vraies coordonnées
-   relatives, et un appui ouvre Google Maps. */
+   pas de suivi permanent. Vraie carte Google Maps intégrée depuis le
+   2026-12-26 22:58 (יונתן : « à la place des grilles bleues, mettre
+   directement Google Map »), épingles aux vraies coordonnées, un appui
+   sur une épingle ouvre Google Maps. */
 function locColor(u) {
   const key = String(u?.username || '').toLowerCase();
   if (key === 'ella') return '#d81b60';
@@ -1705,33 +1706,54 @@ function locNamesLabel(children) {
 function locMiniMap(children) {
   const points = children.map((u) => ({ u, pos: (locations.find((l) => l.userId === u.id) || {}).position }))
     .filter((x) => x.pos && Number.isFinite(x.pos.lat) && Number.isFinite(x.pos.lng));
-  let pins = '';
-  if (points.length) {
-    const lats = points.map((x) => x.pos.lat), lngs = points.map((x) => x.pos.lng);
-    const minLat = Math.min(...lats), maxLat = Math.max(...lats);
-    const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
-    /* Étendue minimale ~1 km : deux positions proches restent lisibles
-       sans être collées aux bords, deux positions loin gardent l'écart. */
-    const latSpan = Math.max(maxLat - minLat, 0.01), lngSpan = Math.max(maxLng - minLng, 0.012);
-    const latMid = (minLat + maxLat) / 2, lngMid = (minLng + maxLng) / 2;
-    pins = points.map(({ u, pos }) => {
-      const x = Math.min(86, Math.max(14, 50 + ((pos.lng - lngMid) / lngSpan) * 72));
-      const y = Math.min(78, Math.max(24, 52 - ((pos.lat - latMid) / latSpan) * 54));
-      const name = displayName(u);
-      const initial = name.trim().charAt(0).toUpperCase();
-      const mapUrl = `https://www.google.com/maps/search/?api=1&query=${pos.lat},${pos.lng}`;
-      return `<a class="loc-pin" href="${mapUrl}" target="_blank" rel="noopener"
-        style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;--pin:${locColor(u)}"
-        aria-label="${esc(name)} · ${esc(t('locOpenMap'))}">
-        <span class="loc-pin-label">${esc(name)}</span>
-        <span class="loc-pin-dot">${esc(initial)}</span></a>`;
-    }).join('');
+  if (!points.length) {
+    return `<div class="loc-minimap loc-minimap-nopos" role="img" aria-label="${esc(t('locationTitle'))}">
+      <span class="loc-minimap-empty">${icon('pin')}</span></div>`;
   }
+  const lats = points.map((x) => x.pos.lat), lngs = points.map((x) => x.pos.lng);
+  const centerLat = (Math.min(...lats) + Math.max(...lats)) / 2;
+  const centerLng = (Math.min(...lngs) + Math.max(...lngs)) / 2;
+  const latSpan = Math.max(...lats) - Math.min(...lats);
+  const lngSpan = Math.max(...lngs) - Math.min(...lngs);
+  /* Vraie carte Google Maps intégrée (demande יונתן 2026-12-26 22:58,
+     à la place de la grille bleue). Intégration publique sans clé API
+     ni facturation : paramètre ll = centre, sans épingle Google au
+     centre ; nos épingles Ella/Yair sont posées par-dessus aux vraies
+     coordonnées (projection Web Mercator, décalage en pixels depuis le
+     centre, donc exact quelle que soit la largeur du téléphone).
+     L'iframe ne reçoit pas les touches (sinon on déplacerait la carte
+     sous les épingles) : un appui sur une épingle ouvre Google Maps. */
+  const mercY = (lat) => {
+    const sin = Math.sin(Math.max(-85, Math.min(85, lat)) * Math.PI / 180);
+    return 0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI);
+  };
+  let zoom = 15;
+  if (latSpan > 0 || lngSpan > 0) {
+    const zoomX = lngSpan > 0 ? Math.log2((300 * 360) / (256 * lngSpan)) : 16;
+    const yFrac = Math.abs(mercY(Math.max(...lats)) - mercY(Math.min(...lats)));
+    const zoomY = yFrac > 0 ? Math.log2(150 / (256 * yFrac)) : 16;
+    zoom = Math.max(3, Math.min(16, Math.floor(Math.min(zoomX, zoomY))));
+  }
+  const world = 256 * Math.pow(2, zoom);
+  const cx = ((centerLng + 180) / 360) * world;
+  const cy = mercY(centerLat) * world;
+  const pins = points.map(({ u, pos }) => {
+    const dx = Math.round(((pos.lng + 180) / 360) * world - cx);
+    const dy = Math.round(mercY(pos.lat) * world - cy);
+    const name = displayName(u);
+    const initial = name.trim().charAt(0).toUpperCase();
+    const mapUrl = `https://www.google.com/maps/search/?api=1&query=${pos.lat},${pos.lng}`;
+    return `<a class="loc-pin" href="${mapUrl}" target="_blank" rel="noopener"
+      style="left:calc(50% + ${dx}px);top:calc(50% + ${dy}px);--pin:${locColor(u)}"
+      aria-label="${esc(name)} · ${esc(t('locOpenMap'))}">
+      <span class="loc-pin-label">${esc(name)}</span>
+      <span class="loc-pin-dot">${esc(initial)}</span></a>`;
+  }).join('');
+  const embedUrl = `https://maps.google.com/maps?ll=${centerLat},${centerLng}&z=${zoom}&output=embed&hl=${lang === 'he' ? 'he' : 'fr'}`;
   return `<div class="loc-minimap" role="img" aria-label="${esc(t('locationTitle'))}">
-    <span class="loc-road loc-road-h loc-road-h1"></span><span class="loc-road loc-road-h loc-road-h2"></span>
-    <span class="loc-road loc-road-h loc-road-h3"></span><span class="loc-road loc-road-v loc-road-v1"></span>
-    <span class="loc-road loc-road-v loc-road-v2"></span><span class="loc-road loc-road-v loc-road-v3"></span>
-    ${pins || `<span class="loc-minimap-empty">${icon('pin')}</span>`}
+    <iframe class="loc-gmap" src="${embedUrl}" title="Google Maps" loading="lazy"
+      referrerpolicy="no-referrer-when-downgrade" tabindex="-1" aria-hidden="true"></iframe>
+    ${pins}
   </div>`;
 }
 function renderLocation() {
