@@ -396,10 +396,42 @@ nav.tabs button .ico svg{width:23px;height:23px}
 /* Navigation 6 onglets : Famille/Profil toujours visible, jamais coupé */
 nav.tabs button{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-/* Localisation à la demande */
-.loc-card .name{font-weight:700;font-size:16.5px}
-.loc-card .meta{color:var(--muted);font-size:14px;margin-top:4px;line-height:1.6}
+/* Localisation à la demande — proposition 6 validée : mini-carte
+   rassurante, épingles Ella (rose) / Yair (bleu), fraîcheur + précision,
+   bouton Où es-tu ? clair. Dernière position seulement. */
+.loc-subtitle{color:var(--muted);font-size:14.5px;margin:-6px 2px 12px}
+.loc-minimap{position:relative;height:230px;border-radius:20px;overflow:hidden;
+  background:#dceefb;border:1px solid var(--line);box-shadow:var(--shadow);margin:0 0 12px}
+.loc-road{position:absolute;background:rgba(255,255,255,.92);border-radius:99px}
+.loc-road-h{left:-8%;right:-8%;height:13px;transform:rotate(-7deg)}
+.loc-road-h1{top:24%}.loc-road-h2{top:52%}.loc-road-h3{top:80%}
+.loc-road-v{top:-10%;bottom:-10%;width:13px;transform:rotate(11deg)}
+.loc-road-v1{left:24%}.loc-road-v2{left:54%}.loc-road-v3{left:82%}
+.loc-pin{position:absolute;z-index:2;transform:translate(-50%,-100%);display:flex;flex-direction:column;
+  align-items:center;gap:3px;text-decoration:none}
+.loc-pin-label{background:#fff;color:var(--pin);font-size:12.5px;font-weight:800;line-height:1;
+  padding:4px 8px;border-radius:99px;box-shadow:0 2px 8px rgba(3,45,96,.18);white-space:nowrap}
+.loc-pin-dot{position:relative;width:44px;height:44px;border-radius:50%;background:var(--pin);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:800;
+  box-shadow:0 5px 14px rgba(3,45,96,.28)}
+.loc-pin-dot::after{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);
+  border-left:8px solid transparent;border-right:8px solid transparent;border-top:11px solid var(--pin)}
+.loc-minimap-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8fb8d8}
+.loc-minimap-empty svg{width:40px;height:40px}
+.loc-card .name{font-weight:700;font-size:17px}
+.loc-card .meta{color:var(--muted);font-size:14px;margin-top:3px;line-height:1.55}
 .loc-card a.action-btn{text-decoration:none}
+.loc-avatar{flex:0 0 auto;width:46px;height:46px;border-radius:50%;display:inline-flex;
+  align-items:center;justify-content:center;box-shadow:0 0 0 3px #fff,0 3px 10px rgba(3,45,96,.16)}
+.loc-avatar .avatar{width:46px;height:46px;color:#fff;background:transparent!important;box-shadow:none;font-size:19px}
+.loc-avatar .avatar.has-photo{background:#e4ebf3!important}
+.loc-where-btn{width:100%;min-height:46px;margin-top:14px;border:0;border-radius:99px;cursor:pointer;
+  background:#c9f2e4;color:#087f6b;font:inherit;font-size:15.5px;font-weight:800;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.loc-where-btn:active{transform:scale(.99);background:#aee9d5}
+.loc-where-btn:disabled{opacity:.6;cursor:default}
+.loc-open-map{display:block;text-align:center;margin-top:10px;color:var(--accent-dark);
+  font-size:14px;font-weight:700;text-decoration:none}
 .loc-request-from{font-weight:700;color:var(--navy);font-size:16.5px;margin:0 0 14px}
 nav.tabs button{font-size:10.5px}
 nav.tabs button .ico svg{width:21px;height:21px}

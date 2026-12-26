@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-93';
+const APP_VERSION = '2026-12-26-94';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -53,11 +53,13 @@ const STR = {
     admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille', tabProfile: 'Paramètres', profileTitle: 'Paramètres', photoAdd: 'Ajouter une photo', photoChange: 'Changer la photo', photoRemove: 'Retirer la photo', photoSaved: 'Photo de profil enregistrée.', photoRemoved: 'Photo retirée.', photoError: 'Impossible de lire cette image.', tabCalendar: 'Calendrier', calendarTitle: 'Calendrier',
     tabShopping: 'Courses', shoppingTitle: 'Liste de courses', shopAdd: 'Ajouter à la liste', shopAddTitle: 'Ajouter un article',
     tabExams: 'Contrôles', examsTitle: 'Contrôles et devoirs importants',
-    tabLocation: 'Position', locationTitle: 'Localisation',
+    tabLocation: 'Position', locationTitle: 'Position',
+    locNames: '{a} et {b}',
     locWhere: 'Où es-tu ?', locAsking: 'Demande envoyée…', locAsked: 'Demande envoyée à {name}. Dès qu’il/elle appuie sur « Partager ma position », tu la verras ici.',
     locNoDevice: '⚠️ {name} n’a pas d’appareil abonné aux notifications : appelle-le/la ou dis-lui d’ouvrir HomeFlow, onglet Position.',
-    locNever: 'Aucune position partagée pour le moment.',
-    locSharedAt: 'Partagée le {when}', locAccuracy: 'Précision : environ {n} m',
+    locNever: 'Aucune position partagée pour le moment.', locNotToday: 'Pas encore partagé aujourd’hui',
+    locJustNow: 'À l’instant', locMinutesAgo: 'Il y a {n} min', locHoursAgo: 'Il y a {n} h', locDaysAgo: 'Il y a {n} j',
+    locSharedAt: 'Partagée le {when}', locAccuracy: 'Précision : environ {n} m', locPrecisionShort: 'précision {n} m',
     locOpenMap: 'Ouvrir sur la carte', locWaiting: 'En attente de sa réponse…',
     locRequestFrom: 'Papa et Maman te demandent où tu es.',
     locShareBtn: 'Partager ma position', locSharing: 'Localisation en cours…',
@@ -224,10 +226,12 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     tabShopping: 'קניות', shoppingTitle: 'רשימת קניות', shopAdd: 'הוסף לרשימה', shopAddTitle: 'הוספת פריט',
     tabExams: 'מבחנים', examsTitle: 'מבחנים / עבודת בית להגשה',
     tabLocation: 'מיקום', locationTitle: 'מיקום',
+    locNames: '{a} ו{b}',
     locWhere: 'איפה אתה/את?', locAsking: 'שולח בקשה…', locAsked: 'הבקשה נשלחה ל{name}. ברגע שהוא/היא ילחץ/תלחץ על « שתף את המיקום שלי », תראה אותו כאן.',
     locNoDevice: '⚠️ ל{name} אין מכשיר מנוי להתראות: התקשר/י אליו/אליה או בקש/י לפתוח את HomeFlow, לשונית מיקום.',
-    locNever: 'עוד לא שותף מיקום.',
-    locSharedAt: 'שותף ב{when}', locAccuracy: 'דיוק: כ-{n} מטר',
+    locNever: 'עוד לא שותף מיקום.', locNotToday: 'עוד לא שותף היום',
+    locJustNow: 'עכשיו', locMinutesAgo: 'לפני {n} דק׳', locHoursAgo: 'לפני {n} שע׳', locDaysAgo: 'לפני {n} ימים',
+    locSharedAt: 'שותף ב{when}', locAccuracy: 'דיוק: כ-{n} מטר', locPrecisionShort: 'דיוק {n} מטר',
     locOpenMap: 'פתח במפה', locWaiting: 'מחכה לתשובה…',
     locRequestFrom: 'אבא ואמא שואלים איפה אתה/את.',
     locShareBtn: 'שתף את המיקום שלי', locSharing: 'מאתר מיקום…',
@@ -1671,24 +1675,84 @@ function nextSensibleDue(now = new Date()) {
 function locWhen(ts) {
   return new Date(ts).toLocaleString(locale(), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 }
+/* Proposition 6 validée 2026-12-26 22:52 : mini-carte rassurante,
+   épingles Ella/Yair, fraîcheur + précision, bouton Où es-tu ? clair.
+   Toujours à la demande : dernière position seulement, pas d'historique,
+   pas de suivi permanent. Mini-carte dessinée en CSS (aucune tuile
+   externe) : les épingles sont placées selon les vraies coordonnées
+   relatives, et un appui ouvre Google Maps. */
+function locColor(u) {
+  const key = String(u?.username || '').toLowerCase();
+  if (key === 'ella') return '#d81b60';
+  if (key === 'yair') return '#1565d8';
+  return u?.color || '#0176d3';
+}
+function locFreshness(pos) {
+  if (!pos?.at) return t('locNotToday');
+  const mins = Math.max(0, Math.floor((Date.now() - pos.at) / 60000));
+  let ago;
+  if (mins < 1) ago = t('locJustNow');
+  else if (mins < 60) ago = t('locMinutesAgo', { n: mins });
+  else if (mins < 1440) ago = t('locHoursAgo', { n: Math.floor(mins / 60) });
+  else ago = t('locDaysAgo', { n: Math.floor(mins / 1440) });
+  return `${ago} · ${t('locPrecisionShort', { n: pos.accuracy })}`;
+}
+function locNamesLabel(children) {
+  const names = children.map((u) => displayName(u));
+  if (names.length === 2) return t('locNames', { a: names[0], b: names[1] });
+  return names.join(lang === 'he' ? ', ' : ', ');
+}
+function locMiniMap(children) {
+  const points = children.map((u) => ({ u, pos: (locations.find((l) => l.userId === u.id) || {}).position }))
+    .filter((x) => x.pos && Number.isFinite(x.pos.lat) && Number.isFinite(x.pos.lng));
+  let pins = '';
+  if (points.length) {
+    const lats = points.map((x) => x.pos.lat), lngs = points.map((x) => x.pos.lng);
+    const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+    const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+    /* Étendue minimale ~1 km : deux positions proches restent lisibles
+       sans être collées aux bords, deux positions loin gardent l'écart. */
+    const latSpan = Math.max(maxLat - minLat, 0.01), lngSpan = Math.max(maxLng - minLng, 0.012);
+    const latMid = (minLat + maxLat) / 2, lngMid = (minLng + maxLng) / 2;
+    pins = points.map(({ u, pos }) => {
+      const x = Math.min(86, Math.max(14, 50 + ((pos.lng - lngMid) / lngSpan) * 72));
+      const y = Math.min(78, Math.max(24, 52 - ((pos.lat - latMid) / latSpan) * 54));
+      const name = displayName(u);
+      const initial = name.trim().charAt(0).toUpperCase();
+      const mapUrl = `https://www.google.com/maps/search/?api=1&query=${pos.lat},${pos.lng}`;
+      return `<a class="loc-pin" href="${mapUrl}" target="_blank" rel="noopener"
+        style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;--pin:${locColor(u)}"
+        aria-label="${esc(name)} · ${esc(t('locOpenMap'))}">
+        <span class="loc-pin-label">${esc(name)}</span>
+        <span class="loc-pin-dot">${esc(initial)}</span></a>`;
+    }).join('');
+  }
+  return `<div class="loc-minimap" role="img" aria-label="${esc(t('locationTitle'))}">
+    <span class="loc-road loc-road-h loc-road-h1"></span><span class="loc-road loc-road-h loc-road-h2"></span>
+    <span class="loc-road loc-road-h loc-road-h3"></span><span class="loc-road loc-road-v loc-road-v1"></span>
+    <span class="loc-road loc-road-v loc-road-v2"></span><span class="loc-road loc-road-v loc-road-v3"></span>
+    ${pins || `<span class="loc-minimap-empty">${icon('pin')}</span>`}
+  </div>`;
+}
 function renderLocation() {
   const el = document.getElementById('tab-content');
   const children = sortFamily(users.filter((u) => locations.some((l) => l.userId === u.id)));
   if (isAdmin()) {
-    el.innerHTML = `<h2>${icon('pin')} ${t('locationTitle')}</h2>` + children.map((u) => {
+    el.innerHTML = `<h2>${icon('pin')} ${t('locationTitle')}</h2>
+      <p class="loc-subtitle">${esc(locNamesLabel(children))}</p>
+      ${locMiniMap(children)}` + children.map((u) => {
       const loc = locations.find((l) => l.userId === u.id) || {};
       const pos = loc.position;
       const mapUrl = pos ? `https://www.google.com/maps/search/?api=1&query=${pos.lat},${pos.lng}` : '';
       return `<div class="card loc-card">
-        <div class="member-main">${avatar(u)}<div class="grow">
+        <div class="member-main"><span class="loc-avatar" style="background:${locColor(u)}">${avatar(u)}</span><div class="grow">
           <div class="name">${esc(displayName(u))}</div>
-          <div class="meta">${pos ? `${t('locSharedAt', { when: locWhen(pos.at) })}<br>${t('locAccuracy', { n: pos.accuracy })}` : t('locNever')}
+          <div class="meta">${pos ? esc(locFreshness(pos)) : t('locNotToday')}
           ${loc.pendingRequest ? `<br>${t('locWaiting')}` : ''}</div>
         </div></div>
-        <div class="task-actions">
-          <button class="action-btn done-btn" data-loc-request="${u.id}">${icon('pin')} ${t('locWhere')}</button>
-          ${pos ? `<a class="action-btn" href="${mapUrl}" target="_blank" rel="noopener">${t('locOpenMap')}</a>` : ''}
-        </div></div>`;
+        <button class="loc-where-btn" data-loc-request="${u.id}">${t('locWhere')}</button>
+        ${pos ? `<a class="loc-open-map" href="${mapUrl}" target="_blank" rel="noopener">${t('locOpenMap')}</a>` : ''}
+      </div>`;
     }).join('');
     el.querySelectorAll('[data-loc-request]').forEach((b) => b.addEventListener('click', async () => {
       const child = userById(b.dataset.locRequest);
@@ -1705,10 +1769,11 @@ function renderLocation() {
   const mine = locations.find((l) => l.userId === me.id) || {};
   const from = mine.pendingRequest || null;
   el.innerHTML = `<h2>${icon('pin')} ${t('locationTitle')}</h2>
+    ${mine.position ? locMiniMap([me]) : ''}
     <div class="card loc-card">
       ${from ? `<p class="loc-request-from">${esc(t('locRequestFrom'))}</p>` : ''}
       <button class="btn" id="loc-share">${icon('pin')} ${t('locShareBtn')}</button>
-      ${mine.position ? `<p class="meta" style="margin-top:12px">${t('locMyLast', { when: locWhen(mine.position.at) })}</p>
+      ${mine.position ? `<p class="meta" style="margin-top:12px">${t('locMyLast', { when: locWhen(mine.position.at) })}<br>${esc(locFreshness(mine.position))}</p>
       <div class="task-actions"><button class="action-btn danger" id="loc-delete">${t('locDeleteMine')}</button></div>` : ''}
     </div>`;
   document.getElementById('loc-share')?.addEventListener('click', (e) => shareMyLocation(e.currentTarget));
