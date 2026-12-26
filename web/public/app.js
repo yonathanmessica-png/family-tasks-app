@@ -5,12 +5,12 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 const STR = {
   fr: {
-    appName: 'Famille', tagline: 'Qui doit faire quoi, avec des rappels<br>pour tout le monde. 🏠',
-    headerSub: 'Qui doit faire quoi, et quand.', loading: 'Chargement de l’appli famille…',
+    appName: 'Famille', tagline: 'Qui fait quoi, et quand —<br>avec un rappel pour chacun.',
+    headerSub: 'Qui fait quoi, et quand.', loading: 'On ouvre la maison…',
     noConnection: 'Pas de connexion au serveur. Vérifie ton internet et réessaie. (Le serveur gratuit peut mettre ~1 minute à se réveiller la première fois.)',
     error: 'Erreur', moment: 'Un instant…', showPassword: 'Voir le mot de passe',
     language: 'Langue de l’application', french: 'Français', hebrew: 'עברית',
-    createAdminTitle: 'Crée ton compte admin ⭐',
+    createAdminTitle: 'Bienvenue à la maison',
     createAdminSub: 'C’est la première fois : tu deviens l’<b>admin</b> de la famille. Tu ajouteras ensuite Maman, Yair, Ella… depuis l’onglet Famille.',
     emptyDbWarning: '⚠️ Aucun compte n’existe encore sur le serveur, et la base persistante n’est pas configurée (DATABASE_URL manquant) : les comptes créés ici risquent de disparaître au prochain redéploiement. Configure d’abord la base gratuite Neon dans Render (voir README), puis reviens créer ton compte admin une dernière fois.',
     yourFirstName: 'Ton prénom', firstNameEx: 'Ex. Yonathan', username: 'Identifiant', usernameEx: 'Ex. papa',
@@ -18,7 +18,7 @@ const STR = {
     password: 'Mot de passe', passwordMin: '4 caractères minimum', yourPassword: 'Ton mot de passe',
     createAccount: 'Créer mon compte', login: 'Se connecter', register: 'S’inscrire',
     joinTitle: 'Rejoindre la famille', joinSub: 'Il te faut le <b>code famille</b> donné par un admin (Papa ou Maman).',
-    welcomeBack: 'Bon retour 👋', loginSub: 'Connecte-toi avec ton identifiant et ton mot de passe.',
+    welcomeBack: 'Bon retour', loginSub: 'Connecte-toi avec ton identifiant et ton mot de passe.',
     firstNameExYair: 'Ex. Yair', inviteCode: 'Code famille', invitePlaceholder: 'Le code donné par un admin',
     alreadyAccount: 'Tu as déjà un compte ?', noAccount: 'Pas encore de compte ?',
     registerWithCode: 'S’inscrire avec le code famille',
@@ -27,50 +27,52 @@ const STR = {
     errPassword: 'Écris ton mot de passe.', errPasswordShort: 'Mot de passe trop court : 4 caractères minimum.',
     errInvite: 'Écris le code famille donné par un admin.',
     creatingAccount: 'Création du compte…', loggingIn: 'Connexion…',
-    accountCreated: '🎉 Compte créé, bienvenue {name} !', adminHint: ' Tu es admin : ajoute la famille dans l’onglet Famille.',
-    welcome: 'Bienvenue {name} ! 🎉',
+    accountCreated: 'Compte créé, bienvenue {name} !', adminHint: ' Tu es admin : ajoute la famille dans l’onglet Famille.',
+    welcome: 'Bienvenue {name} !',
     badLogin: 'Identifiant ou mot de passe incorrect. Vérifie-les, ou si tu n’as pas encore de compte, appuie sur « S’inscrire » en haut.',
     badInvite: 'Code famille incorrect. Demande le bon code à un admin (Papa ou Maman).',
     usernameTaken: 'Cet identifiant est déjà pris. Choisis-en un autre, ou connecte-toi si c’est ton compte.',
-    installIosTitle: '📱 Installer sur iPhone (important pour les notifications)',
+    installIosTitle: 'Installer sur iPhone',
     installIos1: 'Ouvre ce lien dans <b>Safari</b>.', installIos2: 'Appuie sur <b>Partager</b> ⬆️ en bas.',
     installIos3: 'Choisis <b>« Sur l’écran d’accueil »</b>, puis <b>Ajouter</b>.',
     installIos4: 'Ouvre l’appli depuis la nouvelle icône, connecte-toi, puis active les notifications dans l’onglet Famille.',
     installIosNote: 'Sur iPhone, les notifications ne marchent que depuis l’icône ajoutée à l’écran d’accueil (iOS 16.4 ou plus récent).',
-    installTitle: '📱 Installer sur le téléphone', installApp: 'Installer l’appli',
+    installTitle: 'Installer sur le téléphone', installApp: 'Installer l’appli',
     installAndroidNote: 'Sur Android : menu <b>⋮</b> de Chrome → <b>« Installer l’application »</b> ou « Ajouter à l’écran d’accueil ». Ensuite ouvre l’appli depuis son icône et active les notifications dans l’onglet Famille.',
     admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille',
-    today: 'Aujourd’hui', tomorrow: 'Demain',
-    reminderExact: '🔔 À l’heure même', reminderM10: '⏰ 10 min avant', reminderM15: '⏰ 15 min avant',
-    reminderM20: '⏰ 20 min avant', reminderM30: '⏰ 30 min avant', reminderHeure: '⏰ 1h avant',
-    reminderVeille: '🌙 Veille 20h', reminderMatin: '☀️ Matin 7h',
-    tasksTitle: 'Les tâches', todoCount: '{n} à faire', all: '👨‍👩‍👧‍👦 Tous',
-    emptyTasks: 'Rien ici pour le moment.<br>Ajoute une tâche avec l’onglet <b>Ajouter</b> en bas.',
-    markDone: 'Marquer fait', delete: 'Supprimer', doneBy: '✅ Fait par {name}',
+    today: 'Aujourd’hui', tomorrow: 'Demain', overdue: 'En retard',
+    secWhat: 'La tâche', secWho: 'Pour qui ?', secWhen: 'Quand, et à quel rythme ?', secReminders: 'Les rappels',
+    reminderExact: 'À l’heure même', reminderM10: '10 min avant', reminderM15: '15 min avant',
+    reminderM20: '20 min avant', reminderM30: '30 min avant', reminderHeure: '1h avant',
+    reminderVeille: 'Veille 20h', reminderMatin: 'Matin 7h',
+    tasksTitle: 'Les tâches', todoCount: '{n} à faire', all: 'Tout le monde',
+    emptyTitle: 'Tout est fait, bravo !',
+    emptyTasks: 'Rien à faire ici pour le moment.<br>Une nouvelle tâche ? Onglet <b>Ajouter</b> en bas.',
+    markDone: 'Marquer fait', delete: 'Supprimer', doneBy: 'Fait par {name}',
     originalText: 'Texte original : {text}',
     normalTasksNote: 'Tu peux cocher tes tâches « fait » avec le rond. Seuls les admins (Papa et Maman) peuvent supprimer une tâche.',
     confirmDeleteTask: 'Supprimer cette tâche ?', taskDeleted: 'Tâche supprimée.',
     newTask: 'Nouvelle tâche', whatToDo: 'Quoi faire ?',
     taskPlaceholder: 'Ex. Devoirs de maths, sortir les poubelles…', dictate: 'Dicter la tâche',
-    forWho: 'Pour qui ?', allFamily: '👨‍👩‍👧‍👦 Toute la famille', when: 'Quand ?',
+    forWho: 'Pour qui ?', allFamily: 'Toute la famille', when: 'Quand ?',
     remindersLabel: 'Rappels (choisis-en plusieurs si tu veux)',
-    checkExact: '🔔 À l’heure même', checkM10: '10 min avant', checkM15: '15 min avant',
+    checkExact: 'À l’heure même', checkM10: '10 min avant', checkM15: '15 min avant',
     checkM20: '20 min avant', checkM30: '30 min avant', checkHeure: '1 heure avant',
-    checkVeille: '🌙 Veille 20h', checkMatin: '☀️ Matin 7h',
-    recurrenceLabel: 'Répétition', recurrenceNone: 'Une seule fois', recurrenceDaily: '🔁 Tous les jours',
-    recurrenceWeekly: '🔁 Chaque semaine', recurrenceMonthly: '🔁 Chaque mois',
+    checkVeille: 'Veille 20h', checkMatin: 'Matin 7h',
+    recurrenceLabel: 'Répétition', recurrenceNone: 'Une seule fois', recurrenceDaily: 'Tous les jours',
+    recurrenceWeekly: 'Chaque semaine', recurrenceMonthly: 'Chaque mois',
     recurrenceDaysLabel: 'Quels jours ?', recurrenceDayOfMonth: 'Quel jour du mois ? (1 à 31)',
     recurrenceMonthlyNote: 'Si le mois est plus court, ce sera le dernier jour du mois. Ex. le 31 devient le 28/30.',
     errRecurrenceDays: 'Choisis au moins un jour de la semaine.',
     errRecurrenceDay: 'Choisis un jour du mois entre 1 et 31.',
     weekdaysShort: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'],
     weekdaysLong: ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
-    recurDaily: '🔁 Tous les jours', recurWeekly: '🔁 Chaque {days}', recurMonthly: '🔁 Le {day} de chaque mois',
+    recurDaily: 'Tous les jours', recurWeekly: 'Chaque {days}', recurMonthly: 'Le {day} de chaque mois',
     nextOccurrence: 'Prochaine : {when}', confirmDeleteSeries: 'Supprimer toute la série récurrente ?',
     translationPending: '⚠️ Traduction en attente ({langs}) : nouvel essai automatique, le titre peut encore s’afficher dans la langue d’origine.',
     diagLastPayload: 'Dernière notification : {title} — {body}',
-    taskDoneNext: '✅ Fait ! Prochaine fois : {when}',
-    addTask: '➕ Ajouter la tâche',
+    taskDoneNext: 'Fait, bravo ! Prochaine fois : {when}',
+    addTask: 'Ajouter la tâche',
     addTaskNote: 'Aucune notification à la création : les destinataires ne seront prévenus qu’aux rappels choisis, au jour et à l’heure convenus. La tâche est traduite automatiquement dans la langue de chacun.',
     voiceAvailable: 'Appuie sur le micro et dicte la tâche.',
     voiceUnavailable: 'Dictée directe non disponible dans ce navigateur : utilise le micro 🎙️ de ton clavier dans le champ ci-dessus.',
@@ -79,26 +81,15 @@ const STR = {
     errTaskTitle: 'Écris ou dicte la tâche d’abord.',
     errAssignees: 'Choisis pour qui est la tâche : une personne, plusieurs, ou toute la famille.',
     errDue: 'Choisis une date et une heure.', adding: 'Ajout en cours…',
-    taskAdded: '✅ Tâche ajoutée, sans notification immédiate',
+    taskAdded: 'Tâche ajoutée. Le rappel partira à l’heure choisie',
     taskAddedNoDevice: ' ⚠️ Attention : {names} n’a pas d’appareil abonné aux notifications, les rappels ne lui arriveront pas. Vérifie dans l’onglet Famille.',
-    diagDevices: '📱 {n} appareil{s} abonné{s} aux notifications',
-    diagNoDevice: '📱 Aucun appareil abonné aux notifications ⚠️',
+    diagDevices: '{n} appareil{s} abonné{s} aux notifications',
+    diagNoDevice: 'Aucun appareil abonné aux notifications',
     diagLastSent: 'Dernier envoi : ✅ envoyé le {when} ({n} appareil{s})',
     diagLastFailed: 'Dernier envoi : ❌ échec le {when}{detail}',
     diagLastNoDevice: 'Dernier envoi : ⚠️ aucun appareil le {when}',
     diagNever: 'Aucun envoi de notification pour le moment.',
     diagContext: '({context})',
-    diagActivationOk: 'הפעלה אחרונה: ✅ הצליחה ב-{when}',
-    diagActivationErr: 'הפעלה אחרונה: ❌ נכשלה ב-{when}, שלב « {step} »{detail}',
-    stepPermission: 'אישור', stepSw: 'הכנה (service worker)',
-    stepSubscribe: 'רישום הטלפון', stepServer: 'רישום בשרת',
-    stepTest: 'התראת בדיקה', stepUnsupported: 'דפדפן לא תומך',
-    actFail: '❌ נכשל בשלב « {step} »: {name} — {msg}',
-    hintNotAllowed: 'הטלפון סירב. בדוק את התראות Chrome לאתר הזה (מנעול 🔒 ← הרשאות ← התראות ← אפשר) ולילד גם את הגדרות Family Link של ההורה.',
-    hintAbort: 'שירות ההתראות של Google לא ענה (לרוב Family Link, סוללה או רשת). נסה שוב בעוד דקה, טלפון פתוח, אפליקציה פתוחה.',
-    hintInvalidState: 'מנוי ישן לא תואם. נסה שוב: האפליקציה מנקה ומחדשת את המנוי.',
-    hintGeneric: 'נסה שוב, ואם זה ממשיך שלח צילום מסך של ההודעה המלאה הזו.',
-    actScreenshot: '📸 אם זה עדיין תקוע, שלח צילום מסך של כל המסך הזה: השלב והשגיאה כתובים בו.',
     diagActivationOk: 'Dernière activation : ✅ réussie le {when}',
     diagActivationErr: 'Dernière activation : ❌ échec le {when}, étape « {step} »{detail}',
     stepPermission: 'autorisation', stepSw: 'préparation (service worker)',
@@ -111,20 +102,20 @@ const STR = {
     hintGeneric: 'Réessaie, et si ça persiste envoie une capture de ce message complet.',
     actScreenshot: '📸 Si ça bloque encore, envoie une capture de tout cet écran : l’étape et l’erreur y sont écrites.',
     familyTitle: 'La famille', you: '(toi)', remove: 'Retirer',
-    addMemberTitle: '➕ Ajouter un membre',
+    addMemberTitle: 'Ajouter un membre',
     addMemberNote: 'Crée le compte pour Maman, Yair ou Ella, choisis sa langue, puis donne-lui son identifiant et son mot de passe.',
     firstName: 'Prénom', memberUsernameEx: 'Ex. yair', memberPasswordPlaceholder: 'Simple à retenir pour lui/elle',
     role: 'Rôle', roleNormal: 'Normal (enfant)', roleAdmin: '★ Admin (parent)',
     addMember: 'Ajouter le membre', inviteFree: 'Ou inscription libre avec le code famille :',
     onlyAdminsMembers: 'Seuls les admins peuvent ajouter des membres ou changer les rôles.',
-    myLanguage: '🌍 Ma langue', myLanguageNote: 'L’application et les notifications s’afficheront dans cette langue.',
+    myLanguage: 'Ma langue', myLanguageNote: 'L’application et les notifications s’afficheront dans cette langue.',
     errMemberName: 'Écris son prénom.', errMemberUsername: 'Écris un identifiant, ex. yair.',
     errNoSpace: 'Pas d’espace dans l’identifiant.',
-    memberAdded: '✅ {name} ajouté(e). Donne-lui son identifiant « {username} » et son mot de passe.',
-    confirmRemoveMember: 'Retirer ce membre de la famille ?', languageChanged: '✅ Langue mise à jour.',
-    notifTitle: '🔔 Notifications sur cet appareil', checking: 'Vérification…',
+    memberAdded: '{name} ajouté(e). Donne-lui son identifiant « {username} » et son mot de passe.',
+    confirmRemoveMember: 'Retirer ce membre de la famille ?', languageChanged: 'Langue mise à jour.',
+    notifTitle: 'Notifications sur cet appareil', checking: 'Vérification…',
     pushEnable: 'Activer / réparer les notifications', pushTestBtn: 'Tester une notification',
-    appInstalled: '✅ Appli installée sur cet appareil.',
+    appInstalled: 'Appli installée sur cet appareil.',
     iosInstallFirst: '⚠️ Sur iPhone, installe d’abord l’appli sur l’écran d’accueil, puis ouvre-la depuis son icône.',
     androidInstallNote: 'ℹ️ Sur Android, les notifications marchent aussi dans Chrome, mais installer l’appli (menu ⋮ → « Installer l’application ») est plus fiable.',
     logout: 'Se déconnecter ({name})',
@@ -156,12 +147,12 @@ const STR = {
     testImpossible: '❌ Test impossible : {msg}',
   },
   he: {
-    appName: 'משפחה', tagline: 'מי צריך לעשות מה, עם תזכורות<br>לכולם. 🏠',
-    headerSub: 'מי צריך לעשות מה, ומתי.', loading: 'טוען את אפליקציית המשפחה…',
+    appName: 'משפחה', tagline: 'מי עושה מה, ומתי —<br>עם תזכורת לכל אחד.',
+    headerSub: 'מי עושה מה, ומתי.', loading: 'פותחים את הבית…',
     noConnection: 'אין חיבור לשרת. בדוק את האינטרנט ונסה שוב. (השרת החינמי יכול לקחת כדקה להתעורר בפעם הראשונה.)',
     error: 'שגיאה', moment: 'רגע…', showPassword: 'הצג סיסמה',
     language: 'שפת האפליקציה', french: 'Français', hebrew: 'עברית',
-    createAdminTitle: 'צור את חשבון המנהל שלך ⭐',
+    createAdminTitle: 'ברוכים הבאים הביתה',
     createAdminSub: 'זו הפעם הראשונה: אתה הופך ל<b>מנהל</b> של המשפחה. אחר כך תוסיף את אמא, יאיר, אלה… מלשונית המשפחה.',
     emptyDbWarning: '⚠️ עדיין אין חשבונות בשרת, והמסד הקבוע לא הוגדר (חסר DATABASE_URL): חשבונות שייווצרו כאן עלולים להיעלם בפריסה הבאה. קודם הגדר את מסד Neon החינמי ב-Render (ראה README), ואז חזור ליצור את חשבון המנהל בפעם האחרונה.',
     yourFirstName: 'השם שלך', firstNameEx: 'לדוגמה יונתן', username: 'שם משתמש', usernameEx: 'לדוגמה papa',
@@ -169,7 +160,7 @@ const STR = {
     password: 'סיסמה', passwordMin: 'לפחות 4 תווים', yourPassword: 'הסיסמה שלך',
     createAccount: 'צור את החשבון שלי', login: 'התחבר', register: 'הירשם',
     joinTitle: 'הצטרף למשפחה', joinSub: 'צריך את <b>קוד המשפחה</b> שמנהל נתן לך (אבא או אמא).',
-    welcomeBack: 'ברוך שובך 👋', loginSub: 'התחבר עם שם המשתמש והסיסמה שלך.',
+    welcomeBack: 'ברוך שובך', loginSub: 'התחבר עם שם המשתמש והסיסמה שלך.',
     firstNameExYair: 'לדוגמה יאיר', inviteCode: 'קוד משפחה', invitePlaceholder: 'הקוד שהמנהל נתן לך',
     alreadyAccount: 'כבר יש לך חשבון?', noAccount: 'עוד אין לך חשבון?',
     registerWithCode: 'הירשם עם קוד המשפחה',
@@ -178,50 +169,52 @@ const STR = {
     errPassword: 'כתוב את הסיסמה.', errPasswordShort: 'הסיסמה קצרה מדי: לפחות 4 תווים.',
     errInvite: 'כתוב את קוד המשפחה שהמנהל נתן לך.',
     creatingAccount: 'יוצר את החשבון…', loggingIn: 'מתחבר…',
-    accountCreated: '🎉 החשבון נוצר, ברוך הבא {name}!', adminHint: ' אתה מנהל: הוסף את המשפחה בלשונית המשפחה.',
-    welcome: 'ברוך הבא {name}! 🎉',
+    accountCreated: 'החשבון נוצר, ברוך הבא {name}!', adminHint: ' אתה מנהל: הוסף את המשפחה בלשונית המשפחה.',
+    welcome: 'ברוך הבא {name}!',
     badLogin: 'שם המשתמש או הסיסמה לא נכונים. בדוק אותם, או אם עוד אין לך חשבון, לחץ על « הירשם » למעלה.',
     badInvite: 'קוד המשפחה לא נכון. בקש את הקוד הנכון ממנהל (אבא או אמא).',
     usernameTaken: 'שם המשתמש הזה כבר תפוס. בחר אחר, או התחבר אם זה החשבון שלך.',
-    installIosTitle: '📱 התקנה באייפון (חשוב להתראות)',
+    installIosTitle: 'התקנה באייפון',
     installIos1: 'פתח את הקישור הזה ב<b>Safari</b>.', installIos2: 'לחץ על <b>שיתוף</b> ⬆️ למטה.',
     installIos3: 'בחר <b>« הוסף למסך הבית »</b>, ואז <b>הוסף</b>.',
     installIos4: 'פתח את האפליקציה מהסמל החדש, התחבר, ואז הפעל התראות בלשונית המשפחה.',
     installIosNote: 'באייפון, ההתראות עובדות רק מהסמל שנוסף למסך הבית (iOS 16.4 ומעלה).',
-    installTitle: '📱 התקנה בטלפון', installApp: 'התקן את האפליקציה',
+    installTitle: 'התקנה בטלפון', installApp: 'התקן את האפליקציה',
     installAndroidNote: 'באנדרואיד: תפריט <b>⋮</b> של Chrome ← <b>« התקן את האפליקציה »</b> או « הוסף למסך הבית ». אחר כך פתח את האפליקציה מהסמל שלה והפעל התראות בלשונית המשפחה.',
     admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה',
-    today: 'היום', tomorrow: 'מחר',
-    reminderExact: '🔔 בדיוק בזמן', reminderM10: '⏰ 10 דקות לפני', reminderM15: '⏰ 15 דקות לפני',
-    reminderM20: '⏰ 20 דקות לפני', reminderM30: '⏰ 30 דקות לפני', reminderHeure: '⏰ שעה לפני',
-    reminderVeille: '🌙 ערב לפני 20:00', reminderMatin: '☀️ בבוקר 7:00',
-    tasksTitle: 'המשימות', todoCount: '{n} לביצוע', all: '👨‍👩‍👧‍👦 כולם',
-    emptyTasks: 'אין כאן כלום בינתיים.<br>הוסף משימה בלשונית <b>הוסף</b> למטה.',
-    markDone: 'סמן כבוצע', delete: 'מחק', doneBy: '✅ בוצע על ידי {name}',
+    today: 'היום', tomorrow: 'מחר', overdue: 'באיחור',
+    secWhat: 'המשימה', secWho: 'עבור מי?', secWhen: 'מתי, ובאיזה קצב?', secReminders: 'התזכורות',
+    reminderExact: 'בדיוק בזמן', reminderM10: '10 דקות לפני', reminderM15: '15 דקות לפני',
+    reminderM20: '20 דקות לפני', reminderM30: '30 דקות לפני', reminderHeure: 'שעה לפני',
+    reminderVeille: 'ערב לפני 20:00', reminderMatin: 'בבוקר 7:00',
+    tasksTitle: 'המשימות', todoCount: '{n} לביצוע', all: 'כולם',
+    emptyTitle: 'הכול בוצע, כל הכבוד!',
+    emptyTasks: 'אין כאן מה לעשות בינתיים.<br>משימה חדשה? לשונית <b>הוסף</b> למטה.',
+    markDone: 'סמן כבוצע', delete: 'מחק', doneBy: 'בוצע על ידי {name}',
     originalText: 'טקסט מקורי: {text}',
     normalTasksNote: 'אתה יכול לסמן את המשימות שלך כ« בוצע » עם העיגול. רק מנהלים (אבא ואמא) יכולים למחוק משימה.',
     confirmDeleteTask: 'למחוק את המשימה הזו?', taskDeleted: 'המשימה נמחקה.',
     newTask: 'משימה חדשה', whatToDo: 'מה צריך לעשות?',
     taskPlaceholder: 'לדוגמה שיעורי בית במתמטיקה, להוציא את הפח…', dictate: 'הכתב את המשימה',
-    forWho: 'עבור מי?', allFamily: '👨‍👩‍👧‍👦 כל המשפחה', when: 'מתי?',
+    forWho: 'עבור מי?', allFamily: 'כל המשפחה', when: 'מתי?',
     remindersLabel: 'תזכורות (אפשר לבחור כמה)',
-    checkExact: '🔔 בדיוק בזמן', checkM10: '10 דקות לפני', checkM15: '15 דקות לפני',
+    checkExact: 'בדיוק בזמן', checkM10: '10 דקות לפני', checkM15: '15 דקות לפני',
     checkM20: '20 דקות לפני', checkM30: '30 דקות לפני', checkHeure: 'שעה לפני',
-    checkVeille: '🌙 ערב לפני 20:00', checkMatin: '☀️ בבוקר 7:00',
-    recurrenceLabel: 'חזרה', recurrenceNone: 'פעם אחת בלבד', recurrenceDaily: '🔁 כל יום',
-    recurrenceWeekly: '🔁 כל שבוע', recurrenceMonthly: '🔁 כל חודש',
+    checkVeille: 'ערב לפני 20:00', checkMatin: 'בבוקר 7:00',
+    recurrenceLabel: 'חזרה', recurrenceNone: 'פעם אחת בלבד', recurrenceDaily: 'כל יום',
+    recurrenceWeekly: 'כל שבוע', recurrenceMonthly: 'כל חודש',
     recurrenceDaysLabel: 'באילו ימים?', recurrenceDayOfMonth: 'באיזה יום בחודש? (1 עד 31)',
     recurrenceMonthlyNote: 'אם החודש קצר יותר, זה יהיה היום האחרון של החודש. לדוגמה 31 הופך ל-28/30.',
     errRecurrenceDays: 'בחר לפחות יום אחד בשבוע.',
     errRecurrenceDay: 'בחר יום בחודש בין 1 ל-31.',
     weekdaysShort: ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'שבת'],
     weekdaysLong: ['יום ראשון', 'יום שני', 'יום שלישי', 'יום רביעי', 'יום חמישי', 'יום שישי', 'שבת'],
-    recurDaily: '🔁 כל יום', recurWeekly: '🔁 כל {days}', recurMonthly: '🔁 ב-{day} בכל חודש',
+    recurDaily: 'כל יום', recurWeekly: 'כל {days}', recurMonthly: 'ב-{day} בכל חודש',
     nextOccurrence: 'הבא: {when}', confirmDeleteSeries: 'למחוק את כל הסדרה החוזרת?',
     translationPending: '⚠️ התרגום ממתין ({langs}): ניסיון חוזר אוטומטי, הכותרת עוד עלולה להופיע בשפת המקור.',
     diagLastPayload: 'התראה אחרונה: {title} — {body}',
-    taskDoneNext: '✅ בוצע! הפעם הבאה: {when}',
-    addTask: '➕ הוסף את המשימה',
+    taskDoneNext: 'בוצע, כל הכבוד! הפעם הבאה: {when}',
+    addTask: 'הוסף את המשימה',
     addTaskNote: 'אין התראה ביצירת המשימה: הנמענים יקבלו הודעה רק בתזכורות שנבחרו, ביום ובשעה שנקבעו. המשימה מתורגמת אוטומטית לשפה של כל אחד.',
     voiceAvailable: 'לחץ על המיקרופון והכתב את המשימה.',
     voiceUnavailable: 'הכתבה ישירה לא זמינה בדפדפן הזה: השתמש במיקרופון 🎙️ של המקלדת בשדה למעלה.',
@@ -230,30 +223,41 @@ const STR = {
     errTaskTitle: 'קודם כתוב או הכתב את המשימה.',
     errAssignees: 'בחר עבור מי המשימה: אדם אחד, כמה, או כל המשפחה.',
     errDue: 'בחר תאריך ושעה.', adding: 'מוסיף…',
-    taskAdded: '✅ המשימה נוספה, בלי התראה מיד',
+    taskAdded: 'המשימה נוספה. התזכורת תישלח בשעה שנבחרה',
     taskAddedNoDevice: ' ⚠️ שים לב: ל-{names} אין מכשיר מנוי להתראות, התזכורות לא יגיעו אליו. בדוק בלשונית המשפחה.',
-    diagDevices: '📱 {n} מכשירים מנויים להתראות',
-    diagNoDevice: '📱 אין מכשיר מנוי להתראות ⚠️',
+    diagDevices: '{n} מכשירים מנויים להתראות',
+    diagNoDevice: 'אין מכשיר מנוי להתראות',
     diagLastSent: 'שליחה אחרונה: ✅ נשלחה ב-{when} ({n} מכשירים)',
     diagLastFailed: 'שליחה אחרונה: ❌ נכשלה ב-{when}{detail}',
     diagLastNoDevice: 'שליחה אחרונה: ⚠️ אין מכשיר ב-{when}',
     diagNever: 'עוד לא נשלחה התראה.',
     diagContext: '({context})',
+    diagActivationOk: 'הפעלה אחרונה: הצליחה ב-{when}',
+    diagActivationErr: 'הפעלה אחרונה: נכשלה ב-{when}, שלב « {step} »{detail}',
+    stepPermission: 'אישור', stepSw: 'הכנה (service worker)',
+    stepSubscribe: 'רישום הטלפון', stepServer: 'רישום בשרת',
+    stepTest: 'התראת בדיקה', stepUnsupported: 'דפדפן לא תומך',
+    actFail: 'נכשל בשלב « {step} »: {name} — {msg}',
+    hintNotAllowed: 'הטלפון סירב. בדוק את התראות Chrome לאתר הזה (מנעול ← הרשאות ← התראות ← אפשר) ולילד גם את הגדרות Family Link של ההורה.',
+    hintAbort: 'שירות ההתראות של Google לא ענה (לרוב Family Link, סוללה או רשת). נסה שוב בעוד דקה, טלפון פתוח, אפליקציה פתוחה.',
+    hintInvalidState: 'מנוי ישן לא תואם. נסה שוב: האפליקציה מנקה ומחדשת את המנוי.',
+    hintGeneric: 'נסה שוב, ואם זה ממשיך שלח צילום מסך של ההודעה המלאה הזו.',
+    actScreenshot: 'אם זה עדיין תקוע, שלח צילום מסך של כל המסך הזה: השלב והשגיאה כתובים בו.',
     familyTitle: 'המשפחה', you: '(אתה)', remove: 'הסר',
-    addMemberTitle: '➕ הוסף חבר',
+    addMemberTitle: 'הוסף חבר',
     addMemberNote: 'צור את החשבון לאמא, ליאיר או לאלה, בחר את השפה שלו, ואז תן לו את שם המשתמש והסיסמה.',
     firstName: 'שם', memberUsernameEx: 'לדוגמה yair', memberPasswordPlaceholder: 'קל לזכור עבורו/ה',
     role: 'תפקיד', roleNormal: 'רגיל (ילד)', roleAdmin: '★ מנהל (הורה)',
     addMember: 'הוסף את החבר', inviteFree: 'או הרשמה חופשית עם קוד המשפחה:',
     onlyAdminsMembers: 'רק מנהלים יכולים להוסיף חברים או לשנות תפקידים.',
-    myLanguage: '🌍 השפה שלי', myLanguageNote: 'האפליקציה וההתראות יוצגו בשפה הזו.',
+    myLanguage: 'השפה שלי', myLanguageNote: 'האפליקציה וההתראות יוצגו בשפה הזו.',
     errMemberName: 'כתוב את השם שלו.', errMemberUsername: 'כתוב שם משתמש, לדוגמה yair.',
     errNoSpace: 'בלי רווח בשם המשתמש.',
-    memberAdded: '✅ {name} נוסף/ה. תן לו/ה את שם המשתמש « {username} » ואת הסיסמה.',
-    confirmRemoveMember: 'להסיר את החבר הזה מהמשפחה?', languageChanged: '✅ השפה עודכנה.',
-    notifTitle: '🔔 התראות במכשיר הזה', checking: 'בודק…',
+    memberAdded: '{name} נוסף/ה. תן לו/ה את שם המשתמש « {username} » ואת הסיסמה.',
+    confirmRemoveMember: 'להסיר את החבר הזה מהמשפחה?', languageChanged: 'השפה עודכנה.',
+    notifTitle: 'התראות במכשיר הזה', checking: 'בודק…',
     pushEnable: 'הפעל / תקן התראות', pushTestBtn: 'בדוק התראה',
-    appInstalled: '✅ האפליקציה מותקנת במכשיר הזה.',
+    appInstalled: 'האפליקציה מותקנת במכשיר הזה.',
     iosInstallFirst: '⚠️ באייפון, קודם התקן את האפליקציה במסך הבית, ואז פתח אותה מהסמל שלה.',
     androidInstallNote: 'ℹ️ באנדרואיד, ההתראות עובדות גם ב-Chrome, אבל התקנת האפליקציה (תפריט ⋮ ← « התקן את האפליקציה ») אמינה יותר.',
     logout: 'התנתק ({name})',
@@ -349,6 +353,22 @@ const isAdmin = () => me && me.role === 'admin';
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
+const ICONS = {
+  tasks: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 4.5V3h6v1.5"/><path d="m9 13 2 2 4-4.5"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  family: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 15c2.2.2 3.6 1.6 4 4.5"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15Z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2.5 3.5 3.5L17 9.5"/><path d="M20.5 6H8a4 4 0 0 0-4 4v1"/><path d="m7 21.5-3.5-3.5L7 14.5"/><path d="M3.5 18H16a4 4 0 0 0 4-4v-1"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
+  eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>',
+  eyeOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><path d="M9.9 6.2A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3.3 3.7M6 8.2A16.6 16.6 0 0 0 2.5 12S6 18 12 18c1.2 0 2.3-.2 3.3-.6"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12.5 5 5 10-11"/></svg>',
+};
+const icon = (name) => ICONS[name] || '';
+const emptyArt = `<svg class="art" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="#e2f1ec"/><path d="M28 58 60 30l32 28" fill="none" stroke="#0b7a68" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 52v34h44V52" fill="none" stroke="#0b7a68" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M60 78c-9-7-13-11-13-16a7 7 0 0 1 13-3 7 7 0 0 1 13 3c0 5-4 9-13 16Z" fill="#ff7a59"/></svg>`;
+
 function avatar(u, sm) {
   if (!u) return '';
   return `<span class="avatar ${sm ? 'sm' : ''}" style="background:${esc(u.color)}">${esc(u.name.trim().charAt(0).toUpperCase())}</span>`;
@@ -383,7 +403,7 @@ function authHeroHtml() {
 function passwordFieldHtml(id, autocomplete, placeholder) {
   return `<div class="pw-wrap">
       <input type="password" id="${id}" autocomplete="${autocomplete}" placeholder="${esc(placeholder)}">
-      <button type="button" class="pw-eye" data-eye="${id}" aria-label="${esc(t('showPassword'))}">👁️</button>
+      <button type="button" class="pw-eye" data-eye="${id}" aria-label="${esc(t('showPassword'))}">${icon('eye')}</button>
     </div>
     <p class="field-error" id="${id}-err"></p>`;
 }
@@ -392,7 +412,7 @@ function bindEyes() {
     const input = document.getElementById(b.dataset.eye);
     const show = input.type === 'password';
     input.type = show ? 'text' : 'password';
-    b.textContent = show ? '🙈' : '👁️';
+    b.innerHTML = icon(show ? 'eyeOff' : 'eye');
     input.focus();
   }));
 }
@@ -581,7 +601,8 @@ function render() {
   if (!me) return renderAuth();
   $app.innerHTML = `
     <header class="top">
-      <div><h1>${t('appName')} 🏠</h1><p class="sub">${t('headerSub')}</p></div>
+      <div class="brand"><img class="brand-mark" src="/icons/icon-192.png" alt="">
+        <div><h1>${t('appName')}</h1><p class="sub">${t('headerSub')}</p></div></div>
       <div class="me-chip">${avatar(me)}
         <div><div class="me-name">${esc(me.name)}</div>
         <span class="badge ${isAdmin() ? '' : 'normal'}">${isAdmin() ? t('admin') : t('normal')}</span></div>
@@ -590,9 +611,9 @@ function render() {
     ${msgHtml()}
     <main id="tab-content"></main>
     <nav class="tabs"><div class="inner">
-      <button data-tab="taches" class="${tab === 'taches' ? 'on' : ''}"><span class="ico">📋</span>${t('tabTasks')}</button>
-      <button data-tab="ajouter" class="${tab === 'ajouter' ? 'on' : ''}"><span class="ico">➕</span>${t('tabAdd')}</button>
-      <button data-tab="famille" class="${tab === 'famille' ? 'on' : ''}"><span class="ico">👨‍👩‍👧‍👦</span>${t('tabFamily')}</button>
+      <button data-tab="taches" class="${tab === 'taches' ? 'on' : ''}"><span class="ico">${icon('tasks')}</span>${t('tabTasks')}</button>
+      <button data-tab="ajouter" class="${tab === 'ajouter' ? 'on' : ''}"><span class="ico">${icon('plus')}</span>${t('tabAdd')}</button>
+      <button data-tab="famille" class="${tab === 'famille' ? 'on' : ''}"><span class="ico">${icon('family')}</span>${t('tabFamily')}</button>
     </div></nav>`;
   document.querySelectorAll('nav.tabs button').forEach((b) =>
     b.addEventListener('click', () => { tab = b.dataset.tab; setMsg(null); render(); window.scrollTo(0, 0); }));
@@ -638,23 +659,30 @@ function renderTasks() {
       <button class="chip ${filterUser === 'all' ? 'on' : ''}" data-filter="all">${t('all')}</button>
       ${users.map((u) => `<button class="chip ${filterUser === u.id ? 'on' : ''}" data-filter="${u.id}">${avatar(u, true)} ${esc(u.name)}</button>`).join('')}
     </div>
-    ${visible.length === 0 ? `<div class="empty"><span class="big">🎉</span>${t('emptyTasks')}</div>` : ''}
+    ${visible.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('emptyTitle')}</span>${t('emptyTasks')}</div>` : ''}
     ${visible.map((task) => {
-      const names = task.assigneeIds.map((id) => userById(id)?.name).filter(Boolean).join(', ');
+      const assignees = task.assigneeIds.map(userById).filter(Boolean);
+      const names = assignees.map((u) => u.name).join(', ');
+      const overdue = !task.done && task.dueAt < Date.now();
       const reminderKinds = task.reminderSpecs?.length ? task.reminderSpecs : [...new Set((task.reminders || []).map((r) => r.kind))];
       const reminders = reminderKinds.map(reminderLabel).join(' · ');
       const recur = recurrenceLabel(task);
       const showOriginal = task.titleOriginal && task.titleOriginal !== task.title;
-      return `<div class="card task ${task.done ? 'done' : ''}">
+      return `<div class="card task ${task.done ? 'done' : ''} ${overdue ? 'overdue' : ''}">
         <button class="donebox ${task.done ? 'on' : ''}" data-done="${task.id}" title="${esc(t('markDone'))}" aria-label="${esc(t('markDone'))}">${task.done ? '✓' : ''}</button>
         <div style="flex:1;min-width:0">
           <div class="title">${esc(task.title)}</div>
           ${showOriginal ? `<div class="original" dir="${task.titleLang === 'he' ? 'rtl' : 'ltr'}">${esc(t('originalText', { text: task.titleOriginal }))}</div>` : ''}
           ${isAdmin() && task.translationPending?.length ? `<div class="original">${esc(t('translationPending', { langs: task.translationPending.map((l) => l === 'he' ? 'עברית' : 'Français').join(', ') }))}</div>` : ''}
-          <div class="meta">👤 ${esc(names)}<br>📅 ${esc(recur ? t('nextOccurrence', { when: dayLabel(task.dueAt) }) : dayLabel(task.dueAt))}${recur ? `<br>${esc(recur)}` : ''}${reminders ? `<br>🔔 ${esc(reminders)}` : ''}
-          ${task.done && task.doneBy ? `<br>${esc(t('doneBy', { name: userById(task.doneBy)?.name || '' }))}` : ''}</div>
+          <div class="task-meta">
+            <span class="pill"><span class="avatar-stack">${assignees.map((u) => avatar(u, true)).join('')}</span>${esc(names)}</span>
+            <span class="pill ${overdue ? 'overdue' : 'when'}">${icon('cal')}${esc(recur ? t('nextOccurrence', { when: dayLabel(task.dueAt) }) : dayLabel(task.dueAt))}${overdue ? ' · ' + esc(t('overdue')) : ''}</span>
+            ${recur ? `<span class="pill recur">${icon('repeat')}${esc(recur)}</span>` : ''}
+            ${reminders ? `<span class="pill">${icon('bell')}${esc(reminders)}</span>` : ''}
+            ${task.done && task.doneBy ? `<span class="pill">${icon('check')}${esc(t('doneBy', { name: userById(task.doneBy)?.name || '' }))}</span>` : ''}
+          </div>
         </div>
-        ${isAdmin() ? `<button class="iconbtn" data-delete="${task.id}" title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}">🗑️</button>` : ''}
+        ${isAdmin() ? `<button class="iconbtn" data-delete="${task.id}" title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}">${icon('trash')}</button>` : ''}
       </div>`;
     }).join('')}
     ${!isAdmin() ? `<div class="msg info">${t('normalTasksNote')}</div>` : ''}`;
@@ -686,20 +714,27 @@ function renderAdd() {
   const local = new Date(tomorrow.getTime() - tomorrow.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   el.innerHTML = `
     <h2>${t('newTask')}</h2>
-    <div class="card">
-      <label for="t-title" style="margin-top:0">${t('whatToDo')}</label>
+    <div class="card form-section">
+      <div class="section-head"><span class="section-num">1</span><h3>${t('secWhat')}</h3></div>
+      <label for="t-title">${t('whatToDo')}</label>
       <div class="title-row">
         <input type="text" id="t-title" placeholder="${esc(t('taskPlaceholder'))}">
-        <button class="mic" id="mic-btn" title="${esc(t('dictate'))}" aria-label="${esc(t('dictate'))}">🎙️</button>
+        <button class="mic" id="mic-btn" title="${esc(t('dictate'))}" aria-label="${esc(t('dictate'))}">${icon('mic')}</button>
       </div>
       <p class="field-error" id="t-title-err"></p>
       <p class="small-note" id="voice-note"></p>
+    </div>
+    <div class="card form-section">
+      <div class="section-head"><span class="section-num">2</span><h3>${t('secWho')}</h3></div>
       <label>${t('forWho')}</label>
       <div class="chips" id="assignees">
         <button type="button" class="chip" id="all-family">${t('allFamily')}</button>
         ${users.map((u) => `<button type="button" class="chip" data-user="${u.id}">${avatar(u, true)} ${esc(u.name)}</button>`).join('')}
       </div>
       <p class="field-error" id="assignees-err"></p>
+    </div>
+    <div class="card form-section">
+      <div class="section-head"><span class="section-num">3</span><h3>${t('secWhen')}</h3></div>
       <label for="t-due">${t('when')}</label>
       <input type="datetime-local" id="t-due" value="${local}">
       <p class="field-error" id="t-due-err"></p>
@@ -723,16 +758,18 @@ function renderAdd() {
         <p class="hint">${t('recurrenceMonthlyNote')}</p>
         <p class="field-error" id="t-month-day-err"></p>
       </div>
+    </div>
+    <div class="card form-section">
+      <div class="section-head"><span class="section-num">4</span><h3>${t('secReminders')}</h3></div>
       <label>${t('remindersLabel')}</label>
       <div class="chips" id="reminder-chips">
         ${[['exact', 'checkExact'], ['m10', 'checkM10'], ['m15', 'checkM15'], ['m20', 'checkM20'],
            ['m30', 'checkM30'], ['heure', 'checkHeure'], ['veille', 'checkVeille'], ['matin', 'checkMatin']]
           .map(([kind, key]) => `<button type="button" class="chip ${kind === 'm15' ? 'on' : ''}" data-reminder="${kind}">${t(key)}</button>`).join('')}
       </div>
-      <div class="spacer"></div>
-      <button class="btn" id="add-btn">${t('addTask')}</button>
-      <p class="small-note" style="text-align:center">${t('addTaskNote')}</p>
-    </div>`;
+    </div>
+    <div class="sticky-submit"><button class="btn" id="add-btn">${t('addTask')}</button></div>
+    <p class="small-note" style="text-align:center;margin-top:14px">${t('addTaskNote')}</p>`;
   const selected = new Set();
   let allFamily = false;
   const syncChips = () => {
@@ -868,7 +905,7 @@ function memberControls(u) {
       <button data-member-lang="${u.id}:fr" class="${u.language !== 'he' ? 'on' : ''}">FR</button>
       <button data-member-lang="${u.id}:he" class="${u.language === 'he' ? 'on' : ''}">עב</button>
     </div>
-    ${u.id !== me.id ? `<button class="iconbtn" data-remove="${u.id}" title="${esc(t('remove'))}" aria-label="${esc(t('remove'))}">🗑️</button>` : ''}
+    ${u.id !== me.id ? `<button class="iconbtn" data-remove="${u.id}" title="${esc(t('remove'))}" aria-label="${esc(t('remove'))}">${icon('trash')}</button>` : ''}
   </div>`;
 }
 function pushDiagHtml(u) {
@@ -897,7 +934,7 @@ function pushDiagHtml(u) {
   }
   const payloadLine = u.lastPush?.payloadBody
     ? '<br>' + esc(t('diagLastPayload', { title: u.lastPush.payloadTitle || '', body: u.lastPush.payloadBody })) : '';
-  return `<div class="meta">${esc(devices)}<br>${esc(last)}${u.lastPush?.context ? ' ' + esc(t('diagContext', { context: u.lastPush.context })) : ''}${payloadLine}${activation}</div>`;
+  return `<div class="diag"><span class="dot ${u.pushDevices > 0 ? 'ok' : 'warn'}"></span>${esc(devices)}<br>${esc(last)}${u.lastPush?.context ? ' ' + esc(t('diagContext', { context: u.lastPush.context })) : ''}${payloadLine}${activation}</div>`;
 }
 function renderFamily() {
   const el = document.getElementById('tab-content');
@@ -912,6 +949,15 @@ function renderFamily() {
       </div>
       ${memberControls(u)}
     </div>`).join('')}
+    <div class="card notif-card">
+      <h3 style="margin-top:0">${icon('bell')}${t('notifTitle')}</h3>
+      <p class="small-note" id="push-status">${t('checking')}</p>
+      <div id="push-steps"></div>
+      <button class="btn secondary" id="push-btn">${t('pushEnable')}</button>
+      <div style="height:10px"></div>
+      <button class="btn ghost" id="push-test">${t('pushTestBtn')}</button>
+      <p class="small-note" style="margin-top:12px">${isStandalone ? t('appInstalled') : (isIOS ? t('iosInstallFirst') : t('androidInstallNote'))}</p>
+    </div>
     <div class="card">
       <h3 style="margin-top:0">${t('myLanguage')}</h3>
       <p class="small-note">${t('myLanguageNote')}</p>
@@ -937,15 +983,6 @@ function renderFamily() {
       <button class="btn" id="add-member">${t('addMember')}</button>
       ${inviteCode ? `<p class="small-note" style="margin-top:16px;text-align:center">${t('inviteFree')} <code dir="ltr">${esc(inviteCode)}</code></p>` : ''}
     </div>` : `<div class="msg info">${t('onlyAdminsMembers')}</div>`}
-    <div class="card">
-      <h3 style="margin-top:0">${t('notifTitle')}</h3>
-      <p class="small-note" id="push-status">${t('checking')}</p>
-      <div id="push-steps"></div>
-      <button class="btn secondary" id="push-btn">${t('pushEnable')}</button>
-      <div style="height:10px"></div>
-      <button class="btn ghost" id="push-test">${t('pushTestBtn')}</button>
-      <p class="small-note" style="margin-top:12px">${isStandalone ? t('appInstalled') : (isIOS ? t('iosInstallFirst') : t('androidInstallNote'))}</p>
-    </div>
     ${installHelpHtml()}
     <button class="btn ghost" id="logout">${t('logout', { name: me.name })}</button>`;
   bindEyes(); bindInstallBtn();
