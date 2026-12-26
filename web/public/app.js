@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-39';
+const APP_VERSION = '2026-12-26-40';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) pour que
@@ -201,8 +201,8 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     installAndroidNote: 'באנדרואיד: תפריט <b>⋮</b> של Chrome ← <b>« התקן את האפליקציה »</b> או « הוסף למסך הבית ». אחר כך פתח את האפליקציה מהסמל שלה והפעל התראות בלשונית ההגדרות.',
     admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה', tabProfile: 'הגדרות', profileTitle: 'הגדרות', photoAdd: '📷 הוסף תמונה', photoChange: '📷 החלף תמונה', photoRemove: 'הסר תמונה', photoSaved: 'תמונת הפרופיל נשמרה.', photoRemoved: 'התמונה הוסרה.', photoError: 'אי אפשר לקרוא את התמונה הזו.', tabCalendar: 'לוח שנה', calendarTitle: 'לוח שנה',
     tabShopping: 'קניות', shoppingTitle: 'רשימת קניות', shopAdd: 'הוסף לרשימה',
-    tabExams: 'מבחנים', examsTitle: 'מבחנים ושיעורי בית חשובים',
-    examTypeExam: 'מבחן', examTypeHomework: 'שיעורי בית חשובים',
+    tabExams: 'מבחנים', examsTitle: 'מבחנים / עבודת בית להגשה',
+    examTypeExam: 'מבחן', examTypeHomework: 'עבודת בית להגשה',
     examChild: 'עבור מי?', examSubject: 'מקצוע', examSubjectEx: 'לדוגמה מתמטיקה, אנגלית, מקרא…',
     examDay: 'באיזה יום?', examTime: 'שעה (לא חובה)',
     examAdd: 'הוסף', examSave: 'שמור', examAdded: 'המבחן נוסף עם התזכורות שבחרת.',
@@ -1199,7 +1199,7 @@ const EXAM_SUBJECT_CHIPS = [
   ['Maths','מתמטיקה'], ['Hébreu','עברית'], ['Anglais','אנגלית'], ['Mikra','מקרא'],
   ['Sciences','מדעים'], ['Histoire','היסטוריה'], ['Géographie','גאוגרפיה'], ['Géométrie','גאומטריה'],
   ['Informatique','מדעי המחשב'], ['Théâtre','תיאטרון'], ['Compétences de vie','כישורי חיים'],
-  ['Miftach Halev','מפתח הלב'], ['Patrimoine','שבילי מורשת'], ['Moledet','מולדת'],
+  ['Moledet','מולדת'],
 ];
 function examDayDiff(exam) {
   const startOf = (ts) => { const d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };

@@ -869,11 +869,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       appJs.text.includes("['yair','ella']") && appJs.text.includes("['yonathan','yonatan','jonathan','deborah']")
       && appJs.text.includes('examErrChild')
       && !appJs.text.includes("childOptions.find((u) => u.id === me.id)?.id || childOptions[0]?.id"));
-    check('app.js : chips matières sans Compétences de langue ni Sport (dictionnaire conservé)',
+    check('app.js : chips matières sans Compétences de langue, Sport, Miftach Halev ni Patrimoine (dictionnaire conservé)',
       !appJs.text.includes("['Compétences de langue','כישורי שפה']")
       && !appJs.text.includes("['Sport','חנ\"ג']")
+      && !appJs.text.includes("['Miftach Halev','מפתח הלב']")
+      && !appJs.text.includes("['Patrimoine','שבילי מורשת']")
       && subjectDictLookup('כישורי שפה')?.fr === 'Compétences de langue'
-      && subjectDictLookup('חנ"ג')?.fr === 'Sport');
+      && subjectDictLookup('חנ"ג')?.fr === 'Sport'
+      && subjectDictLookup('מפתח הלב')?.fr === 'Miftach Halev'
+      && subjectDictLookup('Patrimoine')?.he === 'שבילי מורשת');
+    check('app.js : devoir important en hébreu = עבודת בית להגשה (plus שיעורי בית חשובים)',
+      appJs.text.includes("examTypeHomework: 'עבודת בית להגשה'")
+      && !appJs.text.includes('שיעורי בית חשובים'));
     check('app.js : textes explicatifs inutiles supprimés FR/HE (courses, vides, formulaires)',
       !appJs.text.includes('Tout le monde peut ajouter ce qui manque')
       && !appJs.text.includes('Papa vérifiera')

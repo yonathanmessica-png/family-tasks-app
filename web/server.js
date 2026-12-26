@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-39';
+const APP_VERSION = '2026-12-26-40';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -323,7 +323,7 @@ const STR = {
     cantAddExamForOther: 'אפשר להוסיף מבחן רק לעצמך.',
     examForChildOnly: 'מבחן הוא לילד (יאיר או אלה), אף פעם לא להורה.',
     examTitle: 'HomeFlow — מבחנים',
-    examTypeNames: { exam: 'מבחן', homework: 'שיעורי בית חשובים' },
+    examTypeNames: { exam: 'מבחן', homework: 'עבודת בית להגשה' },
     examReminderBody: (type, subject, name, when, days) => `${type} ב${subject} עבור ${name} — ${when}${days}. התחל/י ללמוד!`,
     examInDays: (n) => n === 0 ? ' (היום)' : n === 1 ? ' (מחר)' : ` (בעוד ${n} ימים)`,
     adminClearShopping: 'רק מנהלים יכולים לרוקן את המוצרים שנקנו.',
