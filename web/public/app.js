@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-77';
+const APP_VERSION = '2026-12-26-78';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -146,6 +146,8 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     hintAbort: 'Le service de notifications de Google n’a pas répondu (souvent Family Link, batterie ou réseau). Réessaie dans une minute, téléphone déverrouillé, appli ouverte.',
     hintInvalidState: 'Ancien abonnement incompatible. Réessaie : l’appli nettoie et refait l’abonnement.',
     hintGeneric: 'Réessaie, et si ça persiste envoie une capture de ce message complet.',
+    hintTimeout: 'Le téléphone n’a pas répondu à temps. Ferme HomeFlow, rouvre-la depuis la même icône, puis appuie à nouveau sur « Activer / réparer les notifications ».',
+    hintPermissionTimeout: 'Le téléphone n’a pas affiché ou terminé la demande d’autorisation. Si la fenêtre d’autorisation est encore ouverte, appuie sur « Autoriser », puis appuie à nouveau sur « Activer / réparer les notifications ». S’il n’y a aucune fenêtre, ferme et rouvre HomeFlow depuis la même icône et réessaie.',
     actScreenshot: '📸 Si ça bloque encore, envoie une capture de tout cet écran : l’étape et l’erreur y sont écrites.',
     familyTitle: 'La famille', you: '(toi)', remove: 'Retirer',
     addMemberTitle: 'Ajouter un membre',
@@ -321,6 +323,8 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     hintAbort: 'שירות ההתראות של Google לא ענה (לרוב Family Link, סוללה או רשת). נסה שוב בעוד דקה, טלפון פתוח, אפליקציה פתוחה.',
     hintInvalidState: 'מנוי ישן לא תואם. נסה שוב: האפליקציה מנקה ומחדשת את המנוי.',
     hintGeneric: 'נסה שוב, ואם זה ממשיך שלח צילום מסך של ההודעה המלאה הזו.',
+    hintTimeout: 'הטלפון לא ענה בזמן. סגור את HomeFlow, פתח אותה שוב מאותו סמל, ולחץ שוב על « הפעל / תקן התראות ».',
+    hintPermissionTimeout: 'הטלפון לא הציג או לא סיים את בקשת האישור. אם חלון האישור עדיין פתוח, לחץ « אפשר », ואז לחץ שוב על « הפעל / תקן התראות ». אם אין חלון, סגור ופתח את HomeFlow מאותו סמל ונסה שוב.',
     actScreenshot: 'אם זה עדיין תקוע, שלח צילום מסך של כל המסך הזה: השלב והשגיאה כתובים בו.',
     familyTitle: 'המשפחה', you: '(אתה)', remove: 'הסר',
     addMemberTitle: 'הוסף חבר',
@@ -415,13 +419,23 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); defe
 
 async function api(path, opts = {}) {
   let res;
+  const controller = opts.timeoutMs ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), opts.timeoutMs) : null;
   try {
     res = await fetch(path, {
       method: opts.method || 'GET',
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
       body: opts.body ? JSON.stringify(opts.body) : undefined,
+      signal: controller?.signal,
     });
-  } catch (_) { throw new Error(t('noConnection')); }
+  } catch (err) {
+    if (err?.name === 'AbortError' && controller?.signal.aborted) {
+      const timeout = new Error('Délai dépassé (' + Math.round(opts.timeoutMs / 1000) + ' s)');
+      timeout.name = 'TimeoutError';
+      throw timeout;
+    }
+    throw new Error(t('noConnection'));
+  } finally { if (timer) clearTimeout(timer); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || t('error') + ' (' + res.status + ')');
@@ -706,7 +720,7 @@ async function syncPushSubscription({ force = false } = {}) {
   pushSyncPromise = (async () => {
     try {
       const reg = await swReady();
-      const { publicKey } = await api('/api/push/public-key');
+      const { publicKey } = await api('/api/push/public-key', { timeoutMs: 20000 });
       await syncSubscription(reg, publicKey, { quiet: true });
       if (me?.id === userId) pushSyncedFor = userId;
       refreshDiagnostics();
@@ -724,7 +738,7 @@ async function loadAll() {
   try {
     me = (await api('/api/me')).user;
     setLang(me.language || 'fr');
-    const u = await api('/api/users'); users = sortFamily(u.users); inviteCode = u.inviteCode;
+    const u = await api('/api/users', { timeoutMs: 15000 }); users = sortFamily(u.users); inviteCode = u.inviteCode;
     tasks = (await api('/api/tasks')).tasks;
     shopping = (await api('/api/shopping')).items || [];
     exams = (await api('/api/exams')).exams || [];
@@ -840,7 +854,7 @@ async function translatePendingExamsFromPhone() {
   } finally { translatingExams = false; }
 }
 async function refresh() {
-  const u = await api('/api/users'); users = sortFamily(u.users); inviteCode = u.inviteCode;
+  const u = await api('/api/users', { timeoutMs: 15000 }); users = sortFamily(u.users); inviteCode = u.inviteCode;
   tasks = (await api('/api/tasks')).tasks;
   shopping = (await api('/api/shopping')).items || [];
   exams = (await api('/api/exams')).exams || [];
@@ -2111,6 +2125,7 @@ function errHint(err) {
   if (err.name === 'NotAllowedError') return t('hintNotAllowed');
   if (err.name === 'AbortError') return t('hintAbort');
   if (err.name === 'InvalidStateError') return t('hintInvalidState');
+  if (err.name === 'TimeoutError') return t(err.step === 'permission' ? 'hintPermissionTimeout' : 'hintTimeout');
   return t('hintGeneric');
 }
 /* Chaque étape d'activation est rapportée au serveur (succès ou échec +
@@ -2118,7 +2133,7 @@ function errHint(err) {
 function reportActivation(step, status, err) {
   if (!token) return;
   api('/api/push/activation-log', {
-    method: 'POST',
+    method: 'POST', timeoutMs: 10000,
     body: {
       step, status,
       errorName: err?.name || null,
@@ -2129,11 +2144,26 @@ function reportActivation(step, status, err) {
   }).catch(() => {});
 }
 function tagged(step, err) { err.step = step; return err; }
+/* Aucune étape d'activation ne doit tourner indéfiniment : sur Xiaomi,
+   Notification.requestPermission() peut ne jamais se terminer si la
+   fenêtre système ne s'affiche pas. Chaque attente a donc une limite,
+   puis l'écran affiche une erreur claire et le bouton redevient actif. */
+function withTimeout(promise, ms, step) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const err = new Error('Délai dépassé (' + Math.round(ms / 1000) + ' s)');
+      err.name = 'TimeoutError';
+      reject(tagged(step, err));
+    }, ms);
+  });
+  return Promise.race([Promise.resolve(promise), timeout]).finally(() => clearTimeout(timer));
+}
 /* Après activation, rafraîchir les lignes de diagnostic sur place
    (sans re-rendre la page, pour garder les étapes visibles). */
 async function refreshDiagnostics() {
   try {
-    const u = await api('/api/users');
+    const u = await api('/api/users', { timeoutMs: 15000 });
     users = sortFamily(u.users); inviteCode = u.inviteCode;
     document.querySelectorAll('[data-diag]').forEach((el) => {
       const user = userById(el.dataset.diag);
@@ -2154,9 +2184,9 @@ function pushStep(text, kind = 'info') {
 }
 function clearPushSteps() { const box = document.getElementById('push-steps'); if (box) box.innerHTML = ''; }
 async function swReady() {
-  const reg = await navigator.serviceWorker.register('/sw.js');
-  try { await reg.update(); } catch (_) {}
-  const ready = await navigator.serviceWorker.ready;
+  const reg = await withTimeout(navigator.serviceWorker.register('/sw.js'), 10000, 'service-worker');
+  try { await withTimeout(reg.update(), 3000, 'service-worker'); } catch (_) {}
+  const ready = await withTimeout(navigator.serviceWorker.ready, 10000, 'service-worker');
   if (!ready.active) {
     await new Promise((resolve) => {
       const worker = ready.installing || ready.waiting;
@@ -2176,35 +2206,35 @@ async function swReady() {
 async function getLocalPushSubscription() {
   const regs = [];
   try { regs.push(await swReady()); } catch (_) {}
-  try { regs.push(...await navigator.serviceWorker.getRegistrations()); } catch (_) {}
+  try { regs.push(...await withTimeout(navigator.serviceWorker.getRegistrations(), 5000, 'service-worker')); } catch (_) {}
   const seen = new Set();
   for (const reg of regs) {
     if (!reg || seen.has(reg.scope)) continue;
     seen.add(reg.scope);
     try {
-      const sub = await reg.pushManager.getSubscription();
+      const sub = await withTimeout(reg.pushManager.getSubscription(), 5000, 'subscribe');
       if (sub) return { reg, sub };
     } catch (_) {}
   }
   return { reg: regs[0] || null, sub: null };
 }
 async function syncSubscription(reg, publicKey, { quiet = false } = {}) {
-  let sub = await reg.pushManager.getSubscription();
+  let sub = await withTimeout(reg.pushManager.getSubscription(), 5000, 'subscribe');
   if (!sub) sub = (await getLocalPushSubscription()).sub;
   if (sub && !keyMatches(sub, publicKey)) {
     if (!quiet) pushStep(t('oldSubReplacing'), 'warn');
-    await sub.unsubscribe().catch(() => {});
+    await withTimeout(sub.unsubscribe(), 5000, 'subscribe').catch(() => {});
     sub = null;
   }
   if (!sub) {
     try {
-      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) });
+      sub = await withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) }), 15000, 'subscribe');
     } catch (err) {
       if (err.name === 'InvalidStateError') {
-        const old = await reg.pushManager.getSubscription();
-        if (old) await old.unsubscribe().catch(() => {});
+        const old = await withTimeout(reg.pushManager.getSubscription(), 5000, 'subscribe');
+        if (old) await withTimeout(old.unsubscribe(), 5000, 'subscribe').catch(() => {});
         try {
-          sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) });
+          sub = await withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) }), 15000, 'subscribe');
         } catch (err2) { throw tagged('subscribe', err2); }
       } else throw tagged('subscribe', err);
     }
@@ -2212,7 +2242,7 @@ async function syncSubscription(reg, publicKey, { quiet = false } = {}) {
   let data;
   try {
     data = await api('/api/push/subscribe', {
-      method: 'POST', body: { subscription: sub.toJSON(), vapidPublicKey: publicKey },
+      method: 'POST', timeoutMs: 20000, body: { subscription: sub.toJSON(), vapidPublicKey: publicKey },
     });
   } catch (err) { throw tagged('subscribe-server', err); }
   return { sub, devices: data.devices };
@@ -2240,7 +2270,7 @@ async function updatePushStatus() {
     if (Notification.permission === 'granted') await syncPushSubscription({ force: true });
     const { sub } = await getLocalPushSubscription();
     const status = await api('/api/push/status', {
-      method: 'POST', body: { endpoint: sub?.endpoint || null },
+      method: 'POST', timeoutMs: 15000, body: { endpoint: sub?.endpoint || null },
     }).catch(() => null);
     if (sub && status && !keyMatches(sub, status.publicKey)) el.textContent = t('pushOutdated');
     else if (sub && status?.thisDevice) el.textContent = t('pushOn', { n: status.devices });
@@ -2267,7 +2297,12 @@ async function enablePush(e) {
     }
     step = 'permission';
     pushStep(t('step1'));
-    const permission = await Notification.requestPermission();
+    /* Si l'autorisation est déjà accordée, ne pas la redemander :
+       sur Xiaomi/TWA, requestPermission() peut rester bloqué alors
+       qu'il n'y a aucune fenêtre à afficher. */
+    const permission = Notification.permission === 'granted' || Notification.permission === 'denied'
+      ? Notification.permission
+      : await withTimeout(Notification.requestPermission(), 25000, 'permission');
     if (permission !== 'granted') {
       reportActivation('permission', 'error', new Error('permission=' + permission));
       pushStep('🔕 ' + deniedHelp(), 'warn');
@@ -2282,14 +2317,14 @@ async function enablePush(e) {
     step = 'subscribe';
     pushStep(t('step3'));
     let publicKey;
-    try { ({ publicKey } = await api('/api/push/public-key')); }
+    try { ({ publicKey } = await api('/api/push/public-key', { timeoutMs: 20000 })); }
     catch (err) { throw tagged('subscribe-server', err); }
     const { devices } = await syncSubscription(reg, publicKey);
     pushStep(t('step3ok', { n: devices }), 'ok');
     await refreshDiagnostics();
     step = 'test';
     pushStep(t('step4'));
-    const data = await api('/api/push/test', { method: 'POST', body: {} });
+    const data = await api('/api/push/test', { method: 'POST', timeoutMs: 20000, body: {} });
     if (!data.sent) reportActivation('test', 'error', new Error('sent=0 devices=' + data.devices));
     pushStep(describePushResult(data), data.sent ? 'ok' : 'warn');
     await refreshDiagnostics();
@@ -2316,12 +2351,12 @@ async function testPush(e) {
     if (Notification.permission === 'granted') {
       /* Répare/enregistre l'abonnement de cet appareil en silence,
          puis envoie le test. Un seul message en cas d'échec. */
-      const { publicKey } = await api('/api/push/public-key');
+      const { publicKey } = await api('/api/push/public-key', { timeoutMs: 20000 });
       await syncSubscription(reg, publicKey, { quiet: true });
       pushSyncedFor = me.id;
       await refreshDiagnostics();
     }
-    const data = await api('/api/push/test', { method: 'POST', body: {} });
+    const data = await api('/api/push/test', { method: 'POST', timeoutMs: 20000, body: {} });
     if (!data.sent) reportActivation('test', 'error', new Error('sent=0 devices=' + data.devices));
     pushStep(describePushResult(data), data.sent ? 'ok' : 'warn');
     await refreshDiagnostics();
@@ -2364,7 +2399,7 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', async (e) => {
     if (e.data?.type === 'push-subscription-changed' && e.data.subscription && token) {
       try {
-        const { publicKey } = await api('/api/push/public-key');
+        const { publicKey } = await api('/api/push/public-key', { timeoutMs: 20000 });
         await api('/api/push/subscribe', { method: 'POST', body: { subscription: e.data.subscription, vapidPublicKey: publicKey } });
         updatePushStatus();
       } catch (_) {}
