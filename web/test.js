@@ -972,7 +972,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       body: { name: 'Produit inconnu xyzqq', store: 'other' } });
     check('courses photos : produit inconnu = repli sans photo, ajout quand même réussi',
       unknownPhoto.status === 201 && !unknownPhoto.json.item.imageUrl);
-    const { dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, productSearchQueries } = require('./server');
+    const { dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, productSearchQueries, PRODUCT_CATALOG, catalogProduct } = require('./server');
     const legacy = { shopping: [{ name: 'בננה', names: { fr: 'Banane', he: 'בננה' } },
       { name: 'couscous', names: { fr: 'couscous', he: 'קוסקוס' }, imageUrl: null },
       { name: 'xyzqq', imageUrl: 'data:image/png;base64,AAAA' }] };
@@ -987,6 +987,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && dictionaryProductPhoto({ name: 'couscous' }) === dictionaryProductPhoto({ name: 'קוסקוס' })
       && productSearchQueries({ name: 'couscous', names: { fr: 'couscous', he: 'קוסקוס' } })[0] === 'קוסקוס'
       && productSearchQueries({ name: 'קינואה' }).includes('quinoa'));
+    check('courses photos : catalogue supermarché FR/HE 300-500 produits (337) + fenouil/coton/maquillage/pâtes',
+      PRODUCT_CATALOG.length >= 300 && PRODUCT_CATALOG.length <= 500
+      && catalogProduct({ name: 'fenouil' })[1] === 'שומר'
+      && catalogProduct({ name: 'שומר' })[0] === 'fenouil'
+      && catalogProduct({ name: 'disques de coton' })[2] === 'cotton pads'
+      && catalogProduct({ name: 'mascara' })[1] === 'מסקרה'
+      && catalogProduct({ name: 'pâtes' })[1] === 'פסטה'
+      && catalogProduct({ name: 'tomate' })[1] === 'עגבניה'
+      && catalogProduct({ name: 'concombre' })[1] === 'מלפפון'
+      && productSearchQueries({ name: 'fenouil' })[0] === 'שומר');
     check('app.js/css : petite vignette produit 44px, lazy, onerror retire, rond 30px inchangé',
       appJs.text.includes('shop-product-photo') && appJs.text.includes('loading="lazy"')
       && appJs.text.includes('onerror="this.remove()"')
