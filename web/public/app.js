@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-36';
+const APP_VERSION = '2026-12-26-37';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) pour que
@@ -705,6 +705,16 @@ async function translatePendingTitlesFromPhone() {
           out = out.replace(/שיעורי בית/g, 'devoirs').replace(/מקרא/g, 'Mikra')
             .replace(/מזכירות/g, 'secrétariat').replace(/אישור/g, 'autorisation')
             .replace(/מדעי המחשב|מדעי מחשב/g, 'Informatique')
+            .replace(/כישורי שפה/g, 'Compétences de langue')
+            .replace(/כישורי חיים/g, 'Compétences de vie')
+            .replace(/חנ"ג|חנ״ג|חינוך גופני/g, 'Sport')
+            .replace(/תיאטרון/g, 'Théâtre')
+            .replace(/מפתח הלב/g, 'Miftach Halev')
+            .replace(/שבילי מורשת/g, 'Patrimoine')
+            .replace(/מולדת/g, 'Moledet')
+            .replace(/מתמטיקה/g, 'Maths').replace(/אנגלית/g, 'Anglais')
+            .replace(/היסטוריה/g, 'Histoire').replace(/גיאוגרפיה|גאוגרפיה/g, 'Géographie')
+            .replace(/גיאומטריה|גאומטריה/g, 'Géométrie').replace(/מדעים/g, 'Sciences')
             .replace(/מבחן/g, 'contrôle');
         }
         if (out && out !== (task.titleOriginal || task.title)) {
@@ -1186,9 +1196,11 @@ function renderShopping() {
    Juste le jour et la matière. Rappels serveur : 7 / 3 / 2 jours et
    veille à 20:00 Asia/Jerusalem, à l'enfant + aux admins. */
 const EXAM_SUBJECT_CHIPS = [
-  ['Maths','מתמטיקה'], ['Hébreu','עברית'], ['Anglais','אנגלית'], ['Histoire','היסטוריה'],
-  ['Sciences','מדעים'], ['Géographie','גאוגרפיה'], ['Mikra','מקרא'], ['Géométrie','גאומטריה'],
-  ['Informatique','מדעי המחשב'],
+  ['Maths','מתמטיקה'], ['Hébreu','עברית'], ['Anglais','אנגלית'], ['Mikra','מקרא'],
+  ['Sciences','מדעים'], ['Histoire','היסטוריה'], ['Géographie','גאוגרפיה'], ['Géométrie','גאומטריה'],
+  ['Informatique','מדעי המחשב'], ['Compétences de langue','כישורי שפה'],
+  ['Sport','חנ"ג'], ['Théâtre','תיאטרון'], ['Compétences de vie','כישורי חיים'],
+  ['Miftach Halev','מפתח הלב'], ['Patrimoine','שבילי מורשת'], ['Moledet','מולדת'],
 ];
 function examDayDiff(exam) {
   const startOf = (ts) => { const d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };

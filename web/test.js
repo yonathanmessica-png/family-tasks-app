@@ -808,7 +808,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && subjectDictLookup('Histoire')?.he === 'היסטוריה'
       && subjectDictLookup('Informatique')?.he === 'מדעי המחשב'
       && subjectDictLookup('מדעי המחשב')?.fr === 'Informatique'
-      && subjectDictLookup('מדעי מחשב')?.fr === 'Informatique');
+      && subjectDictLookup('מדעי מחשב')?.fr === 'Informatique'
+      && subjectDictLookup('כישורי שפה')?.fr === 'Compétences de langue'
+      && subjectDictLookup('Sport')?.he === 'חנ"ג' && subjectDictLookup('חנ"ג')?.fr === 'Sport'
+      && subjectDictLookup('כישורי חיים')?.fr === 'Compétences de vie'
+      && subjectDictLookup('Théâtre')?.he === 'תיאטרון'
+      && subjectDictLookup('מפתח הלב')?.fr === 'Miftach Halev'
+      && subjectDictLookup('Patrimoine')?.he === 'שבילי מורשת'
+      && subjectDictLookup('מולדת')?.fr === 'Moledet'
+      && subjectDictLookup('עברית')?.fr === 'Hébreu');
     const exam1 = await req('/api/exams', { method: 'POST', token: adminToken,
       body: { type: 'exam', childId: ellaId, subject: 'Maths', date: '2026-12-28', reminderSpecs: ['d7','d3','d2','veille'] } });
     check('contrôles : admin ajoute contrôle Ella, matière traduite מתמטיקה, 4 rappels',

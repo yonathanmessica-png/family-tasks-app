@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-36';
+const APP_VERSION = '2026-12-26-37';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -380,6 +380,19 @@ function correctTranslation(translated, source, from, to) {
       .replace(/מזכירות/g, 'secrétariat')
       .replace(/אישור/g, 'autorisation')
       .replace(/מדעי המחשב|מדעי מחשב/g, 'Informatique')
+      .replace(/כישורי שפה/g, 'Compétences de langue')
+      .replace(/כישורי חיים/g, 'Compétences de vie')
+      .replace(/חנ"ג|חנ״ג|חינוך גופני/g, 'Sport')
+      .replace(/תיאטרון/g, 'Théâtre')
+      .replace(/מפתח הלב/g, 'Miftach Halev')
+      .replace(/שבילי מורשת/g, 'Patrimoine')
+      .replace(/מולדת/g, 'Moledet')
+      .replace(/מתמטיקה/g, 'Maths')
+      .replace(/אנגלית/g, 'Anglais')
+      .replace(/היסטוריה/g, 'Histoire')
+      .replace(/גיאוגרפיה|גאוגרפיה/g, 'Géographie')
+      .replace(/גיאומטריה|גאומטריה/g, 'Géométrie')
+      .replace(/מדעים/g, 'Sciences')
       .replace(/מבחן/g, 'contrôle');
   }
   if (from === 'fr' && to === 'he' && /[\u0590-\u05FF]/.test(out)) {
@@ -388,6 +401,13 @@ function correctTranslation(translated, source, from, to) {
       .replace(/\bsecrétariat\b/gi, 'מזכירות')
       .replace(/\bautorisation\b/gi, 'אישור')
       .replace(/\bInformatique\b/gi, 'מדעי המחשב')
+      .replace(/Compétences de langue/gi, 'כישורי שפה')
+      .replace(/Compétences de vie/gi, 'כישורי חיים')
+      .replace(/\bSport\b/gi, 'חנ"ג')
+      .replace(/\bThéâtre\b/gi, 'תיאטרון')
+      .replace(/Miftach Halev/gi, 'מפתח הלב')
+      .replace(/\bPatrimoine\b/gi, 'שבילי מורשת')
+      .replace(/\bMoledet\b/gi, 'מולדת')
       .replace(/\bcontrôle\b/gi, 'מבחן')
       .replace(/\bdevoirs\b/gi, 'שיעורי בית');
   }
@@ -870,12 +890,19 @@ const SUBJECT_DICT = [
   { fr: 'Maths', he: 'מתמטיקה', aliases: ['maths','math','mathématiques','mathematiques','מתמטיקה','חשבון'] },
   { fr: 'Hébreu', he: 'עברית', aliases: ['hébreu','hebreu','עברית','לשון'] },
   { fr: 'Anglais', he: 'אנגלית', aliases: ['anglais','english','אנגלית'] },
-  { fr: 'Histoire', he: 'היסטוריה', aliases: ['histoire','היסטוריה','הסטוריה'] },
-  { fr: 'Sciences', he: 'מדעים', aliases: ['sciences','science','מדעים','מדע'] },
-  { fr: 'Géographie', he: 'גאוגרפיה', aliases: ['géographie','geographie','גאוגרפיה','גיאוגרפיה'] },
   { fr: 'Mikra', he: 'מקרא', aliases: ['mikra','מקרא','bible','tanakh','תנ"ך','תנך'] },
+  { fr: 'Sciences', he: 'מדעים', aliases: ['sciences','science','מדעים','מדע'] },
+  { fr: 'Histoire', he: 'היסטוריה', aliases: ['histoire','היסטוריה','הסטוריה'] },
+  { fr: 'Géographie', he: 'גאוגרפיה', aliases: ['géographie','geographie','גאוגרפיה','גיאוגרפיה'] },
   { fr: 'Géométrie', he: 'גאומטריה', aliases: ['géométrie','geometrie','גאומטריה','הנדסה'] },
   { fr: 'Informatique', he: 'מדעי המחשב', aliases: ['informatique','מדעי המחשב','מדעי מחשב','מחשבים'] },
+  { fr: 'Compétences de langue', he: 'כישורי שפה', aliases: ['compétences de langue','competences de langue','כישורי שפה'] },
+  { fr: 'Sport', he: 'חנ"ג', aliases: ['sport','éducation physique','education physique','חנ"ג','חנ״ג','חינוך גופני'] },
+  { fr: 'Théâtre', he: 'תיאטרון', aliases: ['théâtre','theatre','תיאטרון'] },
+  { fr: 'Compétences de vie', he: 'כישורי חיים', aliases: ['compétences de vie','competences de vie','כישורי חיים'] },
+  { fr: 'Miftach Halev', he: 'מפתח הלב', aliases: ['miftach halev','מפתח הלב'] },
+  { fr: 'Patrimoine', he: 'שבילי מורשת', aliases: ['patrimoine','שבילי מורשת','מורשת'] },
+  { fr: 'Moledet', he: 'מולדת', aliases: ['moledet','מולדת','patrie'] },
 ];
 function subjectDictLookup(subject) {
   const n = normName(subject);
