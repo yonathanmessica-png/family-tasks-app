@@ -894,7 +894,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const examDelAdmin = await req('/api/exams/' + exam1.json.exam.id, { method: 'DELETE', token: adminToken });
     check('contrôles : admin supprime', examDelAdmin.status === 200);
     check('app.js : Contrôles liste d’abord, formulaire d’ajout en dessous FR/HE',
-      appJs.text.indexOf('${upcoming.map(examCardHtml).join') < appJs.text.indexOf('id="exam-form"')
+      appJs.text.indexOf("examSectionHtml(t('today'), sec.today)") < appJs.text.indexOf('id="exam-form"')
       && appJs.text.includes("examAddTitle: 'Ajouter un contrôle'")
       && appJs.text.includes("examAddTitle: 'הוספת מבחן'")
       && appJs.text.includes("examEditTitle: 'Modifier le contrôle'")
@@ -934,6 +934,36 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         && appJs.text.includes("secLater: 'בהמשך'") && appJs.text.includes("secPastDone: 'עברו ובוצעו'")
         && appJs.text.includes('let taskPastOpen = false;')
         && appJs.text.includes('data-past-toggle') && appJs.text.includes('aria-expanded'));
+    }
+    /* Sections Contrôles : aujourd'hui / demain / plus tard /
+       passés et faits repliés, fermés par défaut, formulaire en dessous. */
+    {
+      const fnSrc = appJs.text.slice(appJs.text.indexOf('function examSections'),
+        appJs.text.indexOf('function examSectionHtml'));
+      const examDayDiffStub = (e) => e._d;
+      const examSections = eval('(' + fnSrc.replace('function examSections', 'function') + ')');
+      // examSections uses examDayDiff from scope via closure eval trick below
+      const sec = (() => {
+        const examDayDiff = examDayDiffStub;
+        return eval('(' + fnSrc.replace('function examSections', 'function') + ')')([
+          { id: 'past', dueAt: 1000, _d: -2 },
+          { id: 'today', dueAt: 2000, _d: 0 },
+          { id: 'tomorrow', dueAt: 3000, _d: 1 },
+          { id: 'later', dueAt: 5000, _d: 5 },
+          { id: 'later2', dueAt: 4000, _d: 3 },
+        ]);
+      })();
+      check('sections contrôles : classement aujourd’hui/demain/plus tard/passés',
+        sec.today.map((x) => x.id).join() === 'today'
+        && sec.tomorrow.map((x) => x.id).join() === 'tomorrow'
+        && sec.later.map((x) => x.id).join() === 'later2,later'
+        && sec.pastDone.map((x) => x.id).join() === 'past',
+        JSON.stringify(sec));
+      check('sections contrôles : libellés FR/HE + replié fermé par défaut',
+        appJs.text.includes("secExamPastDone: 'Passés et faits'")
+        && appJs.text.includes("secExamPastDone: 'עברו ובוצעו'")
+        && appJs.text.includes('let examPastOpen = false;')
+        && appJs.text.includes('data-exam-past-toggle'));
     }
     /* Parité i18n FR/HE : mêmes clés des deux côtés. */
     {

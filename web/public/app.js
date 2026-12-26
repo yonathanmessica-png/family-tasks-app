@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-44';
+const APP_VERSION = '2026-12-26-45';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -78,7 +78,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     shopConfirmDelete: 'Enlever cet article de la liste ?', shopToBuy: '{n} à acheter',
     claimBtn: 'Je m’en occupe', claimedBy: '{name} s’en occupe', claimRelease: 'Je ne m’en occupe plus', claimAssign: 'Assigner à…', claimNobody: 'Personne', claimYou: 'Tu t’en occupes',
     calPrev: 'Semaine précédente', calNext: 'Semaine suivante', calThisWeek: 'Cette semaine', calEmptyDay: 'Rien', calDetail: 'Détail de la tâche', calViewMonth: 'Mois', calViewWeek: 'Semaine', calViewList: 'Liste', calPrevMonth: 'Mois précédent', calNextMonth: 'Mois suivant', calThisMonth: 'Ce mois', calListEmpty: 'Aucune tâche à venir.',
-    today: 'Aujourd’hui', tomorrow: 'Demain', overdue: 'En retard', secLater: 'Plus tard', secPastDone: 'Passées et faites', tapToChoose: 'Appuie pour changer',
+    today: 'Aujourd’hui', tomorrow: 'Demain', overdue: 'En retard', secLater: 'Plus tard', secPastDone: 'Passées et faites', secExamPastDone: 'Passés et faits', tapToChoose: 'Appuie pour changer',
     secWhat: 'La tâche', secWho: 'Pour qui ?', secWhen: 'Quand, et à quel rythme ?', secReminders: 'Les rappels',
     reminderExact: 'À l’heure même', reminderM10: '10 min avant', reminderM15: '15 min avant',
     reminderM20: '20 min avant', reminderM30: '30 min avant', reminderHeure: '1h avant',
@@ -237,7 +237,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     shopConfirmDelete: 'להסיר את המוצר הזה מהרשימה?', shopToBuy: '{n} לקנות',
     claimBtn: 'אני מטפל/ת בזה', claimedBy: '{name} מטפל/ת בזה', claimRelease: 'אני כבר לא מטפל/ת בזה', claimAssign: 'להעביר אל…', claimNobody: 'אף אחד', claimYou: 'אתה מטפל/ת בזה',
     calPrev: 'שבוע קודם', calNext: 'שבוע הבא', calThisWeek: 'השבוע', calEmptyDay: 'אין כלום', calDetail: 'פרטי המשימה', calViewMonth: 'חודש', calViewWeek: 'שבוע', calViewList: 'רשימה', calPrevMonth: 'חודש קודם', calNextMonth: 'חודש הבא', calThisMonth: 'החודש', calListEmpty: 'אין משימות קרובות.',
-    today: 'היום', tomorrow: 'מחר', overdue: 'באיחור', secLater: 'בהמשך', secPastDone: 'עברו ובוצעו', tapToChoose: 'לחץ כדי לשנות',
+    today: 'היום', tomorrow: 'מחר', overdue: 'באיחור', secLater: 'בהמשך', secPastDone: 'עברו ובוצעו', secExamPastDone: 'עברו ובוצעו', tapToChoose: 'לחץ כדי לשנות',
     secWhat: 'המשימה', secWho: 'עבור מי?', secWhen: 'מתי, ובאיזה קצב?', secReminders: 'התזכורות',
     reminderExact: 'בדיוק בזמן', reminderM10: '10 דקות לפני', reminderM15: '15 דקות לפני',
     reminderM20: '20 דקות לפני', reminderM30: '30 דקות לפני', reminderHeure: 'שעה לפני',
@@ -1283,11 +1283,30 @@ function examCardHtml(exam) {
     </div>` : ''}
   </div>`;
 }
+let examPastOpen = false;
+function examSections(list) {
+  const sections = { today: [], tomorrow: [], later: [], pastDone: [] };
+  for (const exam of list) {
+    const d = examDayDiff(exam);
+    if (d < 0) sections.pastDone.push(exam);
+    else if (d === 0) sections.today.push(exam);
+    else if (d === 1) sections.tomorrow.push(exam);
+    else sections.later.push(exam);
+  }
+  for (const key of ['today', 'tomorrow', 'later']) sections[key].sort((a, b) => a.dueAt - b.dueAt);
+  sections.pastDone.sort((a, b) => b.dueAt - a.dueAt);
+  return sections;
+}
+function examSectionHtml(label, list) {
+  if (!list.length) return '';
+  return `<h3 class="task-section-head">${esc(label)}<span class="badge">${list.length}</span></h3>`
+    + list.map(examCardHtml).join('');
+}
 function renderExams() {
   const el = document.getElementById('tab-content');
   const editing = editingExam;
-  const upcoming = exams.filter((e) => examDayDiff(e) >= 0);
-  const past = exams.filter((e) => examDayDiff(e) < 0).reverse();
+  const sec = examSections(exams);
+  const upcoming = [...sec.today, ...sec.tomorrow, ...sec.later];
   const upcoming7 = examsUpcoming7();
   /* Contrôles : Yair et Ella seulement, jamais les parents.
      Deborah peut être non-admin : exclusion explicite par prénom. */
@@ -1303,8 +1322,15 @@ function renderExams() {
   el.innerHTML = `
     <h2>${t('examsTitle')} ${upcoming7 ? `<span class="badge">${t('examUpcomingBadge', { n: upcoming7 })}</span>` : ''}</h2>
     ${upcoming.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('examEmptyTitle')}</span></div>` : ''}
-    ${upcoming.map(examCardHtml).join('')}
-    ${past.length ? `<h3 class="shop-store-title">${esc(t('examPastTitle'))}</h3>${past.map(examCardHtml).join('')}` : ''}
+    ${examSectionHtml(t('today'), sec.today)}
+    ${examSectionHtml(t('tomorrow'), sec.tomorrow)}
+    ${examSectionHtml(t('secLater'), sec.later)}
+    ${sec.pastDone.length ? `
+      <button type="button" class="task-past-toggle" data-exam-past-toggle aria-expanded="${examPastOpen}">
+        <span>${esc(t('secExamPastDone'))} (${sec.pastDone.length})</span>
+        <span class="task-past-chevron ${examPastOpen ? 'open' : ''}" aria-hidden="true">⌄</span>
+      </button>
+      ${examPastOpen ? sec.pastDone.map(examCardHtml).join('') : ''}` : ''}
     <div class="card form-section" id="exam-form">
       <h3 class="form-title">${esc(editing ? t('examEditTitle') : t('examAddTitle'))}</h3>
       <div class="seg-auth" role="group">
@@ -1340,6 +1366,8 @@ function renderExams() {
       ${editing ? `<button type="button" class="btn ghost" id="exam-cancel">${esc(t('cancel'))}</button>` : ''}
     </div>
 `;
+  const examToggle = el.querySelector('[data-exam-past-toggle]');
+  if (examToggle) examToggle.addEventListener('click', () => { examPastOpen = !examPastOpen; renderExams(); });
   let examType = editing ? editing.type : 'exam';
   let examChild = selectedChild;
   el.querySelectorAll('[data-exam-type]').forEach((b) => b.addEventListener('click', () => {
