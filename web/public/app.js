@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-38';
+const APP_VERSION = '2026-12-26-39';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) pour que
@@ -1198,8 +1198,7 @@ function renderShopping() {
 const EXAM_SUBJECT_CHIPS = [
   ['Maths','מתמטיקה'], ['Hébreu','עברית'], ['Anglais','אנגלית'], ['Mikra','מקרא'],
   ['Sciences','מדעים'], ['Histoire','היסטוריה'], ['Géographie','גאוגרפיה'], ['Géométrie','גאומטריה'],
-  ['Informatique','מדעי המחשב'], ['Compétences de langue','כישורי שפה'],
-  ['Sport','חנ"ג'], ['Théâtre','תיאטרון'], ['Compétences de vie','כישורי חיים'],
+  ['Informatique','מדעי המחשב'], ['Théâtre','תיאטרון'], ['Compétences de vie','כישורי חיים'],
   ['Miftach Halev','מפתח הלב'], ['Patrimoine','שבילי מורשת'], ['Moledet','מולדת'],
 ];
 function examDayDiff(exam) {

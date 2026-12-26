@@ -854,16 +854,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const examPatchParent = await req('/api/exams/' + exam1.json.exam.id,
       { method: 'PATCH', token: adminToken, body: { childId: admin.json.user.id } });
     check('contrôles : jamais pour un parent/admin (modification refusée)', examPatchParent.status === 400);
+    const deborah2 = await req('/api/users', { method: 'POST', token: adminToken,
+      body: { name: 'Déborah', username: 'deborah2', password: 'secret5', role: 'normal' } });
     const examForDeborah = await req('/api/exams', { method: 'POST', token: adminToken,
-      body: { type: 'exam', childId: deborah.json.user.id, subject: 'Maths', date: '2026-12-28' } });
-    check('contrôles : jamais pour Deborah même non-admin (création refusée)', examForDeborah.status === 400, JSON.stringify(examForDeborah.json));
+      body: { type: 'exam', childId: deborah2.json.user.id, subject: 'Maths', date: '2026-12-28' } });
+    check('contrôles : jamais pour Deborah même non-admin (création refusée)',
+      examForDeborah.status === 400 && examForDeborah.json.errorKey === 'examForChildOnly', JSON.stringify(examForDeborah.json));
     const examPatchDeborah = await req('/api/exams/' + exam1.json.exam.id,
-      { method: 'PATCH', token: adminToken, body: { childId: deborah.json.user.id } });
-    check('contrôles : jamais pour Deborah même non-admin (modification refusée)', examPatchDeborah.status === 400);
+      { method: 'PATCH', token: adminToken, body: { childId: deborah2.json.user.id } });
+    check('contrôles : jamais pour Deborah même non-admin (modification refusée)',
+      examPatchDeborah.status === 400 && examPatchDeborah.json.errorKey === 'examForChildOnly');
+    await req('/api/users/' + deborah2.json.user.id, { method: 'DELETE', token: adminToken });
     check('app.js : pour qui contrôles = Yair/Ella seulement, aucun pré-choisi',
       appJs.text.includes("['yair','ella']") && appJs.text.includes("['yonathan','yonatan','jonathan','deborah']")
       && appJs.text.includes('examErrChild')
       && !appJs.text.includes("childOptions.find((u) => u.id === me.id)?.id || childOptions[0]?.id"));
+    check('app.js : chips matières sans Compétences de langue ni Sport (dictionnaire conservé)',
+      !appJs.text.includes("['Compétences de langue','כישורי שפה']")
+      && !appJs.text.includes("['Sport','חנ\"ג']")
+      && subjectDictLookup('כישורי שפה')?.fr === 'Compétences de langue'
+      && subjectDictLookup('חנ"ג')?.fr === 'Sport');
     check('app.js : textes explicatifs inutiles supprimés FR/HE (courses, vides, formulaires)',
       !appJs.text.includes('Tout le monde peut ajouter ce qui manque')
       && !appJs.text.includes('Papa vérifiera')
