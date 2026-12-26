@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-30';
+const APP_VERSION = '2026-12-26-31';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -49,6 +49,7 @@ async function loadDb() {
   migrateUserOrderAndColors();
   restoreOwnerAdmin(db);
   ensureAdminExists(db);
+  seedWeekEllaYair(db);
   for (const [k, v] of Object.entries(db.translations || {})) {
     const parts = k.split('|');
     if (parts.length >= 3) db.translations[k] = correctTranslation(v, parts.slice(2).join('|'), parts[0], parts[1]);
@@ -833,9 +834,9 @@ const EXAM_TYPES = ['exam', 'homework'];
 /* Rappels configurables par contrôle (demande יונתן) :
    7 / 6 / 5 / 4 / 3 / 2 / 1 jour avant, toujours à 20h ;
    « veille » = 1 jour avant 20h (pas de doublon, pas de matin même).
-   Défaut : 7, 3, 2, veille. */
+   Aucun défaut pré-coché : l'utilisateur choisit. */
 const EXAM_REMINDER_SPECS = ['d7', 'd6', 'd5', 'd4', 'd3', 'd2', 'veille'];
-const EXAM_REMINDER_DEFAULT = ['d7', 'd3', 'd2', 'veille'];
+const EXAM_REMINDER_DEFAULT = []; // aucun rappel pré-choisi (demande יונתן) : l'utilisateur coche
 const EXAM_REMINDER_DAYS = [7, 3, 2, 1];
 function normalizeExamReminderSpecs(specs) {
   if (!Array.isArray(specs)) return [...EXAM_REMINDER_DEFAULT];
@@ -887,6 +888,86 @@ function examReminderInstants(dueAt, specs) {
       sent: false, attempts: 0, occurrenceDueAt: Number(dueAt) };
   }).filter((r) => r.at < Number(dueAt)).sort((a, b) => a.at - b.at);
 }
+
+/* Seed ponctuel approuvé par יונתן le 2026-12-26 : tâches + contrôles
+   d'Ella et Yair pour la semaine du 27/12/2026. Idempotent : marqueur
+   persistant + déduplication par titre/date/destinataire, aucun doublon
+   au redéploiement. Pas de concours d'orthographe (participation
+   inconnue), pas de récupération de לירוי (parents). */
+const SEED_WEEK_KEY = 'semaine-2026-12-27-ella-yair-v1';
+function seedWeekEllaYair(state, now = Date.now()) {
+  if (!state?.users?.length) return false;
+  state.tasks ||= []; state.exams ||= []; state.seeds ||= {};
+  if (state.seeds[SEED_WEEK_KEY]) return false;
+  const find = (...names) => state.users.find((u) =>
+    names.includes(normName(u.username)) || names.includes(normName(u.name))
+    || names.includes(normName(u.nameFr)) || names.includes(u.nameHe));
+  const yonathan = find('yonathan', 'yonatan', 'jonathan', 'יונתן');
+  const ella = find('ella', 'אלה');
+  const yair = find('yair', 'יאיר');
+  if (!yonathan || !ella || !yair) return false; // réessai au prochain démarrage
+  const at = (d, h, m = 0) => jerusalemInstant(2026, 12, d, h, m);
+  const taskDefs = [
+    { who: ella, dueAt: at(27, 8), specs: ['veille', 'matin'],
+      fr: 'Devoirs de מקרא : 5 questions dans le cahier',
+      he: 'שיעורי בית במקרא: 5 שאלות במחברת' },
+    { who: yair, dueAt: at(27, 8, 20), specs: ['m15', 'exact'],
+      fr: "Aller à la מזכירות chercher l'אישור",
+      he: 'ללכת למזכירות לקחת את האישור' },
+    { who: ella, dueAt: at(28, 8), specs: ['veille', 'matin'],
+      fr: 'Devoirs de géographie pages 78-84',
+      he: 'שיעורי בית בגאוגרפיה, עמודים 78-84' },
+    { who: yair, dueAt: at(28, 12, 15), specs: ['veille', 'heure'],
+      fr: 'Examen de rattrapage à Shamir', he: 'מבחן חוזר בתיכון שמיר' },
+    { who: yair, dueAt: at(31, 12, 15), specs: ['veille', 'heure'],
+      fr: 'Examen de rattrapage à Shamir', he: 'מבחן חוזר בתיכון שמיר' },
+  ];
+  const created = { tasks: [], exams: [] };
+  for (const def of taskDefs) {
+    const exists = state.tasks.some((t) => t.dueAt === def.dueAt
+      && (t.assigneeIds || []).includes(def.who.id)
+      && (t.title === def.fr || t.titles?.fr === def.fr));
+    if (exists) continue;
+    const task = {
+      id: uid(), title: def.fr, titleLang: 'fr',
+      titles: { fr: def.fr, he: def.he },
+      translationPending: [], translationStatus: { fr: 'ok', he: 'ok' },
+      manualTitles: { fr: true, he: true },
+      dueAt: def.dueAt, startAt: def.dueAt, recurrence: null,
+      reminderSpecs: [...def.specs], reminders: buildReminders(def.specs, def.dueAt),
+      done: false, doneBy: null, claim: null,
+      assigneeIds: [def.who.id], createdBy: yonathan.id, createdAt: now,
+      seedKey: SEED_WEEK_KEY,
+    };
+    state.tasks.push(task); created.tasks.push(task.id);
+  }
+  const examDefs = [
+    { type: 'homework', date: '2026-12-27', dueAt: at(27, 8), specs: ['veille'],
+      subject: 'מקרא', subjects: { fr: 'מקרא', he: 'מקרא' } },
+    { type: 'exam', date: '2026-12-28', dueAt: at(28, 8), specs: ['d2', 'veille'],
+      subject: 'Maths', subjects: { fr: 'Maths', he: 'מתמטיקה' } },
+    { type: 'homework', date: '2026-12-28', dueAt: at(28, 8), specs: ['d2', 'veille'],
+      subject: 'Géographie', subjects: { fr: 'Géographie', he: 'גאוגרפיה' } },
+  ];
+  for (const def of examDefs) {
+    const exists = state.exams.some((e) => e.childId === ella.id && e.type === def.type
+      && e.date === def.date && (e.subject === def.subject || e.subjects?.fr === def.subjects.fr));
+    if (exists) continue;
+    const exam = {
+      id: uid(), type: def.type, childId: ella.id,
+      subject: def.subject, subjectLang: 'fr', subjects: { ...def.subjects },
+      translationPending: [], date: def.date, time: null, dueAt: def.dueAt,
+      reminderSpecs: [...def.specs],
+      reminders: examReminderInstants(def.dueAt, def.specs),
+      createdBy: yonathan.id, createdAt: now, seedKey: SEED_WEEK_KEY,
+    };
+    state.exams.push(exam); created.exams.push(exam.id);
+  }
+  state.seeds[SEED_WEEK_KEY] = { at: now, ...created };
+  console.log(`[seed] semaine Ella/Yair : ${created.tasks.length} tâche(s), ${created.exams.length} contrôle(s)/devoir(s) ajoutés.`);
+  return true;
+}
+
 function examForUser(exam, lang) {
   const subjects = exam.subjects || { fr: exam.subject, he: exam.subject };
   return { ...exam, subject: subjects[normLang(lang)] || exam.subject,
@@ -1693,4 +1774,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, ensureAdminExists, restoreOwnerAdmin };
+module.exports = { lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY };

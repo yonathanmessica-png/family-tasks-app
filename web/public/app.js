@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-30';
+const APP_VERSION = '2026-12-26-31';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -51,7 +51,7 @@ const STR = {
     examErrDay: 'Choisis le jour.', examEmptyTitle: 'Aucun contrôle à venir, bravo !',
     examEmpty: 'Rien de prévu pour le moment.<br>Un מבחן ou un devoir important ? Ajoute-le ici, juste le jour et la matière.',
     examPastTitle: 'Déjà passés', examInDays: 'dans {n} jours', examInOneDay: 'dans 1 jour',
-    examRemindersNote: 'Rappels à l’enfant et aux parents, aux moments que tu choisis.', examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant', examRemD5: '5 jours avant', examRemD4: '4 jours avant', examRemD3: '3 jours avant', examRemD2: '2 jours avant', examRemVeille: '1 jour avant (veille 20h)',
+examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant', examRemD5: '5 jours avant', examRemD4: '4 jours avant', examRemD3: '3 jours avant', examRemD2: '2 jours avant', examRemVeille: '1 jour avant (veille 20h)',
     examUpcomingBadge: '{n} dans les 7 jours',
     shopPlaceholder: 'Qu’est-ce qui manque à la maison ? Ex. lait, œufs, pain…',
     shopQty: 'Quantité (optionnel)', shopQtyEx: 'Ex. 2, 1 kg, 4 boîtes',
@@ -215,7 +215,7 @@ const STR = {
     examErrDay: 'בחר את היום.', examEmptyTitle: 'אין מבחנים קרובים, כל הכבוד!',
     examEmpty: 'אין כלום מתוכנן בינתיים.<br>מבחן או שיעורי בית חשובים? הוסף כאן, רק היום והמקצוע.',
     examPastTitle: 'כבר עברו', examInDays: 'בעוד {n} ימים', examInOneDay: 'בעוד יום אחד',
-    examRemindersNote: 'תזכורות לילד ולהורים, בזמנים שאתה בוחר.', examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6 ימים לפני', examRemD5: '5 ימים לפני', examRemD4: '4 ימים לפני', examRemD3: '3 ימים לפני', examRemD2: 'יומיים לפני', examRemVeille: 'יום אחד לפני (ערב לפני 20:00)',
+examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6 ימים לפני', examRemD5: '5 ימים לפני', examRemD4: '4 ימים לפני', examRemD3: '3 ימים לפני', examRemD2: 'יומיים לפני', examRemVeille: 'יום אחד לפני (ערב לפני 20:00)',
     examUpcomingBadge: '{n} ב-7 הימים הקרובים',
     shopPlaceholder: 'מה חסר בבית? לדוגמה חלב, ביצים, לחם…',
     shopQty: 'כמות (לא חובה)', shopQtyEx: 'לדוגמה 2, קילו אחד, 4 קופסאות',
@@ -1265,12 +1265,11 @@ function renderExams() {
       <label>${t('examReminders')}</label>
       <div class="chips" id="exam-reminders">
         ${[['d7','examRemD7'],['d6','examRemD6'],['d5','examRemD5'],['d4','examRemD4'],['d3','examRemD3'],['d2','examRemD2'],['veille','examRemVeille']]
-          .map(([spec, key]) => `<button type="button" class="chip ${(editing ? (editing.reminderSpecs || ['d7','d3','d2','veille']) : ['d7','d3','d2','veille']).includes(spec) ? 'on' : ''}" data-exam-reminder="${spec}">${esc(t(key))}</button>`).join('')}
+          .map(([spec, key]) => `<button type="button" class="chip ${(editing ? (editing.reminderSpecs || []) : []).includes(spec) ? 'on' : ''}" data-exam-reminder="${spec}">${esc(t(key))}</button>`).join('')}
       </div>
       <div class="spacer"></div>
       <button type="button" class="btn" id="exam-submit">${icon('book')}${esc(editing ? t('examSave') : t('examAdd'))}</button>
       ${editing ? `<button type="button" class="btn ghost" id="exam-cancel">${esc(t('cancel'))}</button>` : ''}
-      <p class="small-note">${t('examRemindersNote')}</p>
     </div>
     ${upcoming.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('examEmptyTitle')}</span>${t('examEmpty')}</div>` : ''}
     ${upcoming.map(examCardHtml).join('')}

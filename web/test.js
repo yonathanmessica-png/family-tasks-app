@@ -48,6 +48,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('app.js : marque HomeFlow FR/HE', (appJs.text.match(/appName: 'HomeFlow'/g) || []).length === 2);
     check('app.js : aucun filtre membre sur la page Tâches', !appJs.text.includes('data-filter'));
     check('app.js : aucun bandeau traduction (réessai silencieux téléphone)', !appJs.text.includes('Traduction en attente') && appJs.text.includes('translatePendingTitlesFromPhone'));
+    const stylesCss = await req('/styles.css');
+    check('styles.css : icônes des boutons contraintes (plus de bouton géant)', stylesCss.text.includes('.btn svg{width:20px;height:20px'));
+    check('app.js : contrôles, aucun rappel pré-choisi + pas de texte explicatif rappels',
+      !appJs.text.includes('examRemindersNote')
+      && appJs.text.includes("(editing ? (editing.reminderSpecs || []) : [])")
+      && !appJs.text.includes("['d7','d3','d2','veille']"));
 
     /* Date/heure par défaut d'une nouvelle tâche : aujourd'hui à la
        prochaine heure sensée, pas demain 08:00 (retour יונתן 12:32). */
@@ -770,13 +776,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('contrôles : heure optionnelle = matin 08:00 Jérusalem (hiver UTC+2)',
       winterExam && new Date(winterExam.dueAt).toISOString() === '2026-12-28T06:00:00.000Z',
       winterExam && new Date(winterExam.dueAt).toISOString());
-    const winterRem = examReminderInstants(winterExam.dueAt);
+    const winterRem = examReminderInstants(winterExam.dueAt, ['d7','d3','d2','veille']);
     check('contrôles : rappels J-7/J-3/J-2/veille à 20:00 Jérusalem (hiver)',
       winterRem.map((r) => new Date(r.at).toISOString()).join(',') ===
       '2026-12-21T18:00:00.000Z,2026-12-25T18:00:00.000Z,2026-12-26T18:00:00.000Z,2026-12-27T18:00:00.000Z',
       winterRem.map((r) => r.kind + '=' + new Date(r.at).toISOString()).join(','));
     const summerExam = parseExamDate('2026-07-10', '09:30');
-    const summerRem = examReminderInstants(summerExam.dueAt);
+    const summerRem = examReminderInstants(summerExam.dueAt, ['d7','d3','d2','veille']);
     check('contrôles : rappels 20:00 Jérusalem en été DST (UTC+3)',
       new Date(summerExam.dueAt).toISOString() === '2026-07-10T06:30:00.000Z'
       && summerRem.map((r) => new Date(r.at).toISOString()).join(',') ===
@@ -788,7 +794,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && allSpecs.map((r) => r.days).join(',') === '7,6,5,4,3,2,1'
       && allSpecs.every((r) => new Date(r.at).toISOString().endsWith('T18:00:00.000Z'))
       && normalizeExamReminderSpecs(['matin', 'd5', 'bogus']).join(',') === 'd5'
-      && normalizeExamReminderSpecs(undefined).join(',') === 'd7,d3,d2,veille',
+      && normalizeExamReminderSpecs(undefined).length === 0,
       allSpecs.map((r) => r.kind).join(','));
     check('contrôles : dictionnaire matières FR/HE (Maths, מקרא, גאומטריה)',
       subjectDictLookup('Maths')?.he === 'מתמטיקה'
@@ -796,7 +802,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && subjectDictLookup('גאומטריה')?.fr === 'Géométrie'
       && subjectDictLookup('Histoire')?.he === 'היסטוריה');
     const exam1 = await req('/api/exams', { method: 'POST', token: adminToken,
-      body: { type: 'exam', childId: ellaId, subject: 'Maths', date: '2026-12-28' } });
+      body: { type: 'exam', childId: ellaId, subject: 'Maths', date: '2026-12-28', reminderSpecs: ['d7','d3','d2','veille'] } });
     check('contrôles : admin ajoute contrôle Ella, matière traduite מתמטיקה, 4 rappels',
       exam1.status === 201 && exam1.json.exam.subject === 'Maths'
       && exam1.json.exam.subjects.he === 'מתמטיקה'
@@ -919,6 +925,31 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     const noInvite = await req('/api/register', { method: 'POST', body: { name: 'Intrus', username: 'intrus', password: 'secret1' } });
     check('inscription sans code famille refusée', noInvite.status === 403);
+
+    /* Seed semaine Ella/Yair (approuvé 2026-12-26) : idempotent. */
+    {
+      const { seedWeekEllaYair, SEED_WEEK_KEY } = require('./server');
+      const state = { users: [
+        { id: 'u-yon', username: 'yonathan', name: 'Yonathan', nameFr: 'Yonathan', nameHe: 'יונתן', role: 'admin' },
+        { id: 'u-yair', username: 'yair', name: 'Yair', nameFr: 'Yair', nameHe: 'יאיר', role: 'normal' },
+        { id: 'u-ella', username: 'ella', name: 'Ella', nameFr: 'Ella', nameHe: 'אלה', role: 'normal' },
+      ], tasks: [], exams: [] };
+      const first = seedWeekEllaYair(state, Date.UTC(2026, 11, 26, 12, 42));
+      const second = seedWeekEllaYair(state, Date.UTC(2026, 11, 26, 13, 0));
+      check('seed semaine : 5 tâches + 3 contrôles/devoirs, idempotent sans doublon',
+        first === true && second === false && state.tasks.length === 5 && state.exams.length === 3
+        && !!state.seeds[SEED_WEEK_KEY],
+        JSON.stringify({ t: state.tasks.length, e: state.exams.length }));
+      check('seed semaine : créateur Yonathan, titres FR/HE, rappels explicites',
+        state.tasks.every((t) => t.createdBy === 'u-yon' && t.titles.fr && t.titles.he && t.reminders.length >= 2)
+        && state.tasks.some((t) => t.titles.he.includes('שיעורי בית במקרא'))
+        && state.tasks.some((t) => t.titles.he.includes('למזכירות'))
+        && state.exams.some((e) => e.type === 'exam' && e.subjects.he === 'מתמטיקה' && e.reminderSpecs.join(',') === 'd2,veille')
+        && state.exams.filter((e) => e.type === 'homework').length === 2);
+      check('seed semaine : dates Jérusalem (dim. 27 08:00 = 06:00Z, jeu. 31 12:15 = 10:15Z)',
+        state.tasks.some((t) => new Date(t.dueAt).toISOString() === '2026-12-27T06:00:00.000Z')
+        && state.tasks.some((t) => new Date(t.dueAt).toISOString() === '2026-12-31T10:15:00.000Z'));
+    }
 
     /* --- Persistance Postgres simulée (faux pool, aucun réseau) --- */
     const { createPostgresStore, createSaver } = require('./storage');
