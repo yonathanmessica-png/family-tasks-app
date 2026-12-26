@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-97';
+const APP_VERSION = '2026-12-26-98';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -151,7 +151,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     addMember: 'Ajouter le membre', inviteFree: 'Ou inscription libre avec le code famille :',
     onlyAdminsMembers: 'Seuls les admins peuvent ajouter des membres ou changer les rôles.',
     myLanguage: 'Ma langue',
-    visualTitle: 'Confort visuel', visualTextSize: 'Taille du texte', visualNormal: 'Normal', visualLarge: 'Grand', visualXlarge: 'Très grand',
+    visualTitle: 'Confort visuel', visualTextSize: 'Taille du texte', visualXsmall: 'Très petit', visualSmall: 'Petit', visualNormal: 'Normal', visualLarge: 'Grand', visualXlarge: 'Très grand',
     visualContrast: 'Contraste', visualContrastHigh: 'Renforcé', visualTheme: 'Mode soir', visualAuto: 'Automatique', visualLight: 'Clair', visualDark: 'Sombre',
     visualSaved: 'Confort visuel enregistré pour toi.',
     errMemberName: 'Écris son prénom.', errMemberUsername: 'Écris un identifiant, ex. yair.',
@@ -326,7 +326,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     addMember: 'הוסף את החבר', inviteFree: 'או הרשמה חופשית עם קוד המשפחה:',
     onlyAdminsMembers: 'רק מנהלים יכולים להוסיף חברים או לשנות תפקידים.',
     myLanguage: 'השפה שלי',
-    visualTitle: 'נוחות חזותית', visualTextSize: 'גודל הטקסט', visualNormal: 'רגיל', visualLarge: 'גדול', visualXlarge: 'גדול מאוד',
+    visualTitle: 'נוחות חזותית', visualTextSize: 'גודל הטקסט', visualXsmall: 'קטן מאוד', visualSmall: 'קטן', visualNormal: 'רגיל', visualLarge: 'גדול', visualXlarge: 'גדול מאוד',
     visualContrast: 'ניגודיות', visualContrastHigh: 'מחוזקת', visualTheme: 'מצב ערב', visualAuto: 'אוטומטי', visualLight: 'בהיר', visualDark: 'כהה',
     visualSaved: 'הנוחות החזותית נשמרה עבורך.',
     errMemberName: 'כתוב את השם שלו.', errMemberUsername: 'כתוב שם משתמש, לדוגמה yair.',
@@ -389,7 +389,7 @@ const VISUAL_DEFAULTS = { textSize: 'normal', contrast: 'normal', theme: 'auto' 
 function normVisualClient(v) {
   const src = v && typeof v === 'object' ? v : {};
   return {
-    textSize: ['normal', 'large', 'xlarge'].includes(src.textSize) ? src.textSize : 'normal',
+    textSize: ['xsmall', 'small', 'normal', 'large', 'xlarge'].includes(src.textSize) ? src.textSize : 'normal',
     contrast: ['normal', 'high'].includes(src.contrast) ? src.contrast : 'normal',
     theme: ['auto', 'light', 'dark'].includes(src.theme) ? src.theme : 'auto',
   };
@@ -408,7 +408,7 @@ function applyVisualSettings(v) {
   root.dataset.themePreference = visual.theme;
   root.dataset.theme = resolvedVisualTheme(visual.theme);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', root.dataset.theme === 'dark' ? '#07182b' : '#0176d3');
+  if (meta) meta.setAttribute('content', root.dataset.theme === 'dark' ? '#0b0b0d' : '#0176d3');
   return visual;
 }
 applyVisualSettings(VISUAL_DEFAULTS);
@@ -2282,14 +2282,14 @@ function selfSettingsHtml() {
     </div>
     <div class="card visual-card">
       <h3 style="margin-top:0">${t('visualTitle')}</h3>
-      ${visualSegHtml('textSize', t('visualTextSize'), [['normal', t('visualNormal')], ['large', t('visualLarge')], ['xlarge', t('visualXlarge')]])}
+      ${visualSegHtml('textSize', t('visualTextSize'), [['xsmall', t('visualXsmall')], ['small', t('visualSmall')], ['normal', t('visualNormal')], ['large', t('visualLarge')], ['xlarge', t('visualXlarge')]])}
       ${visualSegHtml('contrast', t('visualContrast'), [['normal', t('visualNormal')], ['high', t('visualContrastHigh')]])}
       ${visualSegHtml('theme', t('visualTheme'), [['auto', t('visualAuto')], ['light', t('visualLight')], ['dark', t('visualDark')]])}
     </div>`;
 }
 function visualSegHtml(key, label, options) {
   const current = normVisualClient(me?.visual)[key];
-  return `<div class="member-seg-row visual-seg-row"><span class="member-seg-label visual-seg-label">${esc(label)}</span>
+  return `<div class="member-seg-row visual-seg-row visual-seg-${key}"><span class="member-seg-label visual-seg-label">${esc(label)}</span>
     <div class="seg seg-wide" role="group" aria-label="${esc(label)}">
       ${options.map(([value, text]) => `<button type="button" data-visual="${key}:${value}" class="${current === value ? 'on' : ''}" aria-pressed="${current === value}">${esc(text)}</button>`).join('')}
     </div></div>`;

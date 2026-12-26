@@ -181,6 +181,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('confort visuel : chacun règle le sien (très grand, contraste renforcé, sombre)',
       visualSelf.status === 200 && visualSelf.json.user.visual.textSize === 'xlarge'
       && visualSelf.json.user.visual.contrast === 'high' && visualSelf.json.user.visual.theme === 'dark');
+    const visualXsmall = await req('/api/users/' + yairId, { method: 'PATCH', token: yairToken,
+      body: { visual: { textSize: 'xsmall' } } });
+    check('confort visuel : très petit accepté côté serveur',
+      visualXsmall.status === 200 && visualXsmall.json.user.visual.textSize === 'xsmall');
     const visualOther = await req('/api/users/' + ellaId, { method: 'PATCH', token: yairToken,
       body: { visual: { textSize: 'large', contrast: 'high', theme: 'dark' } } });
     check('confort visuel : un membre ne règle pas celui d’un autre', visualOther.status === 403);
@@ -207,12 +211,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes("visualTheme: 'Mode soir'") && appJs.text.includes("visualTheme: 'מצב ערב'")
       && appJs.text.includes('data-visual=') && appJs.text.includes('resolvedVisualTheme')
       && appJs.text.includes('h >= 19 || h < 7'));
-    check('confort visuel CSS : texte grand/très grand, contraste renforcé, thème sombre',
-      stylesCss.text.includes('html[data-text-size="large"] body{zoom:1.125}')
+    check('confort visuel CSS : 5 tailles, contraste renforcé, thème sombre noir/gris',
+      stylesCss.text.includes('html[data-text-size="xsmall"] body{zoom:.8}')
+      && stylesCss.text.includes('html[data-text-size="small"] body{zoom:.9}')
+      && stylesCss.text.includes('html[data-text-size="large"] body{zoom:1.125}')
       && stylesCss.text.includes('html[data-text-size="xlarge"] body{zoom:1.25}')
       && stylesCss.text.includes('html[data-contrast="high"]')
-      && stylesCss.text.includes('html[data-theme="dark"]')
+      && stylesCss.text.includes('--bg:#0b0b0d;--surface:#1a1a1e')
+      && !stylesCss.text.includes('--bg:#07182b')
       && stylesCss.text.includes('html[data-theme="dark"][data-contrast="high"]'));
+    check('confort visuel : libellés 5 tailles FR/HE, Automatique en pleine largeur',
+      appJs.text.includes("visualXsmall: 'Très petit'") && appJs.text.includes("visualSmall: 'Petit'")
+      && appJs.text.includes("visualXsmall: 'קטן מאוד'") && appJs.text.includes("visualSmall: 'קטן'")
+      && appJs.text.includes("['xsmall', t('visualXsmall')], ['small', t('visualSmall')]")
+      && stylesCss.text.includes('.visual-seg-row{flex-direction:column;align-items:stretch'));
     const roleByNormal = await req('/api/users/' + yairId, { method: 'PATCH', token: yairToken, body: { role: 'admin' } });
     check('normal ne peut pas se promouvoir admin', roleByNormal.status === 403);
     check('mauvais mot de passe refusé',

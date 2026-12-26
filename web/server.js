@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-97';
+const APP_VERSION = '2026-12-26-98';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -19,7 +19,7 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 const normLang = (l) => (l === 'he' ? 'he' : 'fr');
 /* Confort visuel personnel (יונתן, 2026-12-26 23:14) : chaque membre
    règle pour lui seul taille du texte, contraste et mode soir. */
-const VISUAL_TEXT_SIZES = ['normal', 'large', 'xlarge'];
+const VISUAL_TEXT_SIZES = ['xsmall', 'small', 'normal', 'large', 'xlarge'];
 const VISUAL_CONTRASTS = ['normal', 'high'];
 const VISUAL_THEMES = ['auto', 'light', 'dark'];
 function normVisual(v) {
