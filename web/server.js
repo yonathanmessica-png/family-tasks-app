@@ -43,7 +43,7 @@ async function loadDb() {
   if (!db || typeof db !== 'object') {
     db = { users: [], tasks: [], sessions: [], pushSubs: [], inviteCode: null, vapid: null };
   }
-  db.users ||= []; db.tasks ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {};
+  db.users ||= []; db.tasks ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {};
   for (const u of db.users) u.language = normLang(u.language);
   if (!db.inviteCode) db.inviteCode = crypto.randomBytes(4).toString('hex').toUpperCase();
   if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
@@ -51,6 +51,20 @@ async function loadDb() {
   } else if (!db.vapid) {
     db.vapid = webpush.generateVAPIDKeys();
   }
+  /* Migration rappels : recalculer les rappels connus non envoyés en heure
+     d'Israël (Asia/Jerusalem), quel que soit le fuseau du téléphone qui a
+     créé la tâche ou celui du serveur (UTC sur Render). */
+  let recomputed = 0;
+  for (const task of db.tasks) {
+    if (task.done) continue;
+    for (const r of task.reminders || []) {
+      if (!r.sent && REMINDER_KINDS.includes(r.kind)) {
+        const at = reminderInstant(task.dueAt, r.kind);
+        if (at && at !== r.at) { r.at = at; recomputed++; }
+      }
+    }
+  }
+  if (recomputed) console.log(`Rappels recalculés en heure d'Israël : ${recomputed}.`);
   await saveDb();
   webpush.setVapidDetails(
     process.env.VAPID_SUBJECT || 'mailto:famille@example.com',
@@ -194,30 +208,99 @@ function taskForUser(task, lang) {
 }
 
 /* ---------------- Notifications push ---------------- */
-async function pushToUsers(userIds, payload) {
-  const targets = db.pushSubs.filter((s) => userIds.includes(s.userId));
-  const result = { sent: 0, failed: 0, devices: targets.length, removed: 0, errors: [] };
-  for (const sub of targets) {
-    try {
-      const recipient = db.users.find((u) => u.id === sub.userId);
-      const body = typeof payload === 'function' ? payload(recipient) : payload;
-      await webpush.sendNotification(sub.subscription, JSON.stringify(body), { TTL: 86400, urgency: 'high' });
-      result.sent++;
-    } catch (err) {
-      result.failed++;
-      const code = err.statusCode || null;
-      result.errors.push({ statusCode: code, message: String(err.message || err).slice(0, 160) });
-      /* 404/410 : abonnement mort. 400/401/403 : souvent ancienne clé VAPID
-         (redéploiement Render, disque éphémère) — on nettoie pour forcer un
-         réabonnement propre depuis l'appareil. */
-      if ([400, 401, 403, 404, 410].includes(code)) {
-        db.pushSubs = db.pushSubs.filter((x) => x !== sub);
-        result.removed++; await saveDb();
-      } else {
-        console.error('push error', code || err.message);
+/* Fuseau de la famille : toutes les heures murales (veille 20h, matin 7h)
+   sont en heure d'Israël, même si le serveur Render tourne en UTC et même
+   si le téléphone créateur est dans un autre fuseau. Le client envoie le
+   type de rappel ; le serveur recalcule l'instant exact. */
+const FAMILY_TZ = 'Asia/Jerusalem';
+const REMINDER_KINDS = ['veille', 'matin', 'heure'];
+const tzFmt = new Intl.DateTimeFormat('en-CA', {
+  timeZone: FAMILY_TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
+function tzParts(ts) {
+  const parts = {};
+  for (const part of tzFmt.formatToParts(new Date(ts))) parts[part.type] = Number(part.value);
+  return parts; // {year, month, day, hour, minute, second} en heure d'Israël
+}
+/* Instant UTC correspondant à une heure murale Asia/Jerusalem. */
+function jerusalemInstant(year, month, day, hour, minute = 0) {
+  let guess = Date.UTC(year, month - 1, day, hour, minute, 0);
+  for (let i = 0; i < 3; i++) {
+    const p = tzParts(guess);
+    const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+    const diff = Date.UTC(year, month - 1, day, hour, minute, 0) - asUtc;
+    if (diff === 0) break;
+    guess += diff;
+  }
+  return guess;
+}
+function reminderInstant(dueAt, kind) {
+  if (!Number(dueAt)) return null;
+  if (kind === 'heure') return Number(dueAt) - 3600000;
+  const p = tzParts(Number(dueAt));
+  if (kind === 'matin') return jerusalemInstant(p.year, p.month, p.day, 7, 0);
+  if (kind === 'veille') {
+    const prev = new Date(Date.UTC(p.year, p.month - 1, p.day) - 86400000);
+    return jerusalemInstant(prev.getUTCFullYear(), prev.getUTCMonth() + 1, prev.getUTCDate(), 20, 0);
+  }
+  return null;
+}
+function normalizeReminders(reminders, dueAt) {
+  return (Array.isArray(reminders) ? reminders : [])
+    .map((r) => {
+      const kind = String(r?.kind || 'rappel');
+      /* Types connus : instant recalculé côté serveur en heure d'Israël,
+         on ignore l'instant envoyé par le téléphone. */
+      const at = REMINDER_KINDS.includes(kind) ? reminderInstant(dueAt, kind) : Number(r?.at);
+      return at > 0 ? { kind, at, sent: false, attempts: 0 } : null;
+    })
+    .filter(Boolean);
+}
+
+/* Diagnostic par membre : dernier envoi tenté (succès / échec / aucun
+   appareil), visible par les admins dans l'onglet Famille. */
+function recordPushAttempt(userId, context, entry) {
+  const user = db.users.find((u) => u.id === userId);
+  db.pushLog[userId] = { at: Date.now(), context, ...entry };
+  const when = new Date().toISOString();
+  if (entry.status === 'no-device') {
+    console.log(`[push] ${when} ${context} -> ${user?.username || userId} : AUCUN appareil abonné, rien envoyé.`);
+  } else {
+    console.log(`[push] ${when} ${context} -> ${user?.username || userId} : ${entry.status}, ${entry.sent}/${entry.devices} appareil(s)${entry.errors?.length ? ', erreurs ' + entry.errors.map((e) => e.statusCode || e.message).join(',') : ''}.`);
+  }
+}
+async function pushToUsers(userIds, payload, context = 'push') {
+  const result = { sent: 0, failed: 0, devices: 0, removed: 0, errors: [], perUser: {} };
+  for (const userId of [...new Set(userIds)]) {
+    const targets = db.pushSubs.filter((sub) => sub.userId === userId);
+    const mine = { sent: 0, failed: 0, devices: targets.length, removed: 0, errors: [] };
+    for (const sub of targets) {
+      try {
+        const recipient = db.users.find((u) => u.id === sub.userId);
+        const body = typeof payload === 'function' ? payload(recipient) : payload;
+        await webpush.sendNotification(sub.subscription, JSON.stringify(body), { TTL: 86400, urgency: 'high' });
+        mine.sent++;
+      } catch (err) {
+        mine.failed++;
+        const code = err.statusCode || null;
+        mine.errors.push({ statusCode: code, message: String(err.message || err).slice(0, 160) });
+        /* 404/410 : abonnement mort. 400/401/403 : souvent ancienne clé VAPID
+           — on nettoie pour forcer un réabonnement propre depuis l'appareil. */
+        if ([400, 401, 403, 404, 410].includes(code)) {
+          db.pushSubs = db.pushSubs.filter((x) => x !== sub);
+          mine.removed++;
+        }
       }
     }
+    mine.status = mine.devices === 0 ? 'no-device' : (mine.sent > 0 ? 'sent' : 'failed');
+    recordPushAttempt(userId, context, mine);
+    result.perUser[userId] = mine;
+    result.sent += mine.sent; result.failed += mine.failed;
+    result.devices += mine.devices; result.removed += mine.removed;
+    result.errors.push(...mine.errors);
   }
+  await saveDb().catch((e) => console.error('pushLog save', e.message));
   return result;
 }
 function taskPayload(task, kind) {
@@ -234,23 +317,48 @@ function taskPayload(task, kind) {
   };
 }
 
-/* Rappels programmés : vérification périodique côté serveur. */
-function checkReminders() {
-  const now = Date.now();
-  let changed = false;
-  for (const task of db.tasks) {
-    if (task.done) continue;
-    for (const r of task.reminders || []) {
-      if (!r.sent && r.at <= now && r.at > now - 24 * 3600 * 1000) {
-        r.sent = true; changed = true;
-        pushToUsers(task.assigneeIds, taskPayload(task, 'reminderTitle'))
-          .catch((e) => console.error(e));
-      } else if (!r.sent && r.at <= now - 24 * 3600 * 1000) {
-        r.sent = true; changed = true; // trop vieux : on ne spamme pas
+/* Rappels programmés : vérification périodique côté serveur.
+   Un rappel n'est marqué envoyé que si au moins un appareil l'a reçu.
+   Sans appareil abonné ou en cas d'échec, on réessaie avec un délai
+   croissant (5, 15, 30, 60 min) pendant 24 h : si Ella active les
+   notifications après l'heure prévue, le rappel part quand même,
+   au lieu d'être perdu en silence. */
+let checkingReminders = false;
+async function checkReminders() {
+  if (checkingReminders || !db) return;
+  checkingReminders = true;
+  try {
+    const now = Date.now();
+    let changed = false;
+    for (const task of db.tasks) {
+      if (task.done) continue;
+      for (const r of task.reminders || []) {
+        if (r.sent || r.at > now) continue;
+        if (r.at <= now - 24 * 3600 * 1000) {
+          r.sent = true; r.expired = true; changed = true; // trop vieux : on ne spamme pas
+          console.log(`[push] rappel expiré (>24 h) tâche ${task.id} type ${r.kind}, abandonné.`);
+          continue;
+        }
+        if (r.nextRetryAt && r.nextRetryAt > now) continue;
+        const result = await pushToUsers(task.assigneeIds, taskPayload(task, 'reminderTitle'), `rappel-${r.kind}`);
+        r.attempts = (r.attempts || 0) + 1;
+        r.lastAttemptAt = now;
+        if (result.sent > 0) {
+          r.sent = true; r.sentAt = now; delete r.nextRetryAt;
+        } else {
+          const backoffMin = [5, 15, 30, 60][Math.min(r.attempts - 1, 3)];
+          r.nextRetryAt = now + backoffMin * 60000;
+          console.log(`[push] rappel ${r.kind} tâche ${task.id} non livré (tentative ${r.attempts}), nouvel essai dans ${backoffMin} min.`);
+        }
+        changed = true;
       }
     }
+    if (changed) await saveDb().catch((e) => console.error(e));
+  } catch (e) {
+    console.error('checkReminders', e);
+  } finally {
+    checkingReminders = false;
   }
-  if (changed) saveDb().catch((e) => console.error(e));
 }
 
 /* ---------------- API ---------------- */
@@ -311,7 +419,15 @@ async function api(req, res, url) {
   }
   if (p === '/api/users' && method === 'GET') {
     return sendJson(res, 200, {
-      users: db.users.map(publicUser),
+      users: db.users.map((u) => {
+        const base = publicUser(u);
+        /* Diagnostic notifications : admins pour tout le monde, chacun pour soi. */
+        if (isAdmin(me) || u.id === me.id) {
+          base.pushDevices = db.pushSubs.filter((sub) => sub.userId === u.id).length;
+          base.lastPush = db.pushLog[u.id] || null;
+        }
+        return base;
+      }),
       inviteCode: isAdmin(me) ? db.inviteCode : null,
     });
   }
@@ -368,6 +484,7 @@ async function api(req, res, url) {
     db.users = db.users.filter((u) => u.id !== target.id);
     db.sessions = db.sessions.filter((s) => s.userId !== target.id);
     db.pushSubs = db.pushSubs.filter((s) => s.userId !== target.id);
+    delete db.pushLog[target.id];
     await saveDb(); return sendJson(res, 200, { ok: true });
   }
 
@@ -383,9 +500,7 @@ async function api(req, res, url) {
     if (!title || !dueAt || assigneeIds.length === 0) {
       return errJson(res, 400, lang, 'taskFields');
     }
-    const reminders = (Array.isArray(body.reminders) ? body.reminders : [])
-      .filter((r) => r && Number(r.at) > 0)
-      .map((r) => ({ kind: String(r.kind || 'rappel'), at: Number(r.at), sent: false }));
+    const reminders = normalizeReminders(body.reminders, dueAt);
     const titleLang = normLang(me.language);
     const titles = await localizedTitles(title, titleLang);
     const task = {
@@ -395,7 +510,7 @@ async function api(req, res, url) {
     db.tasks.push(task); await saveDb();
     const recipients = assigneeIds.filter((id) => id !== me.id);
     const push = recipients.length
-      ? await pushToUsers(recipients, taskPayload(task, 'newTaskTitle'))
+      ? await pushToUsers(recipients, taskPayload(task, 'newTaskTitle'), 'nouvelle-tache')
       : { sent: 0, failed: 0, devices: 0, removed: 0, errors: [] };
     return sendJson(res, 201, { task: taskForUser(task, lang), pushed: push.sent, push });
   }
@@ -411,7 +526,7 @@ async function api(req, res, url) {
         const admins = db.users.filter((u) => u.role === 'admin' && u.id !== me.id).map((u) => u.id);
         pushToUsers([...new Set([...others, ...admins])],
           (recipient) => { const l = normLang(recipient?.language);
-            return { title: t(l, 'doneTitle'), body: `${(task.titles && task.titles[l]) || task.title} — ${STR[l].doneBy(me.name)}`, url: '/', tag: 'task-' + task.id }; })
+            return { title: t(l, 'doneTitle'), body: `${(task.titles && task.titles[l]) || task.title} — ${STR[l].doneBy(me.name)}`, url: '/', tag: 'task-' + task.id }; }, 'tache-faite')
           .catch((e) => console.error(e));
       }
     }
@@ -452,7 +567,7 @@ async function api(req, res, url) {
     const result = await pushToUsers([me.id], (recipient) => {
       const l = normLang(recipient?.language);
       return { title: t(l, 'testTitle'), body: t(l, 'testBody'), url: '/', tag: 'test-' + Date.now() };
-    });
+    }, 'test');
     return sendJson(res, 200, { ok: true, sent: result.sent, ...result });
   }
   return errJson(res, 404, lang, 'notFound');
@@ -497,7 +612,7 @@ const server = http.createServer(async (req, res) => {
 });
 loadDb()
   .then(() => {
-    setInterval(checkReminders, 30000);
+    setInterval(checkReminders, Number(process.env.REMINDER_CHECK_MS) || 30000);
     setTimeout(checkReminders, 3000);
     server.listen(PORT, () => console.log(`Family Tasks PWA sur http://localhost:${PORT}`));
   })

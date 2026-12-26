@@ -11,7 +11,7 @@ const BASE = `http://localhost:${PORT}`;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'famille-test-'));
 const server = spawn('node', ['server.js'], {
   cwd: __dirname,
-  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, FAMILY_TRANSLATE_MOCK: '1', DATABASE_URL: '' },
+  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, FAMILY_TRANSLATE_MOCK: '1', DATABASE_URL: '', TZ: 'UTC', REMINDER_CHECK_MS: '500' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let failures = 0;
@@ -148,6 +148,66 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const pushTestYair = await req('/api/push/test', { method: 'POST', token: yairToken, body: {} });
     check('push test avec faux endpoint : échec rapporté, pas de crash',
       pushTestYair.status === 200 && pushTestYair.json.sent === 0 && pushTestYair.json.failed === 1);
+
+    /* --- Fuseau : serveur en UTC, rappels en heure d'Israël ---
+       Tâche due dimanche 27/12/2026 à 09:39 en Israël = 07:39 UTC.
+       Le téléphone envoie des instants faux : le serveur recalcule. */
+    const due939 = Date.UTC(2026, 11, 27, 7, 39);
+    const tzTask = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: {
+        title: 'Test fuseau 9h39', dueAt: due939, assigneeIds: [ellaId],
+        reminders: [
+          { kind: 'veille', at: 1 }, { kind: 'matin', at: 2 }, { kind: 'heure', at: 3 },
+        ],
+      },
+    });
+    const tzRem = Object.fromEntries(tzTask.json.task.reminders.map((r) => [r.kind, r.at]));
+    check('fuseau hiver : veille = 26/12 20h Israël (18h UTC)', tzRem.veille === Date.UTC(2026, 11, 26, 18, 0), new Date(tzRem.veille).toISOString());
+    check('fuseau hiver : matin = 27/12 7h Israël (5h UTC)', tzRem.matin === Date.UTC(2026, 11, 27, 5, 0), new Date(tzRem.matin).toISOString());
+    check('fuseau : 1h avant 9h39 Israël = 6h39 UTC', tzRem.heure === Date.UTC(2026, 11, 27, 6, 39), new Date(tzRem.heure).toISOString());
+    /* Été (heure d'été Israël UTC+3) : due 15/07/2026 09:39 Israël = 06:39 UTC. */
+    const summerTask = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: {
+        title: 'Test fuseau été', dueAt: Date.UTC(2026, 6, 15, 6, 39), assigneeIds: [ellaId],
+        reminders: [{ kind: 'veille' }, { kind: 'matin' }, { kind: 'heure' }],
+      },
+    });
+    const sumRem = Object.fromEntries(summerTask.json.task.reminders.map((r) => [r.kind, r.at]));
+    check('fuseau été : veille = 14/07 20h Israël (17h UTC)', sumRem.veille === Date.UTC(2026, 6, 14, 17, 0), new Date(sumRem.veille).toISOString());
+    check('fuseau été : matin = 15/07 7h Israël (4h UTC)', sumRem.matin === Date.UTC(2026, 6, 15, 4, 0), new Date(sumRem.matin).toISOString());
+
+    /* --- Diagnostic notifications par membre (admin) --- */
+    const diagUsers = await req('/api/users', { token: adminToken });
+    const ellaDiag = diagUsers.json.users.find((u) => u.id === ellaId);
+    check('diagnostic admin : Ella 0 appareil', ellaDiag.pushDevices === 0);
+    check('diagnostic admin : dernier envoi Ella = aucun appareil',
+      ellaDiag.lastPush?.status === 'no-device' && ellaDiag.lastPush?.context === 'nouvelle-tache' && ellaDiag.lastPush?.at > 0,
+      JSON.stringify(ellaDiag.lastPush));
+    const yairView = await req('/api/users', { token: yairToken });
+    check('diagnostic : un normal ne voit pas celui des autres',
+      yairView.json.users.find((u) => u.id === ellaId).pushDevices === undefined &&
+      yairView.json.users.find((u) => u.id === yairId).pushDevices === 1);
+
+    /* --- Rappel non livré : pas marqué envoyé, réessai programmé --- */
+    const lateTask = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: {
+        title: 'Rappel sans appareil', dueAt: Date.now() + 3600000, assigneeIds: [ellaId],
+        reminders: [{ kind: 'rappel', at: Date.now() - 1000 }],
+      },
+    });
+    await sleep(1600); // laisser checkReminders tourner (500 ms en test)
+    const afterLate = await req('/api/tasks', { token: adminToken });
+    const late = afterLate.json.tasks.find((x) => x.id === lateTask.json.task.id);
+    check('rappel sans appareil : NON marqué envoyé', late.reminders[0].sent === false);
+    check('rappel sans appareil : tentative + réessai programmés',
+      late.reminders[0].attempts >= 1 && late.reminders[0].nextRetryAt > Date.now(),
+      JSON.stringify(late.reminders[0]));
+    const diag2 = await req('/api/users', { token: adminToken });
+    check('diagnostic : dernier envoi Ella = rappel, aucun appareil',
+      diag2.json.users.find((u) => u.id === ellaId).lastPush?.context === 'rappel-rappel');
 
     const delAdmin = await req('/api/tasks/' + taskId, { method: 'DELETE', token: adminToken });
     check('admin peut supprimer', delAdmin.status === 200);

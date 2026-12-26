@@ -63,6 +63,15 @@ const STR = {
     errAssignees: 'Choisis pour qui est la tâche : une personne, plusieurs, ou toute la famille.',
     errDue: 'Choisis une date et une heure.', adding: 'Ajout en cours…',
     taskAdded: '✅ Tâche ajoutée', taskAddedPush: ', notification envoyée ({n} appareil{s})',
+    taskAddedNoDevice: ' ⚠️ Mais aucun destinataire n’a d’appareil abonné aux notifications : ils ne seront pas prévenus. Vérifie dans l’onglet Famille.',
+    taskAddedPushFailed: ' ⚠️ Mais la notification n’a pas pu être envoyée (erreur {codes}). Le destinataire doit réactiver les notifications dans l’onglet Famille.',
+    diagDevices: '📱 {n} appareil{s} abonné{s} aux notifications',
+    diagNoDevice: '📱 Aucun appareil abonné aux notifications ⚠️',
+    diagLastSent: 'Dernier envoi : ✅ envoyé le {when} ({n} appareil{s})',
+    diagLastFailed: 'Dernier envoi : ❌ échec le {when}{detail}',
+    diagLastNoDevice: 'Dernier envoi : ⚠️ aucun appareil le {when}',
+    diagNever: 'Aucun envoi de notification pour le moment.',
+    diagContext: '({context})',
     familyTitle: 'La famille', you: '(toi)', remove: 'Retirer',
     addMemberTitle: '➕ Ajouter un membre',
     addMemberNote: 'Crée le compte pour Maman, Yair ou Ella, choisis sa langue, puis donne-lui son identifiant et son mot de passe.',
@@ -167,6 +176,15 @@ const STR = {
     errAssignees: 'בחר עבור מי המשימה: אדם אחד, כמה, או כל המשפחה.',
     errDue: 'בחר תאריך ושעה.', adding: 'מוסיף…',
     taskAdded: '✅ המשימה נוספה', taskAddedPush: ', התראה נשלחה ({n} מכשירים)',
+    taskAddedNoDevice: ' ⚠️ אבל לאף נמען אין מכשיר מנוי להתראות: הם לא יקבלו הודעה. בדוק בלשונית המשפחה.',
+    taskAddedPushFailed: ' ⚠️ אבל ההתראה לא נשלחה (שגיאה {codes}). הנמען צריך להפעיל שוב התראות בלשונית המשפחה.',
+    diagDevices: '📱 {n} מכשירים מנויים להתראות',
+    diagNoDevice: '📱 אין מכשיר מנוי להתראות ⚠️',
+    diagLastSent: 'שליחה אחרונה: ✅ נשלחה ב-{when} ({n} מכשירים)',
+    diagLastFailed: 'שליחה אחרונה: ❌ נכשלה ב-{when}{detail}',
+    diagLastNoDevice: 'שליחה אחרונה: ⚠️ אין מכשיר ב-{when}',
+    diagNever: 'עוד לא נשלחה התראה.',
+    diagContext: '({context})',
     familyTitle: 'המשפחה', you: '(אתה)', remove: 'הסר',
     addMemberTitle: '➕ הוסף חבר',
     addMemberNote: 'צור את החשבון לאמא, ליאיר או לאלה, בחר את השפה שלו, ואז תן לו את שם המשתמש והסיסמה.',
@@ -465,6 +483,25 @@ function bindInstallBtn() {
 }
 
 /* ---------------- Données ---------------- */
+let pushSyncedFor = '';
+/* Si cet appareil est déjà abonné aux notifications (autorisation accordée)
+   mais sous un autre compte (ex. Papa a activé, puis Ella se connecte sur
+   le même téléphone), on ré-enregistre l'abonnement au compte connecté.
+   Sans ça, Ella croit avoir tout autorisé mais ne reçoit rien. */
+async function syncPushSubscription() {
+  try {
+    if (!me || pushSyncedFor === me.id) return;
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (!sub) return;
+    const { publicKey } = await api('/api/push/public-key');
+    if (!keyMatches(sub, publicKey)) return; // clé périmée : « Activer / réparer » s'en occupe
+    await api('/api/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON(), vapidPublicKey: publicKey } });
+    pushSyncedFor = me.id;
+  } catch (_) { /* silencieux : le bouton Activer reste là */ }
+}
 async function loadAll() {
   try {
     me = (await api('/api/me')).user;
@@ -472,6 +509,7 @@ async function loadAll() {
     const u = await api('/api/users'); users = u.users; inviteCode = u.inviteCode;
     tasks = (await api('/api/tasks')).tasks;
     render();
+    syncPushSubscription();
   } catch (_) {
     token = ''; localStorage.removeItem('famille-token'); me = null;
     renderAuth();
@@ -660,7 +698,11 @@ function renderAdd() {
       });
       await refresh();
       tab = 'taches';
-      setMsg('ok', t('taskAdded') + (data.pushed ? t('taskAddedPush', { n: data.pushed }) : '') + '.');
+      let pushNote = '';
+      if (data.pushed) pushNote = t('taskAddedPush', { n: data.pushed });
+      else if (data.push && data.push.devices === 0) pushNote = t('taskAddedNoDevice');
+      else if (data.push && data.push.failed) pushNote = t('taskAddedPushFailed', { codes: [...new Set(data.push.errors.map((e) => e.statusCode || '?'))].join(', ') });
+      setMsg(data.pushed ? 'ok' : 'info', t('taskAdded') + pushNote + (pushNote && pushNote.includes('⚠️') ? '' : '.'));
       render(); window.scrollTo(0, 0);
     } catch (err) {
       setBusy(btn, false);
@@ -689,6 +731,20 @@ function memberControls(u) {
     ${u.id !== me.id ? `<button class="iconbtn" data-remove="${u.id}" title="${esc(t('remove'))}" aria-label="${esc(t('remove'))}">🗑️</button>` : ''}
   </div>`;
 }
+function pushDiagHtml(u) {
+  if (u.pushDevices === undefined) return ''; // visible admins + soi-même
+  const when = u.lastPush ? new Date(u.lastPush.at).toLocaleString(locale(), {
+    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem',
+  }) : '';
+  let last = t('diagNever');
+  if (u.lastPush?.status === 'sent') last = t('diagLastSent', { when, n: u.lastPush.sent });
+  else if (u.lastPush?.status === 'failed') {
+    const codes = [...new Set((u.lastPush.errors || []).map((e) => e.statusCode || '?'))].join(', ');
+    last = t('diagLastFailed', { when, detail: codes ? ' (' + codes + ')' : '' });
+  } else if (u.lastPush?.status === 'no-device') last = t('diagLastNoDevice', { when });
+  const devices = u.pushDevices > 0 ? t('diagDevices', { n: u.pushDevices }) : t('diagNoDevice');
+  return `<div class="meta">${esc(devices)}<br>${esc(last)}${u.lastPush?.context ? ' ' + esc(t('diagContext', { context: u.lastPush.context })) : ''}</div>`;
+}
 function renderFamily() {
   const el = document.getElementById('tab-content');
   el.innerHTML = `
@@ -696,7 +752,7 @@ function renderFamily() {
     ${users.map((u) => `<div class="card member">
       ${avatar(u)}
       <div class="grow"><div class="name">${esc(u.name)} ${u.id === me.id ? t('you') : ''}</div>
-      <div class="user" dir="ltr">@${esc(u.username)}</div></div>
+      <div class="user" dir="ltr">@${esc(u.username)}</div>${pushDiagHtml(u)}</div>
       ${memberControls(u)}
     </div>`).join('')}
     <div class="card">
