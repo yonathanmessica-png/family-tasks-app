@@ -279,7 +279,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       locElla.json.locations.length === 1 && locElla.json.locations[0].userId === ellaId
       && locElla.json.locations[0].position === null);
     const locShareNoReq = await req('/api/locations/share', { method: 'POST', token: yairToken, body: { lat: 32.09, lng: 34.79, accuracy: 20 } });
-    check('localisation : pas de partage spontané sans demande admin', locShareNoReq.status === 403);
+    check('localisation : partage spontané sans demande admin autorisé', locShareNoReq.status === 200);
     await req('/api/locations/request', { method: 'POST', token: adminToken, body: { userId: yairId } });
     const locShare2 = await req('/api/locations/share', { method: 'POST', token: yairToken, body: { lat: 32.09, lng: 34.79, accuracy: 20 } });
     const locAdmin2 = await req('/api/locations', { token: adminToken });
@@ -294,6 +294,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes('navigator.geolocation.getCurrentPosition')
       && appJs.text.includes('google.com/maps/search')
       && appJs.text.includes("data-tab=\"localisation\"") && appJs.text.includes("from ? `<p class=\"loc-request-from\""));
+    check('styles : icône de titre Position petite, jamais géante',
+      stylesNav.text.includes('h2>svg{width:22px;height:22px;flex:0 0 auto'));
 
     /* --- Fuseau : serveur en UTC, rappels en heure d'Israël ---
        Tâche due dimanche 27/12/2026 à 09:39 en Israël = 07:39 UTC.

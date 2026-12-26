@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-69';
+const APP_VERSION = '2026-12-26-70';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -1977,11 +1977,9 @@ async function api(req, res, url) {
   }
   if (p === '/api/locations/share' && method === 'POST') {
     if (!isExamChild(me)) return errJson(res, 403, lang, 'locChildOnly');
-    /* Réponse seulement : pas de partage spontané, il faut une demande
-       en attente d'un admin (clarification יונתן 2026-12-26 20:09). */
-    if (!db.locationRequests.some((r) => r.toId === me.id && r.status === 'pending')) {
-      return errJson(res, 403, lang, 'locNoRequest');
-    }
+    /* Partage spontané autorisé (יונתן 2026-12-26 20:19) : Ella/Yair
+       peuvent partager même sans demande admin. Les enfants ne peuvent
+       toujours pas demander la position des autres. */
     const lat = Number(body.lat), lng = Number(body.lng), accuracy = Number(body.accuracy);
     if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180
         || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 10000) {

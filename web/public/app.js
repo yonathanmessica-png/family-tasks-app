@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-69';
+const APP_VERSION = '2026-12-26-70';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -1596,8 +1596,8 @@ function renderLocation() {
   const from = mine.pendingRequest ? userById(mine.pendingRequest.fromId) : null;
   el.innerHTML = `<h2>${icon('pin')} ${t('locationTitle')}</h2>
     <div class="card loc-card">
-      ${from ? `<p class="loc-request-from">${esc(t('locRequestFrom', { name: displayName(from) }))}</p>
-      <button class="btn" id="loc-share">${icon('pin')} ${t('locShareBtn')}</button>` : ''}
+      ${from ? `<p class="loc-request-from">${esc(t('locRequestFrom', { name: displayName(from) }))}</p>` : ''}
+      <button class="btn" id="loc-share">${icon('pin')} ${t('locShareBtn')}</button>
       ${mine.position ? `<p class="meta" style="margin-top:12px">${t('locMyLast', { when: locWhen(mine.position.at) })}</p>
       <div class="task-actions"><button class="action-btn danger" id="loc-delete">${t('locDeleteMine')}</button></div>` : ''}
     </div>`;
