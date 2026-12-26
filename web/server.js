@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-102';
+const APP_VERSION = '2026-12-26-103';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -712,6 +712,28 @@ const PRODUCT_PHOTO_DICT = [
   [/קוטג|cottage/, 'https://m.pricez.co.il/ProductPictures/7290004127077.jpg'],
   [/בננה|banane|banana/, 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1c/Bananas_white_background.jpg/960px-Bananas_white_background.jpg'],
   [/תותים|תות|fraise|strawberr/, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Three_Strawberries_on_White.jpg/120px-Three_Strawberries_on_White.jpg?utm_source=commons.wikimedia.org&utm_campaign=gallery&utm_content=thumbnail'],
+  /* Fond blanc vérifié par mesure des bords (יונתן, 2026-12-26 23:46 :
+     le ketchup cherché automatiquement avait un fond rivière/table
+     carré et moche, même histoire que les fraises). Ces packshots
+     courants sont garantis fond blanc ; toute photo cherchée
+     automatiquement est en plus vérifiée pixel par pixel avant
+     affichage (voir isWhiteBackgroundPhoto), sinon rejetée. */
+  [/קטשופ|ketchup/, 'https://images.openfoodfacts.org/images/products/871/570/040/7760/front_en.141.400.jpg'],
+  [/מיונז|mayonnaise/, 'https://images.openfoodfacts.org/images/products/729/011/460/0941/front_en.15.400.jpg'],
+  [/קולה|coca|cola/, 'https://images.openfoodfacts.org/images/products/729/000/028/4316/front_he.16.400.jpg'],
+  [/טחינה|tahini/, 'https://images.openfoodfacts.org/images/products/729/607/353/0381/front_he.3.400.jpg'],
+  [/ריבה|confiture/, 'https://images.openfoodfacts.org/images/products/317/568/185/4475/front_fr.36.400.jpg'],
+  [/ציפס|chips/, 'https://images.openfoodfacts.org/images/products/506/004/264/1000/front_en.305.400.jpg'],
+  [/נייר טואלט|papier toilette|papier wc/, 'https://images.openproductsfacts.org/images/products/313/320/009/4856/front_en.3.400.jpg'],
+  [/מגבות נייר|essuie-tout|essuie tout/, 'https://images.openproductsfacts.org/images/products/003/077/216/7748/front_en.3.400.jpg'],
+  [/אבקת כביסה|lessive/, 'https://images.openproductsfacts.org/images/products/073/291/322/7808/front_en.10.400.jpg'],
+  [/שמפו|shampoing|shampooing|shampoo/, 'https://images.openbeautyfacts.org/images/products/357/466/153/7467/front_en.5.400.jpg'],
+  [/פדים|disques de coton|disques coton|cotton pads/, 'https://images.openbeautyfacts.org/images/products/590/051/640/0033/front_en.3.400.jpg'],
+  [/מסקרה|mascara/, 'https://images.openbeautyfacts.org/images/products/000/003/016/6967/front_nl.10.400.jpg'],
+  [/שפתון|rouge a levres|rouge à lèvres|lipstick/, 'https://images.openbeautyfacts.org/images/products/360/053/151/3429/front_en.3.400.jpg'],
+  [/מסיר איפור|demaquillant|démaquillant|makeup remover/, 'https://images.openbeautyfacts.org/images/products/400/590/063/9523/front_en.3.400.jpg'],
+  [/קרם הגנה|creme solaire|crème solaire|sunscreen/, 'https://images.openbeautyfacts.org/images/products/333/787/594/5622/front_nl.3.400.jpg'],
+  [/ג׳ל רחצה|gel douche|shower gel/, 'https://images.openbeautyfacts.org/images/products/871/256/196/7037/front_fr.3.400.jpg'],
 ];
 const PRODUCT_SEARCH_TERMS = [
   [/חלב|\blait\b|\bmilk\b/, 'milk'], [/ביצים|oeufs|œufs|\beggs?\b/, 'eggs'],
@@ -963,18 +985,80 @@ function productSearchHost(item) {
   if (cat && HOUSEHOLD_PRODUCTS.has(cat[0])) return 'world.openproductsfacts.org';
   return 'world.openfoodfacts.org';
 }
+/* Fond blanc TOUJOURS, vérifié pixel par pixel (יונתן, 2026-12-26
+   23:46 : ketchup avec fond rivière carré et moche, même histoire
+   que les fraises). Une photo cherchée automatiquement n'est
+   affichée que si ses bords et ses coins sont quasi blancs
+   (packshot) ; sinon elle est rejetée et on essaie le candidat
+   suivant, puis repli sans photo plutôt qu'une photo moche.
+   Décodage JPEG/PNG en JS pur (jpeg-js/pngjs), image jamais stockée. */
+let jpegDecode = null; let pngDecode = null;
+try { jpegDecode = require('jpeg-js').decode; } catch (_) {}
+try { pngDecode = require('pngjs').PNG.sync.read; } catch (_) {}
+function decodeProductImage(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 100 || buffer.length > 2500000) return null;
+  try {
+    if (buffer[0] === 0xff && buffer[1] === 0xd8 && jpegDecode) {
+      const img = jpegDecode(buffer, { useTArray: true, maxResolutionInMP: 4 });
+      return img?.width && img?.height ? img : null;
+    }
+    if (buffer[0] === 0x89 && buffer[1] === 0x50 && pngDecode) {
+      const img = pngDecode(buffer);
+      return img?.width && img?.height ? img : null;
+    }
+  } catch (_) { return null; }
+  return null;
+}
+function whiteBackgroundStats(img) {
+  const { width: w, height: h, data } = img || {};
+  if (!w || !h || w < 40 || h < 40 || !data) return null;
+  const px = (x, y) => { const i = (y * w + x) * 4; return [data[i], data[i + 1], data[i + 2], data[i + 3]]; };
+  const nearWhite = ([r, g, b, a]) => a < 16 || (r >= 235 && g >= 235 && b >= 235);
+  let total = 0; let white = 0;
+  const stepX = Math.max(1, Math.floor(w / 40)); const stepY = Math.max(1, Math.floor(h / 40));
+  for (let x = 0; x < w; x += stepX) { for (const y of [0, h - 1]) { total++; if (nearWhite(px(x, y))) white++; } }
+  for (let y = 0; y < h; y += stepY) { for (const x of [0, w - 1]) { total++; if (nearWhite(px(x, y))) white++; } }
+  const corners = [px(2, 2), px(w - 3, 2), px(2, h - 3), px(w - 3, h - 3)];
+  const whiteCorners = corners.filter(([r, g, b, a]) => a < 16 || (r >= 240 && g >= 240 && b >= 240)).length;
+  return { borderWhitePct: Math.round(100 * white / total), whiteCorners };
+}
+function isWhiteBackgroundPhotoBuffer(buffer) {
+  const stats = whiteBackgroundStats(decodeProductImage(buffer));
+  // Packshot : coins blancs et majorité des bords blancs (le produit
+  // peut toucher un bord, ex. boîte de couscous, bouteille de ketchup).
+  return !!stats && stats.whiteCorners >= 3 && stats.borderWhitePct >= 55;
+}
+const whitePhotoVerdicts = new Map();
+async function isWhiteBackgroundPhotoUrl(url) {
+  if (!validProductImageUrl(url)) return false;
+  if (whitePhotoVerdicts.has(url)) return whitePhotoVerdicts.get(url);
+  let ok = false;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 3500);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': 'family-tasks/1.0' } });
+    if (res.ok) {
+      const buffer = Buffer.from(await res.arrayBuffer());
+      ok = isWhiteBackgroundPhotoBuffer(buffer);
+    }
+  } catch (_) { ok = false; }
+  finally { clearTimeout(timer); }
+  if (whitePhotoVerdicts.size > 400) whitePhotoVerdicts.clear();
+  whitePhotoVerdicts.set(url, ok);
+  return ok;
+}
 async function searchProductPhoto(item) {
   if (process.env.FAMILY_PRODUCT_SEARCH_MOCK === 'off') return null;
   const host = productSearchHost(item);
   for (const query of productSearchQueries(item)) {
     const url = 'https://' + host + '/cgi/search.pl?search_terms=' + encodeURIComponent(query.slice(0, 80))
-      + '&search_simple=1&action=process&json=1&page_size=10'
+      + '&search_simple=1&action=process&json=1&page_size=20'
       + '&fields=product_name,generic_name,image_front_small_url,image_url,countries_tags';
     let data = await fetchJson(url, 2200);
     if (!data) data = await fetchJson(url, 2200); // les bases Open*Facts renvoient parfois 503, un retry suffit souvent
     const products = Array.isArray(data?.products) ? data.products : [];
     const tokens = productTokens(query).filter((w) => w.length > 2 || /[\u0590-\u05FF]/.test(w));
-    let best = null;
+    const candidates = [];
     for (const prod of products) {
       const img = validProductImageUrl(prod.image_front_small_url || prod.image_url);
       if (!img) continue;
@@ -989,9 +1073,14 @@ async function searchProductPhoto(item) {
       if (!tokens.length || hits < tokens.length) continue; // correspondance exigée, pas de photo au hasard
       const score = hits * 10 + (Array.isArray(prod.countries_tags) && prod.countries_tags.includes('en:israel') ? 5 : 0)
         + (prod.image_front_small_url ? 1 : 0);
-      if (!best || score > best.score) best = { url: img, score };
+      candidates.push({ url: img.replace(/\.200\.jpg$/, '.400.jpg'), score });
     }
-    if (best) return best.url;
+    candidates.sort((a, b) => b.score - a.score);
+    // Fond blanc vérifié : on essaie les meilleurs candidats, le
+    // premier packshot fond blanc gagne ; aucun fond coloré/rivière.
+    for (const cand of candidates.slice(0, 8)) {
+      if (await isWhiteBackgroundPhotoUrl(cand.url)) return cand.url;
+    }
   }
   return null;
 }
@@ -1000,7 +1089,7 @@ async function findProductPhoto(item) {
   if (dict) return dict;
   if (!db) return searchProductPhoto(item);
   db.productPhotoCache ||= {};
-  const key = ('v2:' + productNamesText(item)).slice(0, 120); // v2 : anciens matchs faux invalidés
+  const key = ('v3:' + productNamesText(item)).slice(0, 120); // v3 : fond blanc vérifié, anciennes photos non vérifiées invalidées
   if (!key) return null;
   const cached = db.productPhotoCache[key];
   const ttl = cached?.url ? 30 * 86400000 : 3600000; // échec réseau : réessayer dans 1 h, pas demain
@@ -1017,14 +1106,28 @@ async function findProductPhoto(item) {
 const productPhotoInFlight = new Set();
 function backfillMissingShoppingPhotosAsync() {
   for (const item of db.shopping || []) {
-    if (validProductImageUrl(item.imageUrl) || productPhotoInFlight.has(item.id)) continue;
-    if (item.photoLookupAt && Date.now() - item.photoLookupAt < 3600000) continue;
+    if (productPhotoInFlight.has(item.id)) continue;
+    const dictUrl = dictionaryProductPhoto(item);
+    if (dictUrl) continue; // packshot garanti fond blanc, déjà appliqué
+    if (validProductImageUrl(item.imageUrl) && item.photoWhiteCheckedUrl === item.imageUrl) continue;
+    if (!validProductImageUrl(item.imageUrl)
+        && item.photoLookupAt && Date.now() - item.photoLookupAt < 3600000) continue;
     productPhotoInFlight.add(item.id);
-    findProductPhoto(item).then(async (url) => {
-      item.imageUrl = validProductImageUrl(url);
-      item.photoLookupAt = Date.now();
+    (async () => {
+      // Article existant avec photo non vérifiée (ex. ketchup fond
+      // rivière) : on la vérifie, si fond non blanc on la remplace
+      // par un packshot fond blanc ou par rien.
+      if (validProductImageUrl(item.imageUrl)
+          && !(await isWhiteBackgroundPhotoUrl(item.imageUrl))) {
+        item.imageUrl = null; item.photoLookupAt = 0;
+      }
+      if (!validProductImageUrl(item.imageUrl)) {
+        item.imageUrl = validProductImageUrl(await findProductPhoto(item).catch(() => null));
+        item.photoLookupAt = Date.now();
+      }
+      item.photoWhiteCheckedUrl = item.imageUrl || null;
       await saveDb();
-    }).catch(() => {}).finally(() => productPhotoInFlight.delete(item.id));
+    })().catch(() => {}).finally(() => productPhotoInFlight.delete(item.id));
   }
 }
 /* Quantités courses FR <-> HE (יונתן, 2026-12-26 23:38) : la quantité
@@ -2899,4 +3002,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity };
+module.exports = { isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage };

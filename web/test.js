@@ -1017,6 +1017,30 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && dictionaryProductPhoto({ name: 'couscous' }) === dictionaryProductPhoto({ name: 'קוסקוס' })
       && productSearchQueries({ name: 'couscous', names: { fr: 'couscous', he: 'קוסקוס' } })[0] === 'קוסקוס'
       && productSearchQueries({ name: 'קינואה' }).includes('quinoa'));
+    /* Fond blanc TOUJOURS (יונתן, 2026-12-26 23:46) : ketchup fond
+       rivière rejeté, packshot fond blanc accepté, vérification
+       pixel par pixel des bords/coins sur JPEG synthétiques. */
+    const { isWhiteBackgroundPhotoBuffer } = require('./server');
+    const jpegEncode = require('jpeg-js').encode;
+    const synthJpeg = (bg, fg) => {
+      const w = 120; const h = 120; const data = new Uint8Array(w * h * 4);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const c = (x > 40 && x < 80 && y > 20 && y < 100) ? fg : bg;
+        const i = (y * w + x) * 4; data[i] = c[0]; data[i + 1] = c[1]; data[i + 2] = c[2]; data[i + 3] = 255;
+      }
+      return jpegEncode({ data, width: w, height: h }, 90).data;
+    };
+    const ketchupShop = await req('/api/shopping', { method: 'POST', token: ellaShopToken,
+      body: { name: 'קטשופ', store: 'rami' } });
+    check('courses photos fond blanc : ketchup packshot blanc, fond rivière/table rejeté pixel par pixel',
+      ketchupShop.json.item.imageUrl.includes('871/570/040/7760')
+      && dictionaryProductPhoto({ name: 'ketchup' }) === dictionaryProductPhoto({ name: 'קטשופ' })
+      && isWhiteBackgroundPhotoBuffer(synthJpeg([255, 255, 255], [200, 30, 30])) === true
+      && isWhiteBackgroundPhotoBuffer(synthJpeg([90, 140, 160], [200, 30, 30])) === false
+      && isWhiteBackgroundPhotoBuffer(synthJpeg([160, 130, 90], [200, 30, 30])) === false
+      && isWhiteBackgroundPhotoBuffer(Buffer.from('pas une image')) === false,
+      ketchupShop.json.item.imageUrl);
+    await req('/api/shopping/' + ketchupShop.json.item.id, { method: 'DELETE', token: adminToken });
     check('courses photos : catalogue supermarché FR/HE 300-500 produits (340) + fenouil/coton/maquillage/pâtes',
       PRODUCT_CATALOG.length >= 300 && PRODUCT_CATALOG.length <= 500
       && catalogProduct({ name: 'fenouil' })[1] === 'שומר'
