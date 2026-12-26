@@ -9,9 +9,11 @@ const path = require('path');
 const PORT = 18099;
 const BASE = `http://localhost:${PORT}`;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'famille-test-'));
+const translateMockFile = path.join(dataDir, 'translate-mock.txt');
+fs.writeFileSync(translateMockFile, 'ok');
 const server = spawn('node', ['server.js'], {
   cwd: __dirname,
-  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, FAMILY_TRANSLATE_MOCK: '1', DATABASE_URL: '', TZ: 'UTC', REMINDER_CHECK_MS: '500' },
+  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, FAMILY_TRANSLATE_MOCK: '1', FAMILY_TRANSLATE_MOCK_FILE: translateMockFile, DATABASE_URL: '', TZ: 'UTC', REMINDER_CHECK_MS: '500' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let failures = 0;
@@ -421,6 +423,64 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         fs.rmSync(migDir, { recursive: true, force: true });
       }
     }
+
+
+    /* --- Traduction FR -> HE : notification dans la langue du destinataire --- */
+    const heNotifTask = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: {
+        title: 'Ranger ta chambre', dueAt: Date.now() + 10 * 60000,
+        assigneeIds: [yairId], reminderSpecs: ['m15'],
+      },
+    });
+    check('traduction FR->HE stockée, rien en attente',
+      heNotifTask.json.task.titles.he === '[he] Ranger ta chambre' &&
+      (heNotifTask.json.task.translationPending || []).length === 0);
+    await sleep(1600); // rappel m15 déjà dû : envoi tenté vers le faux endpoint de Yair
+    const diagHe = await req('/api/users', { token: adminToken });
+    const yairPush = diagHe.json.users.find((u) => u.id === yairId).lastPush;
+    check('notification destinataire hébreu : titre + corps en hébreu',
+      yairPush?.context === 'rappel-m15' && yairPush?.payloadLang === 'he' &&
+      /[\u0590-\u05FF]/.test(yairPush?.payloadTitle || '') &&
+      (yairPush?.payloadBody || '').includes('[he] Ranger ta chambre'),
+      JSON.stringify(yairPush));
+
+    /* --- Échec de traduction à la création, puis récupération auto --- */
+    fs.writeFileSync(translateMockFile, 'fail');
+    const failTask = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: {
+        title: 'Devoirs de géographie', dueAt: Date.now() + 12 * 60000,
+        assigneeIds: [yairId], reminderSpecs: ['m15'],
+      },
+    });
+    check('échec traduction : français en repli mais marqué en attente',
+      failTask.json.task.titles.he === 'Devoirs de géographie' &&
+      failTask.json.task.translationPending.includes('he') &&
+      failTask.json.task.translationStatus.he === 'failed',
+      JSON.stringify(failTask.json.task.translationPending));
+    fs.writeFileSync(translateMockFile, 'ok');
+    await sleep(1800); // checkReminders réessaie la traduction avant l'envoi du rappel
+    const recoveredList = await req('/api/tasks', { token: yairToken });
+    const recovered = recoveredList.json.tasks.find((x) => x.id === failTask.json.task.id);
+    check('traduction récupérée automatiquement avant le rappel',
+      recovered.title === '[he] Devoirs de géographie' &&
+      (recovered.translationPending || []).length === 0,
+      JSON.stringify({ title: recovered.title, pending: recovered.translationPending }));
+    const diagRecovered = await req('/api/users', { token: adminToken });
+    const yairPush2 = diagRecovered.json.users.find((u) => u.id === yairId).lastPush;
+    check('notification après récupération : corps en hébreu, pas en français',
+      (yairPush2?.payloadBody || '').includes('[he] Devoirs de géographie'),
+      JSON.stringify(yairPush2));
+
+    /* --- Auteur hébreu -> destinataire français --- */
+    const heAuthorTask = await req('/api/tasks', {
+      method: 'POST', token: yairToken,
+      body: { title: 'להוציא את הפח', dueAt: Date.UTC(2027, 0, 20, 15, 0), assigneeIds: [ellaId], reminderSpecs: ['m15'] },
+    });
+    const frView = await req('/api/tasks', { token: adminToken });
+    check('auteur hébreu : admin français voit la version française',
+      frView.json.tasks.find((x) => x.id === heAuthorTask.json.task.id).title === '[fr] להוציא את הפח');
 
     const delAdmin = await req('/api/tasks/' + taskId, { method: 'DELETE', token: adminToken });
     check('admin peut supprimer', delAdmin.status === 200);

@@ -59,6 +59,25 @@ async function loadDb() {
     /* Migration récurrence/rappels flexibles : les anciennes tâches
        deviennent non récurrentes, leurs kinds deviennent les specs. */
     task.recurrence = normalizeRecurrence(task.recurrence);
+    /* Migration traduction : anciennes tâches sans statut dont le titre
+       « traduit » est identique à l'original dans la mauvaise écriture
+       (ex. français stocké comme hébreu après un échec d'API) → en attente
+       de réessai automatique. */
+    if (!Array.isArray(task.translationPending)) {
+      task.translationPending = [];
+      const authorLang = normLang(task.titleLang);
+      const other = authorLang === 'he' ? 'fr' : 'he';
+      const otherTitle = task.titles?.[other];
+      const original = task.title || '';
+      const scriptMismatch = other === 'he'
+        ? !/[\u0590-\u05FF]/.test(original)
+        : /[\u0590-\u05FF]/.test(original) && !/[A-Za-zÀ-ÿ]/.test(original);
+      if (otherTitle && otherTitle === original && /\p{L}{3,}/u.test(original) && scriptMismatch) {
+        task.translationPending = [other];
+        task.translationStatus = { [authorLang]: 'ok', [other]: 'failed' };
+        console.log(`[translation] tâche ${task.id} : titre ${other} suspect (identique à l'original), réessai programmé.`);
+      }
+    }
     if (!Array.isArray(task.reminderSpecs)) {
       task.reminderSpecs = normalizeReminderSpecs(task.reminders);
     }
@@ -174,6 +193,15 @@ async function fetchJson(url, ms = 2500) {
   finally { clearTimeout(timer); }
 }
 async function translateViaApi(text, from, to) {
+  /* Mock de test pilotable par fichier ('ok' / 'fail') pour tester
+     l'échec de traduction puis sa récupération automatique. */
+  if (process.env.FAMILY_TRANSLATE_MOCK_FILE) {
+    try {
+      const mode = fs.readFileSync(process.env.FAMILY_TRANSLATE_MOCK_FILE, 'utf8').trim();
+      return mode === 'fail' ? null : `[${to}] ${text}`;
+    } catch (_) { return `[${to}] ${text}`; }
+  }
+  if (process.env.FAMILY_TRANSLATE_MOCK === 'fail') return null;
   if (process.env.FAMILY_TRANSLATE_MOCK === '1') return `[${to}] ${text}`;
   const q = encodeURIComponent(text.slice(0, 450));
   /* 1) Endpoint gratuit sans clé de Google Translate (non officiel :
@@ -190,20 +218,59 @@ async function translateViaApi(text, from, to) {
   }
   return null;
 }
-async function translateText(text, from, to) {
-  if (!text || from === to) return text;
+/* Renvoie {text, ok}. ok=false = API en échec/quota : le texte original
+   sert de repli temporaire, mais la traduction reste « en attente » et
+   sera réessayée, au lieu de rester en français pour toujours chez un
+   destinataire hébreu (bug signalé par יונתן le 2026-12-26). */
+async function translateTextDetailed(text, from, to) {
+  if (!text || from === to) return { text, ok: true };
   const key = `${from}|${to}|${text}`;
-  if (db.translations[key]) return db.translations[key];
+  if (db.translations[key]) return { text: db.translations[key], ok: true };
   const out = await translateViaApi(text, from, to);
-  if (out) { db.translations[key] = out; await saveDb(); return out; }
-  return text; // repli propre : texte original
+  if (out) { db.translations[key] = out; await saveDb(); return { text: out, ok: true }; }
+  console.log(`[translation] échec ${from}->${to} pour « ${String(text).slice(0, 60)} » : repli original, réessai automatique prévu.`);
+  return { text, ok: false };
 }
 async function localizedTitles(title, authorLang) {
   const [fr, he] = await Promise.all([
-    translateText(title, authorLang, 'fr'),
-    translateText(title, authorLang, 'he'),
+    translateTextDetailed(title, authorLang, 'fr'),
+    translateTextDetailed(title, authorLang, 'he'),
   ]);
-  return { fr, he };
+  const pending = [];
+  if (!fr.ok) pending.push('fr');
+  if (!he.ok) pending.push('he');
+  return {
+    titles: { fr: fr.text, he: he.text },
+    pending,
+    status: { fr: fr.ok ? 'ok' : 'failed', he: he.ok ? 'ok' : 'failed' },
+  };
+}
+/* Réessaie les traductions en attente d'une tâche. Appelé avant l'envoi
+   d'un rappel (force) et en arrière-plan avec délai entre tentatives. */
+async function ensureTaskTranslations(task, { force = false, minIntervalMs = 5 * 60000 } = {}) {
+  const pending = Array.isArray(task.translationPending) ? task.translationPending : [];
+  if (!pending.length) return false;
+  const now = Date.now();
+  if (!force && task.translationLastAttemptAt && now - task.translationLastAttemptAt < minIntervalMs) return false;
+  task.translationLastAttemptAt = now;
+  task.titles = task.titles || { fr: task.title, he: task.title };
+  task.translationStatus = task.translationStatus || {};
+  const stillPending = [];
+  let changed = false;
+  for (const lang of pending) {
+    const result = await translateTextDetailed(task.title, task.titleLang || 'fr', lang);
+    if (result.ok) {
+      task.titles[lang] = result.text;
+      task.translationStatus[lang] = 'ok';
+      changed = true;
+      console.log(`[translation] récupérée ${task.titleLang || 'fr'}->${lang} pour tâche ${task.id} : « ${result.text.slice(0, 60)} »`);
+    } else {
+      task.translationStatus[lang] = 'failed';
+      stillPending.push(lang);
+    }
+  }
+  task.translationPending = stillPending;
+  return changed;
 }
 function taskForUser(task, lang) {
   const titles = task.titles || { fr: task.title, he: task.title };
@@ -459,7 +526,14 @@ async function pushToUsers(userIds, payload, context = 'push') {
   const result = { sent: 0, failed: 0, devices: 0, removed: 0, errors: [], perUser: {} };
   for (const userId of [...new Set(userIds)]) {
     const targets = db.pushSubs.filter((sub) => sub.userId === userId);
-    const mine = { sent: 0, failed: 0, devices: targets.length, removed: 0, errors: [] };
+    const recipient0 = db.users.find((u) => u.id === userId);
+    const payload0 = typeof payload === 'function' ? payload(recipient0) : payload;
+    const mine = {
+      sent: 0, failed: 0, devices: targets.length, removed: 0, errors: [],
+      /* Diagnostic admin : langue et texte réellement envoyés à ce membre. */
+      payloadTitle: payload0?.title || null, payloadBody: payload0?.body || null,
+      payloadLang: normLang(recipient0?.language),
+    };
     for (const sub of targets) {
       try {
         const recipient = db.users.find((u) => u.id === sub.userId);
@@ -516,6 +590,9 @@ async function checkReminders() {
     const now = Date.now();
     let changed = rollRecurringTasks(now);
     for (const task of db.tasks) {
+      if (task.translationPending?.length && await ensureTaskTranslations(task)) changed = true;
+    }
+    for (const task of db.tasks) {
       if (task.done && !task.recurrence) continue;
       for (const r of task.reminders || []) {
         if (r.sent || r.at > now) continue;
@@ -525,6 +602,11 @@ async function checkReminders() {
           continue;
         }
         if (r.nextRetryAt && r.nextRetryAt > now) continue;
+        /* Dernière chance avant l'envoi : retraduire si l'API avait échoué
+           à la création, pour ne pas notifier en français un membre hébreu. */
+        if (task.translationPending?.length) {
+          if (await ensureTaskTranslations(task, { force: true })) changed = true;
+        }
         const result = await pushToUsers(task.assigneeIds,
           taskPayload(task, 'reminderTitle', r.occurrenceDueAt || task.dueAt), `rappel-${r.kind}`);
         r.attempts = (r.attempts || 0) + 1;
@@ -678,6 +760,15 @@ async function api(req, res, url) {
 
   if (p === '/api/tasks' && method === 'GET') {
     if (rollRecurringTasks()) await saveDb().catch((e) => console.error(e));
+    /* Traductions en attente : réessai en arrière-plan (la liste répond
+       tout de suite, le titre corrigé apparaîtra au prochain chargement). */
+    for (const task of db.tasks) {
+      if (task.translationPending?.length) {
+        ensureTaskTranslations(task, { minIntervalMs: 60000 })
+          .then((changed) => { if (changed) return saveDb(); })
+          .catch((e) => console.error('[translation]', e.message));
+      }
+    }
     const tasks = [...db.tasks].sort((a, b) => a.dueAt - b.dueAt).map((task) => taskForUser(task, lang));
     return sendJson(res, 200, { tasks });
   }
@@ -699,9 +790,12 @@ async function api(req, res, url) {
     const legacy = normalizeReminders(body.reminders, dueAt)
       .filter((r) => !REMINDER_KINDS.includes(r.kind));
     const titleLang = normLang(me.language);
-    const titles = await localizedTitles(title, titleLang);
+    const localized = await localizedTitles(title, titleLang);
     const task = {
-      id: uid(), title, titleLang, titles, dueAt, startAt, recurrence, reminderSpecs,
+      id: uid(), title, titleLang, titles: localized.titles,
+      translationPending: localized.pending, translationStatus: localized.status,
+      translationLastAttemptAt: Date.now(),
+      dueAt, startAt, recurrence, reminderSpecs,
       assigneeIds, reminders: legacy,
       done: false, doneBy: null, createdBy: me.id, createdAt: Date.now(),
     };

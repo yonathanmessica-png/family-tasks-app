@@ -67,6 +67,8 @@ const STR = {
     weekdaysLong: ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
     recurDaily: '🔁 Tous les jours', recurWeekly: '🔁 Chaque {days}', recurMonthly: '🔁 Le {day} de chaque mois',
     nextOccurrence: 'Prochaine : {when}', confirmDeleteSeries: 'Supprimer toute la série récurrente ?',
+    translationPending: '⚠️ Traduction en attente ({langs}) : nouvel essai automatique, le titre peut encore s’afficher dans la langue d’origine.',
+    diagLastPayload: 'Dernière notification : {title} — {body}',
     taskDoneNext: '✅ Fait ! Prochaine fois : {when}',
     addTask: '➕ Ajouter la tâche',
     addTaskNote: 'Aucune notification à la création : les destinataires ne seront prévenus qu’aux rappels choisis, au jour et à l’heure convenus. La tâche est traduite automatiquement dans la langue de chacun.',
@@ -216,6 +218,8 @@ const STR = {
     weekdaysLong: ['יום ראשון', 'יום שני', 'יום שלישי', 'יום רביעי', 'יום חמישי', 'יום שישי', 'שבת'],
     recurDaily: '🔁 כל יום', recurWeekly: '🔁 כל {days}', recurMonthly: '🔁 ב-{day} בכל חודש',
     nextOccurrence: 'הבא: {when}', confirmDeleteSeries: 'למחוק את כל הסדרה החוזרת?',
+    translationPending: '⚠️ התרגום ממתין ({langs}): ניסיון חוזר אוטומטי, הכותרת עוד עלולה להופיע בשפת המקור.',
+    diagLastPayload: 'התראה אחרונה: {title} — {body}',
     taskDoneNext: '✅ בוצע! הפעם הבאה: {when}',
     addTask: '➕ הוסף את המשימה',
     addTaskNote: 'אין התראה ביצירת המשימה: הנמענים יקבלו הודעה רק בתזכורות שנבחרו, ביום ובשעה שנקבעו. המשימה מתורגמת אוטומטית לשפה של כל אחד.',
@@ -646,6 +650,7 @@ function renderTasks() {
         <div style="flex:1;min-width:0">
           <div class="title">${esc(task.title)}</div>
           ${showOriginal ? `<div class="original" dir="${task.titleLang === 'he' ? 'rtl' : 'ltr'}">${esc(t('originalText', { text: task.titleOriginal }))}</div>` : ''}
+          ${isAdmin() && task.translationPending?.length ? `<div class="original">${esc(t('translationPending', { langs: task.translationPending.map((l) => l === 'he' ? 'עברית' : 'Français').join(', ') }))}</div>` : ''}
           <div class="meta">👤 ${esc(names)}<br>📅 ${esc(recur ? t('nextOccurrence', { when: dayLabel(task.dueAt) }) : dayLabel(task.dueAt))}${recur ? `<br>${esc(recur)}` : ''}${reminders ? `<br>🔔 ${esc(reminders)}` : ''}
           ${task.done && task.doneBy ? `<br>${esc(t('doneBy', { name: userById(task.doneBy)?.name || '' }))}` : ''}</div>
         </div>
@@ -890,7 +895,9 @@ function pushDiagHtml(u) {
           detail: u.lastActivation.errorName ? ' (' + u.lastActivation.errorName + ')' : '',
         }));
   }
-  return `<div class="meta">${esc(devices)}<br>${esc(last)}${u.lastPush?.context ? ' ' + esc(t('diagContext', { context: u.lastPush.context })) : ''}${activation}</div>`;
+  const payloadLine = u.lastPush?.payloadBody
+    ? '<br>' + esc(t('diagLastPayload', { title: u.lastPush.payloadTitle || '', body: u.lastPush.payloadBody })) : '';
+  return `<div class="meta">${esc(devices)}<br>${esc(last)}${u.lastPush?.context ? ' ' + esc(t('diagContext', { context: u.lastPush.context })) : ''}${payloadLine}${activation}</div>`;
 }
 function renderFamily() {
   const el = document.getElementById('tab-content');
