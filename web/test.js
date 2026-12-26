@@ -39,9 +39,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
     check('health', (await req('/api/health')).json.ok === true);
 
+    const boot0 = await req('/api/bootstrap');
+    check('bootstrap : aucun compte au départ', boot0.status === 200 && boot0.json.hasUsers === false);
+
     const admin = await req('/api/register', { method: 'POST', body: { name: 'Papa', username: 'papa', password: 'secret1' } });
-    check('inscription premier compte = admin', admin.status === 201 && admin.json.user.role === 'admin');
+    check('inscription premier compte sans code = admin', admin.status === 201 && admin.json.user.role === 'admin');
     const adminToken = admin.json.token;
+
+    const boot1 = await req('/api/bootstrap');
+    check('bootstrap : compte existant ensuite', boot1.status === 200 && boot1.json.hasUsers === true);
+
+    const adminLogin = await req('/api/login', { method: 'POST', body: { username: 'papa', password: 'secret1' } });
+    check('connexion admin après inscription', adminLogin.status === 200 && adminLogin.json.user.role === 'admin');
+
+    const usersList = await req('/api/users', { token: adminToken });
+    const invite = usersList.json.inviteCode;
+    check('code famille visible par admin', typeof invite === 'string' && invite.length >= 4);
+    const viaCode = await req('/api/register', {
+      method: 'POST', body: { name: 'Maman', username: 'maman', password: 'secret4', inviteCode: invite },
+    });
+    check('inscription avec code famille = normal', viaCode.status === 201 && viaCode.json.user.role === 'normal');
 
     const member = await req('/api/users', {
       method: 'POST', token: adminToken,

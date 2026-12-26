@@ -5,15 +5,21 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 let token = localStorage.getItem('famille-token') || '';
 let me = null, users = [], tasks = [], inviteCode = null;
 let tab = 'taches', filterUser = 'all', message = null;
+let authMode = 'login'; // 'login' | 'register'
 let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; if (me) render(); });
 
 async function api(path, opts = {}) {
-  const res = await fetch(path, {
-    method: opts.method || 'GET',
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch(path, {
+      method: opts.method || 'GET',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+  } catch (_) {
+    throw new Error('Pas de connexion au serveur. Vérifie ton internet et réessaie. (Le serveur gratuit peut mettre ~1 minute à se réveiller la première fois.)');
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Erreur (' + res.status + ')');
   return data;
@@ -28,54 +34,186 @@ function avatar(u, sm) {
   return `<span class="avatar ${sm ? 'sm' : ''}" style="background:${esc(u.color)}">${esc(u.name.trim().charAt(0).toUpperCase())}</span>`;
 }
 function msgHtml() {
-  return message ? `<div class="msg ${message.kind}">${esc(message.text)}</div>` : '';
+  return message ? `<div class="msg ${message.kind}" role="alert">${esc(message.text)}</div>` : '';
 }
 function setMsg(kind, text) { message = text ? { kind, text } : null; }
 
+/* Bouton en cours : retour visible immédiat, jamais d'appui sans effet. */
+function setBusy(btn, busy, busyText) {
+  if (!btn) return;
+  if (busy) {
+    btn.dataset.label = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner"></span> ${esc(busyText || 'Un instant…')}`;
+  } else {
+    btn.disabled = false;
+    if (btn.dataset.label) btn.innerHTML = btn.dataset.label;
+  }
+}
+/* Erreur sous un champ précis, sans perdre ce qui a été tapé. */
+function fieldError(inputId, text) {
+  const input = document.getElementById(inputId);
+  const err = document.getElementById(inputId + '-err');
+  if (input) input.classList.toggle('invalid', !!text);
+  if (err) { err.textContent = text || ''; err.classList.toggle('show', !!text); }
+  if (text && input) input.focus();
+  return !text;
+}
+function clearFieldErrors(ids) { ids.forEach((id) => fieldError(id, '')); }
+
 /* ---------------- Connexion / inscription ---------------- */
-async function renderAuth() {
-  let hasUsers = true;
-  try { hasUsers = (await api('/api/bootstrap')).hasUsers; } catch (_) {}
-  $app.innerHTML = `
-    <div style="text-align:center;padding:34px 0 8px">
-      <img src="/icons/icon-192.png" alt="" width="84" height="84" style="border-radius:22px">
-      <h1 style="margin-top:14px">Famille</h1>
+function authHeroHtml() {
+  return `<div class="auth-hero">
+      <img class="auth-logo" src="/icons/icon-192.png" alt="">
+      <h1>Famille</h1>
       <p class="sub">Qui doit faire quoi, avec des rappels<br>pour tout le monde. 🏠</p>
+    </div>`;
+}
+function passwordFieldHtml(id, autocomplete, placeholder) {
+  return `<div class="pw-wrap">
+      <input type="password" id="${id}" autocomplete="${autocomplete}" placeholder="${placeholder}">
+      <button type="button" class="pw-eye" data-eye="${id}" aria-label="Voir le mot de passe">👁️</button>
     </div>
+    <p class="field-error" id="${id}-err"></p>`;
+}
+function bindEyes() {
+  document.querySelectorAll('[data-eye]').forEach((b) => b.addEventListener('click', () => {
+    const input = document.getElementById(b.dataset.eye);
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    b.textContent = show ? '🙈' : '👁️';
+    input.focus();
+  }));
+}
+
+async function renderAuth() {
+  $app.innerHTML = `<div class="loading"><div class="spinner"></div>Chargement de l’appli famille…</div>`;
+  let hasUsers = true, bootstrapOk = true;
+  try { hasUsers = (await api('/api/bootstrap')).hasUsers; }
+  catch (_) { bootstrapOk = false; }
+
+  /* Premier lancement : aucun compte -> création admin, simple, sans code. */
+  if (bootstrapOk && !hasUsers) {
+    $app.innerHTML = `
+      ${authHeroHtml()}
+      ${msgHtml()}
+      <div class="card auth-card">
+        <div class="auth-title">Crée ton compte admin ⭐</div>
+        <p class="auth-sub">C’est la première fois : tu deviens l’<b>admin</b> de la famille. Tu ajouteras ensuite Maman, Yair, Ella… depuis l’onglet Famille.</p>
+        <form id="auth-form" novalidate>
+          <label for="f-name">Ton prénom</label>
+          <input type="text" id="f-name" autocomplete="name" placeholder="Ex. Yonathan">
+          <p class="field-error" id="f-name-err"></p>
+          <label for="f-username">Identifiant</label>
+          <input type="text" id="f-username" autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="Ex. papa">
+          <p class="hint">Simple, sans espaces. C’est ce que tu taperas pour te connecter.</p>
+          <p class="field-error" id="f-username-err"></p>
+          <label for="f-password">Mot de passe</label>
+          ${passwordFieldHtml('f-password', 'new-password', '4 caractères minimum')}
+          <div class="spacer"></div>
+          <button class="btn" type="submit" id="auth-submit">Créer mon compte</button>
+        </form>
+      </div>
+      ${installHelpHtml()}`;
+    bindEyes();
+    document.getElementById('f-name').focus();
+    document.getElementById('auth-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(true, true); });
+    bindInstallBtn();
+    return;
+  }
+
+  /* Comptes existants : deux onglets clairs, un seul formulaire à la fois. */
+  const register = authMode === 'register';
+  $app.innerHTML = `
+    ${authHeroHtml()}
     ${msgHtml()}
-    <div class="card">
-      <h2 style="margin-top:0">${hasUsers ? 'Se connecter' : 'Créer le compte famille'}</h2>
-      ${hasUsers ? '' : '<p class="small-note">Tu seras le premier <b>admin</b> (Papa). Tu pourras ensuite ajouter Maman, Yair, Ella…</p>'}
-      <form id="auth-form">
-        ${hasUsers ? '' : '<label>Ton prénom</label><input type="text" id="f-name" autocomplete="name" placeholder="Ex. Yonathan" required>'}
-        <label>Identifiant</label>
-        <input type="text" id="f-username" autocomplete="username" autocapitalize="none" placeholder="Ex. papa" required>
-        <label>Mot de passe</label>
-        <input type="password" id="f-password" autocomplete="${hasUsers ? 'current-password' : 'new-password'}" required>
-        ${hasUsers ? '<p class="small-note">Pas encore de compte ? Demande à un admin de te créer un compte, ou inscris-toi avec le code famille ci-dessous.</p><label>Code famille (inscription seulement)</label><input type="text" id="f-invite" autocapitalize="characters" placeholder="Si tu t’inscris">' : ''}
-        ${hasUsers ? '<label>Ton prénom (inscription seulement)</label><input type="text" id="f-name" autocomplete="name" placeholder="Si tu t’inscris">' : ''}
-        <div style="height:16px"></div>
-        <button class="btn" type="submit">${hasUsers ? 'Se connecter' : 'Créer mon compte admin'}</button>
-        ${hasUsers ? '<div style="height:10px"></div><button class="btn secondary" type="button" id="register-btn">S’inscrire avec le code famille</button>' : ''}
+    <div class="card auth-card">
+      <div class="seg-auth" role="tablist">
+        <button type="button" data-auth="login" class="${register ? '' : 'on'}">Se connecter</button>
+        <button type="button" data-auth="register" class="${register ? 'on' : ''}">S’inscrire</button>
+      </div>
+      ${register
+        ? `<div class="auth-title">Rejoindre la famille</div>
+           <p class="auth-sub">Il te faut le <b>code famille</b> donné par un admin (Papa ou Maman).</p>`
+        : `<div class="auth-title">Bon retour 👋</div>
+           <p class="auth-sub">Connecte-toi avec ton identifiant et ton mot de passe.</p>`}
+      <form id="auth-form" novalidate>
+        ${register ? `<label for="f-name">Ton prénom</label>
+          <input type="text" id="f-name" autocomplete="name" placeholder="Ex. Yair">
+          <p class="field-error" id="f-name-err"></p>` : ''}
+        <label for="f-username">Identifiant</label>
+        <input type="text" id="f-username" autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="Ex. papa">
+        <p class="field-error" id="f-username-err"></p>
+        <label for="f-password">Mot de passe</label>
+        ${passwordFieldHtml('f-password', register ? 'new-password' : 'current-password', register ? '4 caractères minimum' : 'Ton mot de passe')}
+        ${register ? `<label for="f-invite">Code famille</label>
+          <input type="text" id="f-invite" autocapitalize="characters" autocorrect="off" placeholder="Le code donné par un admin">
+          <p class="field-error" id="f-invite-err"></p>` : ''}
+        <div class="spacer"></div>
+        <button class="btn" type="submit" id="auth-submit">${register ? 'Créer mon compte' : 'Se connecter'}</button>
       </form>
+      <p class="auth-foot">${register
+        ? 'Tu as déjà un compte ? <button type="button" data-auth="login">Se connecter</button>'
+        : 'Pas encore de compte ? <button type="button" data-auth="register">S’inscrire avec le code famille</button>'}</p>
     </div>
     ${installHelpHtml()}`;
-  const submit = async (register) => {
-    try {
-      const body = {
-        name: document.getElementById('f-name')?.value || '',
-        username: document.getElementById('f-username').value,
-        password: document.getElementById('f-password').value,
-        inviteCode: document.getElementById('f-invite')?.value || '',
-      };
-      const data = await api(register || !hasUsers ? '/api/register' : '/api/login', { method: 'POST', body });
-      token = data.token; localStorage.setItem('famille-token', token);
-      setMsg('ok', `Bienvenue ${data.user.name} ! 🎉`);
-      await loadAll();
-    } catch (err) { setMsg('err', err.message); renderAuth(); }
-  };
-  document.getElementById('auth-form').addEventListener('submit', (e) => { e.preventDefault(); submit(false); });
-  document.getElementById('register-btn')?.addEventListener('click', () => submit(true));
+  bindEyes();
+  document.querySelectorAll('[data-auth]').forEach((b) => b.addEventListener('click', () => {
+    authMode = b.dataset.auth; setMsg(null); renderAuth();
+  }));
+  document.getElementById('auth-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(register, false); });
+  bindInstallBtn();
+}
+
+async function submitAuth(register, firstAdmin) {
+  const ids = ['f-name', 'f-username', 'f-password', 'f-invite'].filter((id) => document.getElementById(id));
+  clearFieldErrors(ids);
+  setMsg(null);
+  const name = document.getElementById('f-name')?.value.trim() || '';
+  const username = document.getElementById('f-username').value.trim().toLowerCase();
+  const password = document.getElementById('f-password').value;
+  const inviteCode = document.getElementById('f-invite')?.value.trim() || '';
+
+  /* Validation avant envoi, message sous le champ concerné. */
+  if (register && !name) return fieldError('f-name', 'Écris ton prénom.');
+  if (!username) return fieldError('f-username', 'Écris ton identifiant.');
+  if (/\s/.test(username)) return fieldError('f-username', 'L’identifiant ne doit pas contenir d’espace. Ex. papa');
+  if (!password) return fieldError('f-password', 'Écris ton mot de passe.');
+  if (register && password.length < 4) return fieldError('f-password', 'Mot de passe trop court : 4 caractères minimum.');
+  if (register && !firstAdmin && !inviteCode) return fieldError('f-invite', 'Écris le code famille donné par un admin.');
+
+  const btn = document.getElementById('auth-submit');
+  setBusy(btn, true, register ? 'Création du compte…' : 'Connexion…');
+  try {
+    const data = await api(register ? '/api/register' : '/api/login', {
+      method: 'POST',
+      body: register ? { name, username, password, inviteCode } : { username, password },
+    });
+    token = data.token; localStorage.setItem('famille-token', token);
+    setMsg('ok', register
+      ? `🎉 Compte créé, bienvenue ${data.user.name} !${firstAdmin ? ' Tu es admin : ajoute la famille dans l’onglet Famille.' : ''}`
+      : `Bienvenue ${data.user.name} ! 🎉`);
+    await loadAll();
+  } catch (err) {
+    setBusy(btn, false);
+    /* Erreur claire, formulaire conservé tel quel. */
+    let text = err.message;
+    if (!register && /incorrect/i.test(text)) {
+      text = 'Identifiant ou mot de passe incorrect. Vérifie-les, ou si tu n’as pas encore de compte, appuie sur « S’inscrire » en haut.';
+    }
+    if (register && /code/i.test(text)) {
+      fieldError('f-invite', 'Code famille incorrect. Demande le bon code à un admin (Papa ou Maman).');
+      return;
+    }
+    if (register && /déjà pris/i.test(text)) {
+      fieldError('f-username', 'Cet identifiant est déjà pris. Choisis-en un autre, ou connecte-toi si c’est ton compte.');
+      return;
+    }
+    const msg = document.createElement('div');
+    msg.className = 'msg err'; msg.setAttribute('role', 'alert'); msg.textContent = text;
+    document.querySelector('.auth-card').before(msg);
+    msg.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
 }
 
 function installHelpHtml() {
@@ -91,8 +229,11 @@ function installHelpHtml() {
       <p class="small-note">Sur iPhone, les notifications ne marchent que depuis l’icône ajoutée à l’écran d’accueil (iOS 16.4 ou plus récent).</p></div>`;
   }
   return `<div class="card"><h3 style="margin-top:0">📱 Installer sur le téléphone</h3>
-    ${deferredInstall ? '<button class="btn secondary" id="install-btn">Installer l’appli</button><div style="height:10px"></div>' : ''}
+    ${deferredInstall ? '<button class="btn secondary" id="install-btn">Installer l’appli</button><div class="spacer"></div>' : ''}
     <p class="small-note">Sur Android : menu <b>⋮</b> de Chrome → <b>« Installer l’application »</b> ou « Ajouter à l’écran d’accueil ». Ensuite ouvre l’appli depuis son icône et active les notifications dans l’onglet Famille.</p></div>`;
+}
+function bindInstallBtn() {
+  document.getElementById('install-btn')?.addEventListener('click', () => deferredInstall?.prompt());
 }
 
 /* ---------------- Données ---------------- */
@@ -119,8 +260,10 @@ function render() {
   $app.innerHTML = `
     <header class="top">
       <div><h1>Famille 🏠</h1><p class="sub">Qui doit faire quoi, et quand.</p></div>
-      <div style="text-align:center">${avatar(me)}<div class="small-note" style="font-weight:700;color:var(--ink)">${esc(me.name)}</div>
-      <span class="badge ${isAdmin() ? '' : 'normal'}">${isAdmin() ? '★ Admin' : 'Normal'}</span></div>
+      <div class="me-chip">${avatar(me)}
+        <div><div class="me-name">${esc(me.name)}</div>
+        <span class="badge ${isAdmin() ? '' : 'normal'}">${isAdmin() ? '★ Admin' : 'Normal'}</span></div>
+      </div>
     </header>
     ${msgHtml()}
     <main id="tab-content"></main>
@@ -130,8 +273,7 @@ function render() {
       <button data-tab="famille" class="${tab === 'famille' ? 'on' : ''}"><span class="ico">👨‍👩‍👧‍👦</span>Famille</button>
     </div></nav>`;
   document.querySelectorAll('nav.tabs button').forEach((b) =>
-    b.addEventListener('click', () => { tab = b.dataset.tab; setMsg(null); render(); }));
-  document.getElementById('install-btn')?.addEventListener('click', () => deferredInstall?.prompt());
+    b.addEventListener('click', () => { tab = b.dataset.tab; setMsg(null); render(); window.scrollTo(0, 0); }));
   if (tab === 'taches') renderTasks();
   else if (tab === 'ajouter') renderAdd();
   else renderFamily();
@@ -150,34 +292,38 @@ const REMINDER_LABELS = { veille: '🌙 Veille 20h', matin: '☀️ Matin 7h', h
 function renderTasks() {
   const el = document.getElementById('tab-content');
   const visible = tasks.filter((t) => filterUser === 'all' || t.assigneeIds.includes(filterUser));
+  const todo = visible.filter((t) => !t.done).length;
   el.innerHTML = `
+    <h2>Les tâches ${visible.length ? `<span class="badge">${todo} à faire</span>` : ''}</h2>
     <div class="chips">
       <button class="chip ${filterUser === 'all' ? 'on' : ''}" data-filter="all">👨‍👩‍👧‍👦 Tous</button>
       ${users.map((u) => `<button class="chip ${filterUser === u.id ? 'on' : ''}" data-filter="${u.id}">${avatar(u, true)} ${esc(u.name)}</button>`).join('')}
     </div>
-    ${visible.length === 0 ? '<div class="empty">Rien ici pour le moment. 🎉<br>Ajoute une tâche avec l’onglet <b>Ajouter</b>.</div>' : ''}
+    ${visible.length === 0 ? '<div class="empty"><span class="big">🎉</span>Rien ici pour le moment.<br>Ajoute une tâche avec l’onglet <b>Ajouter</b> en bas.</div>' : ''}
     ${visible.map((t) => {
       const names = t.assigneeIds.map((id) => userById(id)?.name).filter(Boolean).join(', ');
       const reminders = (t.reminders || []).map((r) => REMINDER_LABELS[r.kind] || '🔔').join(' · ');
       return `<div class="card task ${t.done ? 'done' : ''}">
-        <button class="donebox ${t.done ? 'on' : ''}" data-done="${t.id}" title="Marquer fait">${t.done ? '✓' : ''}</button>
+        <button class="donebox ${t.done ? 'on' : ''}" data-done="${t.id}" title="Marquer fait" aria-label="Marquer fait">${t.done ? '✓' : ''}</button>
         <div style="flex:1;min-width:0">
           <div class="title">${esc(t.title)}</div>
           <div class="meta">👤 ${esc(names)}<br>📅 ${esc(dayLabel(t.dueAt))}${reminders ? `<br>🔔 ${esc(reminders)}` : ''}
           ${t.done && t.doneBy ? `<br>✅ Fait par ${esc(userById(t.doneBy)?.name || '')}` : ''}</div>
         </div>
-        ${isAdmin() ? `<button class="iconbtn" data-delete="${t.id}" title="Supprimer">🗑️</button>` : ''}
+        ${isAdmin() ? `<button class="iconbtn" data-delete="${t.id}" title="Supprimer" aria-label="Supprimer">🗑️</button>` : ''}
       </div>`;
     }).join('')}
-    ${!isAdmin() ? '<div class="msg info">Tu peux cocher tes tâches « fait ». Seuls les admins (Papa et Maman) peuvent supprimer une tâche.</div>' : ''}`;
+    ${!isAdmin() ? '<div class="msg info">Tu peux cocher tes tâches « fait » avec le rond à gauche. Seuls les admins (Papa et Maman) peuvent supprimer une tâche.</div>' : ''}`;
   el.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => { filterUser = b.dataset.filter; render(); }));
   el.querySelectorAll('[data-done]').forEach((b) => b.addEventListener('click', async () => {
     const t = tasks.find((x) => x.id === b.dataset.done);
+    b.disabled = true;
     try { await api('/api/tasks/' + t.id, { method: 'PATCH', body: { done: !t.done } }); await refresh(); render(); }
     catch (err) { setMsg('err', err.message); render(); }
   }));
   el.querySelectorAll('[data-delete]').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm('Supprimer cette tâche ?')) return;
+    b.disabled = true;
     try { await api('/api/tasks/' + b.dataset.delete, { method: 'DELETE' }); await refresh(); setMsg('ok', 'Tâche supprimée.'); render(); }
     catch (err) { setMsg('err', err.message); render(); }
   }));
@@ -191,26 +337,29 @@ function renderAdd() {
   el.innerHTML = `
     <h2>Nouvelle tâche</h2>
     <div class="card">
-      <label style="margin-top:0">Quoi faire ?</label>
+      <label for="t-title" style="margin-top:0">Quoi faire ?</label>
       <div class="title-row">
         <input type="text" id="t-title" placeholder="Ex. Devoirs de maths, sortir les poubelles…">
-        <button class="mic" id="mic-btn" title="Dicter la tâche">🎙️</button>
+        <button class="mic" id="mic-btn" title="Dicter la tâche" aria-label="Dicter la tâche">🎙️</button>
       </div>
+      <p class="field-error" id="t-title-err"></p>
       <p class="small-note" id="voice-note"></p>
       <label>Pour qui ?</label>
       <div class="chips" id="assignees">
         <button type="button" class="chip" id="all-family">👨‍👩‍👧‍👦 Toute la famille</button>
         ${users.map((u) => `<button type="button" class="chip" data-user="${u.id}">${avatar(u, true)} ${esc(u.name)}</button>`).join('')}
       </div>
-      <label>Quand ?</label>
+      <p class="field-error" id="assignees-err"></p>
+      <label for="t-due">Quand ?</label>
       <input type="datetime-local" id="t-due" value="${local}">
+      <p class="field-error" id="t-due-err"></p>
       <label>Rappels (coche-en plusieurs si tu veux)</label>
       <label class="checkline on"><input type="checkbox" id="r-veille" checked> 🌙 La veille au soir · 20h</label>
       <label class="checkline on"><input type="checkbox" id="r-matin" checked> ☀️ Le matin même · 7h</label>
       <label class="checkline"><input type="checkbox" id="r-heure"> ⏰ 1 heure avant</label>
-      <div style="height:14px"></div>
+      <div class="spacer"></div>
       <button class="btn" id="add-btn">➕ Ajouter la tâche</button>
-      <p class="small-note">Les destinataires reçoivent une notification tout de suite, puis les rappels cochés.</p>
+      <p class="small-note" style="text-align:center">Les destinataires reçoivent une notification tout de suite, puis les rappels cochés.</p>
     </div>`;
   const selected = new Set();
   let allFamily = false;
@@ -250,12 +399,19 @@ function renderAdd() {
     rec.start();
   });
 
-  document.getElementById('add-btn').addEventListener('click', async () => {
+  document.getElementById('add-btn').addEventListener('click', async (e) => {
+    clearFieldErrors(['t-title', 't-due']);
+    document.getElementById('assignees-err').classList.remove('show');
     const title = document.getElementById('t-title').value.trim();
     const due = new Date(document.getElementById('t-due').value);
-    if (!title) { setMsg('err', 'Écris ou dicte la tâche d’abord.'); return render(); }
-    if (isNaN(due)) { setMsg('err', 'Choisis une date et une heure.'); return render(); }
-    if (!allFamily && selected.size === 0) { setMsg('err', 'Choisis pour qui est la tâche (une personne, plusieurs, ou toute la famille).'); return render(); }
+    if (!title) return fieldError('t-title', 'Écris ou dicte la tâche d’abord.');
+    if (!allFamily && selected.size === 0) {
+      const err = document.getElementById('assignees-err');
+      err.textContent = 'Choisis pour qui est la tâche : une personne, plusieurs, ou toute la famille.';
+      err.classList.add('show'); err.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (isNaN(due)) return fieldError('t-due', 'Choisis une date et une heure.');
     const reminders = [];
     if (document.getElementById('r-veille').checked) {
       const d = new Date(due); d.setDate(d.getDate() - 1); d.setHours(20, 0, 0, 0);
@@ -268,6 +424,8 @@ function renderAdd() {
     if (document.getElementById('r-heure').checked) {
       reminders.push({ kind: 'heure', at: due.getTime() - 3600000 });
     }
+    const btn = e.currentTarget;
+    setBusy(btn, true, 'Ajout en cours…');
     try {
       const data = await api('/api/tasks', {
         method: 'POST',
@@ -276,8 +434,13 @@ function renderAdd() {
       await refresh();
       tab = 'taches';
       setMsg('ok', `✅ Tâche ajoutée${data.pushed ? `, notification envoyée (${data.pushed} appareil${data.pushed > 1 ? 's' : ''})` : ''}.`);
-      render();
-    } catch (err) { setMsg('err', err.message); render(); }
+      render(); window.scrollTo(0, 0);
+    } catch (err) {
+      setBusy(btn, false);
+      const msg = document.createElement('div');
+      msg.className = 'msg err'; msg.textContent = err.message;
+      el.prepend(msg); msg.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
   });
 }
 
@@ -293,21 +456,24 @@ function renderFamily() {
       ${isAdmin() ? `<div class="seg">
         <button data-role="${u.id}:admin" class="${u.role === 'admin' ? 'on' : ''}">★ Admin</button>
         <button data-role="${u.id}:normal" class="${u.role === 'normal' ? 'on' : ''}">Normal</button></div>
-        ${u.id !== me.id ? `<button class="iconbtn" data-remove="${u.id}" title="Retirer">🗑️</button>` : ''}`
+        ${u.id !== me.id ? `<button class="iconbtn" data-remove="${u.id}" title="Retirer" aria-label="Retirer">🗑️</button>` : ''}`
       : `<span class="badge ${u.role === 'admin' ? '' : 'normal'}">${u.role === 'admin' ? '★ Admin' : 'Normal'}</span>`}
     </div>`).join('')}
     ${isAdmin() ? `
     <div class="card">
       <h3 style="margin-top:0">➕ Ajouter un membre</h3>
       <p class="small-note">Crée le compte pour Maman, Yair ou Ella, puis donne-lui son identifiant et son mot de passe.</p>
-      <label>Prénom</label><input type="text" id="m-name" placeholder="Ex. Yair">
-      <label>Identifiant</label><input type="text" id="m-username" autocapitalize="none" placeholder="Ex. yair">
-      <label>Mot de passe</label><input type="text" id="m-password" placeholder="Simple à retenir pour lui/elle">
-      <label>Rôle</label>
+      <label for="m-name">Prénom</label><input type="text" id="m-name" placeholder="Ex. Yair">
+      <p class="field-error" id="m-name-err"></p>
+      <label for="m-username">Identifiant</label><input type="text" id="m-username" autocapitalize="none" autocorrect="off" placeholder="Ex. yair">
+      <p class="field-error" id="m-username-err"></p>
+      <label for="m-password">Mot de passe</label>
+      ${passwordFieldHtml('m-password', 'new-password', 'Simple à retenir pour lui/elle')}
+      <label for="m-role">Rôle</label>
       <select id="m-role"><option value="normal">Normal (enfant)</option><option value="admin">★ Admin (parent)</option></select>
-      <div style="height:14px"></div>
+      <div class="spacer"></div>
       <button class="btn" id="add-member">Ajouter le membre</button>
-      ${inviteCode ? `<p class="small-note" style="margin-top:14px">Ou inscription libre avec le code famille : <code>${esc(inviteCode)}</code></p>` : ''}
+      ${inviteCode ? `<p class="small-note" style="margin-top:16px;text-align:center">Ou inscription libre avec le code famille : <code>${esc(inviteCode)}</code></p>` : ''}
     </div>` : '<div class="msg info">Seuls les admins peuvent ajouter des membres ou changer les rôles.</div>'}
     <div class="card">
       <h3 style="margin-top:0">🔔 Notifications sur cet appareil</h3>
@@ -318,7 +484,7 @@ function renderFamily() {
     </div>
     ${installHelpHtml()}
     <button class="btn ghost" id="logout">Se déconnecter (${esc(me.name)})</button>`;
-  document.getElementById('install-btn')?.addEventListener('click', () => deferredInstall?.prompt());
+  bindEyes(); bindInstallBtn();
   el.querySelectorAll('[data-role]').forEach((b) => b.addEventListener('click', async () => {
     const [id, role] = b.dataset.role.split(':');
     try { await api('/api/users/' + id, { method: 'PATCH', body: { role } }); await refresh(); render(); }
@@ -329,27 +495,40 @@ function renderFamily() {
     try { await api('/api/users/' + b.dataset.remove, { method: 'DELETE' }); await refresh(); render(); }
     catch (err) { setMsg('err', err.message); render(); }
   }));
-  document.getElementById('add-member')?.addEventListener('click', async () => {
+  document.getElementById('add-member')?.addEventListener('click', async (e) => {
+    clearFieldErrors(['m-name', 'm-username', 'm-password']);
+    const name = document.getElementById('m-name').value.trim();
+    const username = document.getElementById('m-username').value.trim().toLowerCase();
+    const password = document.getElementById('m-password').value;
+    if (!name) return fieldError('m-name', 'Écris son prénom.');
+    if (!username) return fieldError('m-username', 'Écris un identifiant, ex. yair.');
+    if (/\s/.test(username)) return fieldError('m-username', 'Pas d’espace dans l’identifiant.');
+    if (password.length < 4) return fieldError('m-password', 'Mot de passe : 4 caractères minimum.');
+    const btn = e.currentTarget;
+    setBusy(btn, true, 'Ajout en cours…');
     try {
       await api('/api/users', {
         method: 'POST',
-        body: {
-          name: document.getElementById('m-name').value,
-          username: document.getElementById('m-username').value,
-          password: document.getElementById('m-password').value,
-          role: document.getElementById('m-role').value,
-        },
+        body: { name, username, password, role: document.getElementById('m-role').value },
       });
-      await refresh(); setMsg('ok', '✅ Membre ajouté. Donne-lui son identifiant et son mot de passe.'); render();
-    } catch (err) { setMsg('err', err.message); render(); }
+      await refresh(); setMsg('ok', `✅ ${name} ajouté(e). Donne-lui son identifiant « ${username} » et son mot de passe.`); render();
+    } catch (err) {
+      setBusy(btn, false);
+      if (/déjà pris/i.test(err.message)) return fieldError('m-username', 'Cet identifiant est déjà pris.');
+      const msg = document.createElement('div');
+      msg.className = 'msg err'; msg.textContent = err.message;
+      el.prepend(msg); msg.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
   });
   document.getElementById('logout').addEventListener('click', async () => {
     try { await api('/api/logout', { method: 'POST', body: {} }); } catch (_) {}
-    token = ''; localStorage.removeItem('famille-token'); me = null; setMsg(null); renderAuth();
+    token = ''; localStorage.removeItem('famille-token'); me = null; authMode = 'login'; setMsg(null); renderAuth();
   });
   updatePushStatus();
   document.getElementById('push-btn').addEventListener('click', enablePush);
-  document.getElementById('push-test').addEventListener('click', async () => {
+  document.getElementById('push-test').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    setBusy(btn, true, 'Envoi du test…');
     try {
       const data = await api('/api/push/test', { method: 'POST', body: {} });
       setMsg(data.sent ? 'ok' : 'warn', data.sent
@@ -383,7 +562,9 @@ async function updatePushStatus() {
       ? '🔕 Notifications refusées dans les réglages du navigateur/téléphone. Autorise-les pour ce site, puis réessaie.'
       : 'Pas encore activées sur cet appareil. Appuie sur le bouton ci-dessous.');
 }
-async function enablePush() {
+async function enablePush(e) {
+  const btn = e?.currentTarget;
+  setBusy(btn, true, 'Activation…');
   try {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
       setMsg('warn', isIOS && !isStandalone
