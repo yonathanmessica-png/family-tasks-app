@@ -184,6 +184,7 @@ bdi{unicode-bidi:isolate}
 
 /* ---------- Ajouter : sections calmes ---------- */
 .form-section{padding:18px 16px}
+.form-title{margin-bottom:12px}
 .section-head{display:flex;align-items:center;gap:10px;margin-bottom:2px}
 .section-num{width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;
   font-weight:700;font-size:15px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}

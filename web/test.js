@@ -893,6 +893,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('contrôles : créateur supprime le sien', examDelOwn.status === 200);
     const examDelAdmin = await req('/api/exams/' + exam1.json.exam.id, { method: 'DELETE', token: adminToken });
     check('contrôles : admin supprime', examDelAdmin.status === 200);
+    check('app.js : Contrôles liste d’abord, formulaire d’ajout en dessous FR/HE',
+      appJs.text.indexOf('${upcoming.map(examCardHtml).join') < appJs.text.indexOf('id="exam-form"')
+      && appJs.text.includes("examAddTitle: 'Ajouter un contrôle'")
+      && appJs.text.includes("examAddTitle: 'הוספת מבחן'")
+      && appJs.text.includes("examEditTitle: 'Modifier le contrôle'")
+      && appJs.text.includes("getElementById('exam-form')?.scrollIntoView"));
     check('app.js : onglet Contrôles/מבחנים FR/HE + chips matières + badge 7 jours',
       (appJs.text.match(/tabExams:/g) || []).length === 2
       && (appJs.text.match(/examsTitle:/g) || []).length === 2

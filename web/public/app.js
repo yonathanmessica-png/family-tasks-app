@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-43';
+const APP_VERSION = '2026-12-26-44';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -53,6 +53,7 @@ const STR = {
     admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille', tabProfile: 'Paramètres', profileTitle: 'Paramètres', photoAdd: '📷 Ajouter une photo', photoChange: '📷 Changer la photo', photoRemove: 'Retirer la photo', photoSaved: 'Photo de profil enregistrée.', photoRemoved: 'Photo retirée.', photoError: 'Impossible de lire cette image.', tabCalendar: 'Calendrier', calendarTitle: 'Calendrier',
     tabShopping: 'Courses', shoppingTitle: 'Liste de courses', shopAdd: 'Ajouter à la liste',
     tabExams: 'Contrôles', examsTitle: 'Contrôles et devoirs importants',
+    examAddTitle: 'Ajouter un contrôle', examEditTitle: 'Modifier le contrôle',
     examTypeExam: 'Contrôle', examTypeHomework: 'Devoir important',
     examChild: 'Pour qui ?', examSubject: 'Matière', examSubjectEx: 'Ex. Maths, Anglais, Mikra…',
     examDay: 'Quel jour ?', examTime: 'Heure (optionnel)',
@@ -211,6 +212,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה', tabProfile: 'הגדרות', profileTitle: 'הגדרות', photoAdd: '📷 הוסף תמונה', photoChange: '📷 החלף תמונה', photoRemove: 'הסר תמונה', photoSaved: 'תמונת הפרופיל נשמרה.', photoRemoved: 'התמונה הוסרה.', photoError: 'אי אפשר לקרוא את התמונה הזו.', tabCalendar: 'לוח שנה', calendarTitle: 'לוח שנה',
     tabShopping: 'קניות', shoppingTitle: 'רשימת קניות', shopAdd: 'הוסף לרשימה',
     tabExams: 'מבחנים', examsTitle: 'מבחנים / עבודת בית להגשה',
+    examAddTitle: 'הוספת מבחן', examEditTitle: 'עריכת מבחן',
     examTypeExam: 'מבחן', examTypeHomework: 'עבודת בית להגשה',
     examChild: 'עבור מי?', examSubject: 'מקצוע', examSubjectEx: 'לדוגמה מתמטיקה, אנגלית, מקרא…',
     examDay: 'באיזה יום?', examTime: 'שעה (לא חובה)',
@@ -1300,8 +1302,11 @@ function renderExams() {
   const todayStr = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   el.innerHTML = `
     <h2>${t('examsTitle')} ${upcoming7 ? `<span class="badge">${t('examUpcomingBadge', { n: upcoming7 })}</span>` : ''}</h2>
-    <div class="card form-section">
-      <label>${t('secWhat')}</label>
+    ${upcoming.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('examEmptyTitle')}</span></div>` : ''}
+    ${upcoming.map(examCardHtml).join('')}
+    ${past.length ? `<h3 class="shop-store-title">${esc(t('examPastTitle'))}</h3>${past.map(examCardHtml).join('')}` : ''}
+    <div class="card form-section" id="exam-form">
+      <h3 class="form-title">${esc(editing ? t('examEditTitle') : t('examAddTitle'))}</h3>
       <div class="seg-auth" role="group">
         <button type="button" data-exam-type="exam" class="${!editing || editing.type === 'exam' ? 'on' : ''}">${esc(t('examTypeExam'))}</button>
         <button type="button" data-exam-type="homework" class="${editing && editing.type === 'homework' ? 'on' : ''}">${esc(t('examTypeHomework'))}</button>
@@ -1334,9 +1339,7 @@ function renderExams() {
       <button type="button" class="btn" id="exam-submit">${icon('book')}${esc(editing ? t('examSave') : t('examAdd'))}</button>
       ${editing ? `<button type="button" class="btn ghost" id="exam-cancel">${esc(t('cancel'))}</button>` : ''}
     </div>
-    ${upcoming.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('examEmptyTitle')}</span></div>` : ''}
-    ${upcoming.map(examCardHtml).join('')}
-    ${past.length ? `<h3 class="shop-store-title">${esc(t('examPastTitle'))}</h3>${past.map(examCardHtml).join('')}` : ''}`;
+`;
   let examType = editing ? editing.type : 'exam';
   let examChild = selectedChild;
   el.querySelectorAll('[data-exam-type]').forEach((b) => b.addEventListener('click', () => {
@@ -1379,7 +1382,7 @@ function renderExams() {
   if (cancelBtn) cancelBtn.addEventListener('click', () => { editingExam = null; setMsg(null); render(); });
   el.querySelectorAll('[data-exam-edit]').forEach((b) => b.addEventListener('click', () => {
     editingExam = exams.find((x) => x.id === b.dataset.examEdit) || null;
-    setMsg(null); render(); window.scrollTo(0, 0);
+    setMsg(null); render(); document.getElementById('exam-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
   el.querySelectorAll('[data-exam-delete]').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm(t('examConfirmDelete'))) return;
