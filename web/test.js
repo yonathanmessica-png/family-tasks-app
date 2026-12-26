@@ -837,6 +837,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const examBad = await req('/api/exams', { method: 'POST', token: adminToken,
       body: { type: 'exam', childId: ellaId, subject: '', date: '2026-12-28' } });
     check('contrôles : matière vide refusée (juste jour + matière, les deux requis)', examBad.status === 400);
+    const examForParent = await req('/api/exams', { method: 'POST', token: adminToken,
+      body: { type: 'exam', childId: admin.json.user.id, subject: 'Maths', date: '2026-12-28' } });
+    check('contrôles : jamais pour un parent/admin (création refusée)', examForParent.status === 400, JSON.stringify(examForParent.json));
+    const examPatchParent = await req('/api/exams/' + exam1.json.exam.id,
+      { method: 'PATCH', token: adminToken, body: { childId: admin.json.user.id } });
+    check('contrôles : jamais pour un parent/admin (modification refusée)', examPatchParent.status === 400);
+    check('app.js : pour qui contrôles = enfants non-admin seulement (pas Yonathan/Deborah)',
+      appJs.text.includes("users.filter((u) => u.role !== 'admin')"));
     const examDelOther = await req('/api/exams/' + exam1.json.exam.id, { method: 'DELETE', token: ellaShopToken });
     check('contrôles : Ella ne peut pas supprimer celui créé par admin', examDelOther.status === 403);
     const examDelOwn = await req('/api/exams/' + examOwn.json.exam.id, { method: 'DELETE', token: yairToken });

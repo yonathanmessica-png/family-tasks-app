@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-32';
+const APP_VERSION = '2026-12-26-33';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) pour que
@@ -1238,8 +1238,10 @@ function renderExams() {
   const upcoming = exams.filter((e) => examDayDiff(e) >= 0);
   const past = exams.filter((e) => examDayDiff(e) < 0).reverse();
   const upcoming7 = examsUpcoming7();
-  const childOptions = isAdmin() ? users : users.filter((u) => u.id === me.id);
-  const selectedChild = editing ? editing.childId : (childOptions.find((u) => u.id === me.id)?.id || childOptions[0]?.id);
+  /* Contrôles : jamais pour les parents. Admin choisit parmi les
+     enfants (membres non-admin : Yair, Ella) ; un enfant, lui-même. */
+  const childOptions = isAdmin() ? users.filter((u) => u.role !== 'admin') : users.filter((u) => u.id === me.id);
+  const selectedChild = (editing && childOptions.some((u) => u.id === editing.childId)) ? editing.childId : (childOptions.find((u) => u.id === me.id)?.id || childOptions[0]?.id);
   const todayStr = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   el.innerHTML = `
     <h2>${t('examsTitle')} ${upcoming7 ? `<span class="badge">${t('examUpcomingBadge', { n: upcoming7 })}</span>` : ''}</h2>

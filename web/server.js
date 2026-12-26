@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-32';
+const APP_VERSION = '2026-12-26-33';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -272,6 +272,7 @@ const STR = {
     examFields: 'Type, enfant, matière et jour requis.', examNotFound: 'Contrôle introuvable.',
     cantEditExam: 'Tu ne peux modifier que tes propres contrôles. Demande à un admin pour celui-ci.',
     cantAddExamForOther: 'Tu peux ajouter un contrôle seulement pour toi.',
+    examForChildOnly: 'Un contrôle est pour un enfant (Yair ou Ella), jamais pour un parent.',
     examTitle: 'HomeFlow — Contrôles',
     examTypeNames: { exam: 'Contrôle', homework: 'Devoir important' },
     examReminderBody: (type, subject, name, when, days) => `${type} de ${subject} pour ${name} — ${when}${days}. Commence à réviser !`,
@@ -310,6 +311,7 @@ const STR = {
     examFields: 'צריך סוג, ילד, מקצוע ויום.', examNotFound: 'המבחן לא נמצא.',
     cantEditExam: 'אפשר לערוך רק מבחנים שיצרת. בקש ממנהל לערוך את זה.',
     cantAddExamForOther: 'אפשר להוסיף מבחן רק לעצמך.',
+    examForChildOnly: 'מבחן הוא לילד (יאיר או אלה), אף פעם לא להורה.',
     examTitle: 'HomeFlow — מבחנים',
     examTypeNames: { exam: 'מבחן', homework: 'שיעורי בית חשובים' },
     examReminderBody: (type, subject, name, when, days) => `${type} ב${subject} עבור ${name} — ${when}${days}. התחל/י ללמוד!`,
@@ -1623,6 +1625,7 @@ async function api(req, res, url) {
       return errJson(res, 400, lang, 'examFields');
     }
     if (!isAdmin(me) && childId !== me.id) return errJson(res, 403, lang, 'cantAddExamForOther');
+    if (db.users.find((u) => u.id === childId)?.role === 'admin') return errJson(res, 400, lang, 'examForChildOnly');
     const subjectLang = normLang(me.language);
     const localized = await localizedSubject(subject, subjectLang);
     const exam = {
@@ -1669,6 +1672,7 @@ async function api(req, res, url) {
       return errJson(res, 400, lang, 'examFields');
     }
     if (!isAdmin(me) && childId !== me.id) return errJson(res, 403, lang, 'cantAddExamForOther');
+    if (db.users.find((u) => u.id === childId)?.role === 'admin') return errJson(res, 400, lang, 'examForChildOnly');
     if (subject !== exam.subject) {
       const subjectLang = normLang(me.language);
       const localized = await localizedSubject(subject, subjectLang);
