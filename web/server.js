@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-27-113';
+const APP_VERSION = '2026-12-27-114';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -355,6 +355,17 @@ function isExamChild(u) {
   if (['יונתן','דבורה'].includes(u.nameHe) || ['יונתן','דבורה'].includes(u.name)) return false;
   return names.some((n) => ['yair','ella'].includes(n)) || ['יאיר','אלה'].includes(u.nameHe) || ['יאיר','אלה'].includes(u.name);
 }
+/* Localisation famille (יונתן 2026-12-27 19:08) : Ella/Yair peuvent
+   demander la position de Papa/Maman, et inversement. Pas de suivi
+   permanent, pas d'historique : seule la dernière position partagée
+   par chacun est gardée, visible seulement par l'autre génération
+   (+ soi-même). לירוי et les autres membres sont hors de ce cercle. */
+const isLocationChild = (u) => isExamChild(u);
+const isLocationParent = (u) => !!u && !isExamChild(u) && isParent(u);
+const canRequestLocation = (from, to) => !!from && !!to && from.id !== to.id
+  && ((isLocationParent(from) && isLocationChild(to))
+    || (isLocationChild(from) && isLocationParent(to)));
+
 /* Messages serveur / notifications dans la langue du destinataire. */
 const STR = {
   fr: {
@@ -393,13 +404,11 @@ const STR = {
     adminClearShopping: 'Seuls les admins peuvent vider les articles achetés.',
     photoInvalid: 'Photo invalide ou trop lourde. Choisis une autre image.',
     cantPhoto: 'Tu ne peux changer que ta propre photo de profil.',
-    locAdminOnly: 'Seuls les admins peuvent demander une position.',
-    locChildOnly: 'Seuls Ella et Yair peuvent partager leur position.',
-    locTargetOnly: 'On peut demander la position seulement à Ella ou Yair.',
+    locFamilyOnly: 'Seuls les parents, Ella et Yair peuvent utiliser la localisation famille.',
+    locTargetOnly: 'Les parents peuvent demander la position à Ella ou Yair, et Ella/Yair à leurs parents.',
     locInvalid: 'Position invalide. Réessaie dehors ou près d’une fenêtre.',
-    locNoRequest: 'Tu peux partager ta position seulement quand Papa et Maman te le demandent.',
     locTitle: 'HomeFlow — Localisation',
-    locRequestBody: () => 'Papa et Maman te demandent où tu es. Ouvre HomeFlow et appuie sur « Partager ma position ».',
+    locRequestBody: (name) => `${name} te demande où tu es. Ouvre HomeFlow et appuie sur « Partager ma position ».`,
     locSharedBody: (name) => `${name} a partagé sa position. Ouvre HomeFlow pour la voir sur la carte.`,
     weatherTitle: 'HomeFlow — Pluie aujourd’hui',
     weatherBody: 'Il va pleuvoir aujourd’hui à Tel Aviv. Prends un parapluie !',
@@ -445,13 +454,11 @@ const STR = {
     adminClearShopping: 'רק מנהלים יכולים לרוקן את המוצרים שנקנו.',
     photoInvalid: 'תמונה לא תקינה או כבדה מדי. בחר תמונה אחרת.',
     cantPhoto: 'אפשר לשנות רק את תמונת הפרופיל שלך.',
-    locAdminOnly: 'רק מנהלים יכולים לבקש מיקום.',
-    locChildOnly: 'רק אלה ויאיר יכולים לשתף את המיקום שלהם.',
-    locTargetOnly: 'אפשר לבקש מיקום רק מאלה או מיאיר.',
+    locFamilyOnly: 'רק ההורים, אלה ויאיר יכולים להשתמש במיקום המשפחתי.',
+    locTargetOnly: 'ההורים יכולים לבקש מיקום מאלה או מיאיר, ואלה/יאיר מההורים שלהם.',
     locInvalid: 'מיקום לא תקין. נסה שוב בחוץ או ליד חלון.',
-    locNoRequest: 'אפשר לשתף את המיקום רק כשאבא ואמא מבקשים.',
     locTitle: 'HomeFlow — מיקום',
-    locRequestBody: () => 'אבא ואמא שואלים איפה אתה/את. פתח/י את HomeFlow ולחץ/י על « שתף את המיקום שלי ».',
+    locRequestBody: (name, requester) => `${name} ${isFatherUser(requester) ? 'שואל' : isMotherUser(requester) ? 'שואלת' : 'שואל/ת'} איפה אתה/את. פתח/י את HomeFlow ולחץ/י על « שתף את המיקום שלי ».`,
     locSharedBody: (name) => `${name} שיתף/ה את המיקום. פתח/י את HomeFlow כדי לראות אותו על המפה.`,
     weatherTitle: 'HomeFlow — גשם היום',
     weatherBody: 'היום צפוי גשם בתל אביב. קח/י מטרייה!',
@@ -3260,38 +3267,49 @@ async function api(req, res, url) {
     await saveDb(); return sendJson(res, 200, { ok: true });
   }
 
-  /* Localisation à la demande (approuvé 2026-12-26) : pas de suivi
-     permanent, seule la DERNIÈRE position partagée par Ella/Yair est
-     gardée. Admins voient tout, un enfant seulement la sienne. */
+  /* Localisation famille à la demande (יונתן 2026-12-27 19:08) :
+     Ella/Yair demandent Papa/Maman, Papa/Maman demandent Ella/Yair.
+     Pas de suivi permanent, pas d'historique : seule la DERNIÈRE
+     position partagée par chacun est gardée. Un parent voit les
+     enfants + lui-même, un enfant voit les parents + lui-même. */
   if (p === '/api/locations' && method === 'GET') {
-    const children = sortedUsers().filter((u) => isExamChild(u));
-    const visible = isAdmin(me) ? children : children.filter((u) => u.id === me.id);
+    const all = sortedUsers();
+    let visible = [];
+    if (isLocationParent(me)) visible = all.filter((u) => isLocationChild(u) || u.id === me.id);
+    else if (isLocationChild(me)) visible = all.filter((u) => isLocationParent(u) || u.id === me.id);
     return sendJson(res, 200, { locations: visible.map((u) => ({
       userId: u.id,
       position: db.locations[u.id] || null,
-      pendingRequest: db.locationRequests.find((r) => r.toId === u.id && r.status === 'pending') || null,
+      /* Demande en attente adressée à u (la plus récente) : pour ma
+         propre carte, qui me demande ; pour la carte de l'autre, si
+         c'est moi qui ai demandé, j'attends sa réponse. */
+      pendingRequest: [...db.locationRequests].reverse()
+        .find((r) => r.toId === u.id && r.status === 'pending') || null,
+      pendingRequests: db.locationRequests.filter((r) => r.toId === u.id && r.status === 'pending'),
     })) });
   }
   if (p === '/api/locations/request' && method === 'POST') {
-    if (!isAdmin(me)) return errJson(res, 403, lang, 'locAdminOnly');
     const target = db.users.find((u) => u.id === body.userId);
-    if (!target || !isExamChild(target)) return errJson(res, 400, lang, 'locTargetOnly');
-    db.locationRequests = db.locationRequests.filter((r) => !(r.toId === target.id && r.status === 'pending'));
+    if (!canRequestLocation(me, target)) return errJson(res, 403, lang, 'locTargetOnly');
+    /* Dédoublonnage par demandeur : Ella et Yair peuvent demander le
+       même parent, Papa et Maman le même enfant, sans s'effacer. */
+    db.locationRequests = db.locationRequests.filter(
+      (r) => !(r.fromId === me.id && r.toId === target.id && r.status === 'pending'));
     const request = { id: uid(), fromId: me.id, toId: target.id, at: Date.now(), status: 'pending' };
     db.locationRequests.push(request);
     await saveDb();
     const result = await pushToUsers([target.id], (recipient) => {
       const l = normLang(recipient?.language);
-      return { title: t(l, 'locTitle'), body: STR[l].locRequestBody(),
+      return { title: t(l, 'locTitle'),
+        body: STR[l].locRequestBody(displayName(me, l, recipient), me),
         url: '/?tab=localisation', tag: 'location-request-' + target.id };
     }, 'localisation-demande').catch((e) => ({ sent: 0, devices: 0, error: e.message }));
     return sendJson(res, 200, { ok: true, request, pushed: result.sent || 0, devices: result.devices || 0 });
   }
   if (p === '/api/locations/share' && method === 'POST') {
-    if (!isExamChild(me)) return errJson(res, 403, lang, 'locChildOnly');
-    /* Partage spontané autorisé (יונתן 2026-12-26 20:19) : Ella/Yair
-       peuvent partager même sans demande admin. Les enfants ne peuvent
-       toujours pas demander la position des autres. */
+    if (!isLocationParent(me) && !isLocationChild(me)) return errJson(res, 403, lang, 'locFamilyOnly');
+    /* Partage spontané autorisé dans les deux sens : chacun peut
+       partager même sans demande, l'autre génération est prévenue. */
     const lat = Number(body.lat), lng = Number(body.lng), accuracy = Number(body.accuracy);
     if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180
         || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 10000) {
@@ -3304,8 +3322,10 @@ async function api(req, res, url) {
     }
     db.locationRequests = db.locationRequests.slice(-20);
     await saveDb();
-    const adminIds = db.users.filter((u) => isAdmin(u)).map((u) => u.id);
-    pushToUsers(adminIds, (recipient) => {
+    const recipientIds = db.users
+      .filter((u) => u.id !== me.id && (isLocationChild(me) ? isLocationParent(u) : isLocationChild(u)))
+      .map((u) => u.id);
+    pushToUsers(recipientIds, (recipient) => {
       const l = normLang(recipient?.language);
       return { title: t(l, 'locTitle'), body: STR[l].locSharedBody(displayName(me, l, recipient)),
         url: '/?tab=localisation', tag: 'location-shared-' + me.id };
@@ -3313,7 +3333,7 @@ async function api(req, res, url) {
     return sendJson(res, 200, { ok: true, position });
   }
   if (p === '/api/locations/me' && method === 'DELETE') {
-    if (!isExamChild(me)) return errJson(res, 403, lang, 'locChildOnly');
+    if (!isLocationParent(me) && !isLocationChild(me)) return errJson(res, 403, lang, 'locFamilyOnly');
     delete db.locations[me.id];
     await saveDb();
     return sendJson(res, 200, { ok: true });

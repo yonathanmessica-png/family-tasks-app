@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-113';
+const APP_VERSION = '2026-12-27-114';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -60,10 +60,13 @@ const STR = {
     locNever: 'Aucune position partagée pour le moment.', locNotToday: 'Pas encore partagé aujourd’hui',
     locJustNow: 'À l’instant', locMinutesAgo: 'Il y a {n} min', locHoursAgo: 'Il y a {n} h', locDaysAgo: 'Il y a {n} j',
     locSharedAt: 'Partagée le {when}', locAccuracy: 'Précision : environ {n} m', locPrecisionShort: 'précision {n} m',
-    locOpenMap: 'Ouvrir sur la carte', locWaiting: 'En attente de sa réponse…',
-    locRequestFrom: 'Papa et Maman te demandent où tu es.',
+    locOpenMap: 'Google Maps', locWaze: 'Aller avec Waze', locMoovit: 'Aller avec Moovit',
+    locWaiting: 'En attente de sa réponse…',
+    locRequestFrom: '{name} te demande où tu es.',
+    locRequestFromFather: 'Papa te demande où tu es.',
+    locRequestFromMother: 'Maman te demande où tu es.',
     locShareBtn: 'Partager ma position', locSharing: 'Localisation en cours…',
-    locSharedOk: 'Position partagée. Papa et Maman peuvent la voir dans HomeFlow.',
+    locSharedOk: 'Position partagée. Ta famille peut la voir dans HomeFlow.',
     locMyLast: 'Ta dernière position partagée : {when}',
     locDeleteMine: 'Effacer ma position', locDeleted: 'Ta position a été effacée.',
     locDenied: 'Position refusée. Autorise la localisation pour HomeFlow : sur iPhone, Réglages, Confidentialité, Service de localisation, Safari ou HomeFlow, Pendant l’utilisation. Sur Android, cadenas ou réglages de l’appli, Autorisations, Position, Autoriser. Puis réessaie.',
@@ -236,10 +239,13 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     locNever: 'עוד לא שותף מיקום.', locNotToday: 'עוד לא שותף היום',
     locJustNow: 'עכשיו', locMinutesAgo: 'לפני {n} דק׳', locHoursAgo: 'לפני {n} שע׳', locDaysAgo: 'לפני {n} ימים',
     locSharedAt: 'שותף ב{when}', locAccuracy: 'דיוק: כ-{n} מטר', locPrecisionShort: 'דיוק {n} מטר',
-    locOpenMap: 'פתח במפה', locWaiting: 'מחכה לתשובה…',
-    locRequestFrom: 'אבא ואמא שואלים איפה אתה/את.',
+    locOpenMap: 'Google Maps', locWaze: 'לנסוע עם Waze', locMoovit: 'לנסוע עם Moovit',
+    locWaiting: 'מחכה לתשובה…',
+    locRequestFrom: '{name} שואל/ת איפה אתה/את.',
+    locRequestFromFather: 'אבא שואל איפה אתה/את.',
+    locRequestFromMother: 'אמא שואלת איפה אתה/את.',
     locShareBtn: 'שתף את המיקום שלי', locSharing: 'מאתר מיקום…',
-    locSharedOk: 'המיקום שותף. אבא ואמא יכולים לראות אותו ב-HomeFlow.',
+    locSharedOk: 'המיקום שותף. המשפחה שלך יכולה לראות אותו ב-HomeFlow.',
     locMyLast: 'המיקום האחרון ששיתפת: {when}',
     locDeleteMine: 'מחק את המיקום שלי', locDeleted: 'המיקום שלך נמחק.',
     locDenied: 'המיקום נדחה. אפשר מיקום ל-HomeFlow: באייפון, הגדרות, פרטיות, שירותי מיקום, Safari או HomeFlow, בזמן השימוש. באנדרואיד, הגדרות האפליקציה, הרשאות, מיקום, אפשר. ואז נסה שוב.',
@@ -483,6 +489,10 @@ const isAdmin = () => me && me.role === 'admin';
 const isParent = () => { if (!me) return false; if (isAdmin()) return true;
   const names = [me.username, me.name, me.nameFr].map((n) => String(n || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
   return names.some((n) => ['yonathan','yonatan','jonathan','deborah'].includes(n)) || ['יונתן','דבורה'].includes(me.nameHe); };
+/* Localisation famille : Ella/Yair <-> Papa/Maman, dans les deux sens. */
+const isLocationChildUser = (u) => isNamedUser(u, ['yair','ella'], ['יאיר','אלה']);
+const isLocationParentUser = (u) => !!u && !isLocationChildUser(u)
+  && (u.role === 'admin' || isNamedUser(u, ['yonathan','yonatan','jonathan','deborah'], ['יונתן','דבורה']));
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
@@ -1876,6 +1886,8 @@ function locColor(u) {
   const key = String(u?.username || '').toLowerCase();
   if (key === 'ella') return '#d81b60';
   if (key === 'yair') return '#1565d8';
+  if (isFatherUser(u)) return '#032d60';
+  if (isMotherUser(u)) return '#7b1fa2';
   return u?.color || '#0176d3';
 }
 function locFreshness(pos) {
@@ -1946,48 +1958,71 @@ function locMiniMap(children) {
     ${pins}
   </div>`;
 }
+function locRequestFromText(requester) {
+  if (isFatherUser(requester)) return t('locRequestFromFather');
+  if (isMotherUser(requester)) return t('locRequestFromMother');
+  return t('locRequestFrom', { name: displayName(requester) });
+}
+/* Boutons d'itinéraire selon qui regarde (יונתן 2026-12-27 19:08) :
+   parents -> enfants en voiture avec Waze, enfants -> parents en bus
+   avec Moovit, Google Maps toujours en second bouton, même taille. */
+function locNavButtons(u, pos) {
+  if (!pos) return '';
+  const mapUrl = `https://www.google.com/maps/search/?api=1&query=${pos.lat},${pos.lng}`;
+  let primary = '';
+  if (isLocationParentUser(me) && isLocationChildUser(u)) {
+    const wazeUrl = `https://waze.com/ul?ll=${pos.lat}%2C${pos.lng}&navigate=yes&utm_source=homeflow`;
+    primary = `<a class="loc-nav-btn waze" href="${wazeUrl}" target="_blank" rel="noopener">${t('locWaze')}</a>`;
+  } else if (isLocationChildUser(me) && isLocationParentUser(u)) {
+    const moovitUrl = `moovit://directions?dest_lat=${pos.lat}&dest_lon=${pos.lng}`
+      + `&dest_name=${encodeURIComponent(displayName(u))}&auto_run=true&partner_id=HomeFlow`;
+    primary = `<a class="loc-nav-btn moovit" href="${moovitUrl}">${t('locMoovit')}</a>`;
+  }
+  return `<div class="loc-nav-actions">${primary}
+    <a class="loc-nav-btn gmap" href="${mapUrl}" target="_blank" rel="noopener">${t('locOpenMap')}</a></div>`;
+}
 function renderLocation() {
   const el = document.getElementById('tab-content');
-  const children = sortFamily(users.filter((u) => locations.some((l) => l.userId === u.id)));
-  if (isAdmin()) {
-    el.innerHTML = `<h2>${icon('pin')} ${t('locationTitle')}</h2>
-      <p class="loc-subtitle">${esc(locNamesLabel(children))}</p>
-      ${locMiniMap(children)}` + children.map((u) => {
-      const loc = locations.find((l) => l.userId === u.id) || {};
-      const pos = loc.position;
-      const mapUrl = pos ? `https://www.google.com/maps/search/?api=1&query=${pos.lat},${pos.lng}` : '';
-      return `<div class="card loc-card">
-        <div class="member-main"><span class="loc-avatar" style="background:${locColor(u)}">${avatar(u)}</span><div class="grow">
-          <div class="name">${esc(displayName(u))}</div>
-          <div class="meta">${pos ? esc(locFreshness(pos)) : t('locNotToday')}
-          ${loc.pendingRequest ? `<br>${t('locWaiting')}` : ''}</div>
-        </div></div>
-        <button class="loc-where-btn" data-loc-request="${u.id}">${t('locWhere')}</button>
-        ${pos ? `<a class="loc-open-map" href="${mapUrl}" target="_blank" rel="noopener">${t('locOpenMap')}</a>` : ''}
-      </div>`;
-    }).join('');
-    el.querySelectorAll('[data-loc-request]').forEach((b) => b.addEventListener('click', async () => {
-      const child = userById(b.dataset.locRequest);
-      setBusy(b, true, t('locAsking'));
-      try {
-        const r = await api('/api/locations/request', { method: 'POST', body: { userId: child.id } });
-        locations = (await api('/api/locations')).locations || [];
-        setMsg(r.devices ? 'ok' : 'warn', r.devices ? t('locAsked', { name: displayName(child) }) : t('locNoDevice', { name: displayName(child) }));
-      } catch (err) { setMsg('err', err.message); }
-      render();
-    }));
-    return;
-  }
+  const visibleUsers = sortFamily(users.filter((u) => locations.some((l) => l.userId === u.id)));
+  const others = visibleUsers.filter((u) => u.id !== me.id);
   const mine = locations.find((l) => l.userId === me.id) || {};
-  const from = mine.pendingRequest || null;
-  el.innerHTML = `<h2>${icon('pin')} ${t('locationTitle')}</h2>
-    ${mine.position ? locMiniMap([me]) : ''}
-    <div class="card loc-card">
-      ${from ? `<p class="loc-request-from">${esc(t('locRequestFrom'))}</p>` : ''}
+  const pendingToMe = (mine.pendingRequests && mine.pendingRequests.length)
+    ? mine.pendingRequests : (mine.pendingRequest ? [mine.pendingRequest] : []);
+  const requesters = pendingToMe.map((r) => userById(r.fromId)).filter(Boolean);
+  const myCard = `<div class="card loc-card">
+      ${requesters.map((u) => `<p class="loc-request-from">${esc(locRequestFromText(u))}</p>`).join('')}
       <button class="btn" id="loc-share">${icon('pin')} ${t('locShareBtn')}</button>
       ${mine.position ? `<p class="meta" style="margin-top:12px">${t('locMyLast', { when: locWhen(mine.position.at) })}<br>${esc(locFreshness(mine.position))}</p>
       <div class="task-actions"><button class="action-btn danger" id="loc-delete">${t('locDeleteMine')}</button></div>` : ''}
     </div>`;
+  el.innerHTML = `<h2>${icon('pin')} ${t('locationTitle')}</h2>
+    ${others.length ? `<p class="loc-subtitle">${esc(locNamesLabel(others))}</p>` : ''}
+    ${locMiniMap(visibleUsers)}
+    ${myCard}` + others.map((u) => {
+      const loc = locations.find((l) => l.userId === u.id) || {};
+      const pos = loc.position;
+      const waiting = (loc.pendingRequests || []).some((r) => r.fromId === me.id)
+        || (loc.pendingRequest && loc.pendingRequest.fromId === me.id);
+      return `<div class="card loc-card">
+        <div class="member-main"><span class="loc-avatar" style="background:${locColor(u)}">${avatar(u)}</span><div class="grow">
+          <div class="name">${esc(displayName(u))}</div>
+          <div class="meta">${pos ? esc(locFreshness(pos)) : t('locNotToday')}
+          ${waiting ? `<br>${t('locWaiting')}` : ''}</div>
+        </div></div>
+        <button class="loc-where-btn" data-loc-request="${u.id}">${t('locWhere')}</button>
+        ${locNavButtons(u, pos)}
+      </div>`;
+    }).join('');
+  el.querySelectorAll('[data-loc-request]').forEach((b) => b.addEventListener('click', async () => {
+    const target = userById(b.dataset.locRequest);
+    setBusy(b, true, t('locAsking'));
+    try {
+      const r = await api('/api/locations/request', { method: 'POST', body: { userId: target.id } });
+      locations = (await api('/api/locations')).locations || [];
+      setMsg(r.devices ? 'ok' : 'warn', r.devices ? t('locAsked', { name: displayName(target) }) : t('locNoDevice', { name: displayName(target) }));
+    } catch (err) { setMsg('err', err.message); }
+    render();
+  }));
   document.getElementById('loc-share')?.addEventListener('click', (e) => shareMyLocation(e.currentTarget));
   document.getElementById('loc-delete')?.addEventListener('click', async () => {
     try { await api('/api/locations/me', { method: 'DELETE' });
@@ -2012,7 +2047,7 @@ function shareMyLocation(btn) {
     render();
   }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
 }
-/* Onglet Position ouvert chez un admin : rafraîchir pour voir la
+/* Onglet Position ouvert : rafraîchir pour voir la
    réponse arriver sans recharger. */
 setInterval(async () => {
   if (!me || tab !== 'localisation' || document.hidden) return;
