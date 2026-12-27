@@ -434,7 +434,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes('moovit://directions?dest_lat=') && appJs.text.includes('partner_id=HomeFlow')
       && appJs.text.includes('isLocationParentUser(me) && isLocationChildUser(u)')
       && appJs.text.includes('isLocationChildUser(me) && isLocationParentUser(u)')
-      && stylesNav.text.includes('.loc-nav-actions{display:grid;grid-template-columns:1fr 1fr'));
+      && stylesNav.text.includes('.loc-nav-actions{display:grid;grid-template-columns:1fr 1fr')
+      && appJs.text.includes("icon('waze')") && appJs.text.includes("icon('moovit')") && appJs.text.includes("icon('gmap')")
+      && stylesNav.text.includes('.loc-nav-btn svg{width:36px;height:36px;flex:0 0 36px'));
     check('styles : icône de titre Position petite, jamais géante',
       stylesNav.text.includes('h2>svg{width:22px;height:22px;flex:0 0 auto'));
     check('app.js : proposition 6 Position, mini-carte Ella/Yair + fraîcheur/précision FR/HE',

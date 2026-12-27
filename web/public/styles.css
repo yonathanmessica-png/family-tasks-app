@@ -431,8 +431,10 @@ nav.tabs button{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ell
   font-size:14px;font-weight:700;text-decoration:none}
 .loc-request-from{font-weight:700;color:var(--navy);font-size:16.5px;margin:0 0 14px}
 .loc-nav-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
-.loc-nav-btn{min-height:46px;border-radius:99px;display:flex;align-items:center;justify-content:center;
-  text-align:center;padding:6px 10px;text-decoration:none;font-size:14.5px;font-weight:800}
+.loc-nav-btn{min-height:58px;border-radius:99px;display:flex;align-items:center;justify-content:center;gap:9px;
+  text-align:center;padding:7px 10px;text-decoration:none;font-size:14.5px;font-weight:800;line-height:1.15}
+.loc-nav-btn svg{width:36px;height:36px;flex:0 0 36px;display:block}
+.loc-nav-btn span{min-width:0}
 .loc-nav-btn.waze{background:#05c8f7;color:#032d60}
 .loc-nav-btn.moovit{background:#f26522;color:#fff}
 .loc-nav-btn.gmap{background:#eef5fc;color:var(--accent-dark)}

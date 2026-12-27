@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-114';
+const APP_VERSION = '2026-12-27-115';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -511,6 +511,9 @@ const ICONS = {
   cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/><path d="M2.5 3.5h2l2.6 12.5a2 2 0 0 0 2 1.5h8.7a2 2 0 0 0 2-1.6L21.5 7H6"/></svg>',
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>',
   pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.8"/></svg>',
+  waze: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4c11 0 20 7.6 20 17.2 0 9.9-9 17.8-20 17.8-2.3 0-4.6-.4-6.7-1.1L8 42l2.1-7.2C6.9 31.7 4 26.7 4 21.2 4 11.6 13 4 24 4Z" fill="#fff"/><circle cx="17" cy="19" r="2.7" fill="#032d60"/><circle cx="31" cy="19" r="2.7" fill="#032d60"/><path d="M16 27c2.2 3 5 4.5 8 4.5s5.8-1.5 8-4.5" fill="none" stroke="#032d60" stroke-width="3" stroke-linecap="round"/><circle cx="15" cy="40" r="3.4" fill="#032d60"/><circle cx="34" cy="40" r="3.4" fill="#032d60"/></svg>',
+  moovit: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="5" width="34" height="34" rx="7" fill="#fff"/><rect x="12" y="10" width="24" height="13" rx="3" fill="#f26522"/><path d="M12 28h24" stroke="#f26522" stroke-width="3" stroke-linecap="round"/><circle cx="15" cy="34" r="2.8" fill="#f26522"/><circle cx="33" cy="34" r="2.8" fill="#f26522"/><rect x="11" y="39" width="6" height="6" rx="2" fill="#fff"/><rect x="31" y="39" width="6" height="6" rx="2" fill="#fff"/></svg>',
+  gmap: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 44S10 31.5 10 19.5A14 14 0 0 1 38 19.5C38 31.5 24 44 24 44Z" fill="#ea4335"/><circle cx="24" cy="19" r="6.5" fill="#fff"/><circle cx="24" cy="19" r="3" fill="#4285f4"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12.5 5 5 10-11"/></svg>',
 };
 const icon = (name) => ICONS[name] || '';
@@ -1972,14 +1975,14 @@ function locNavButtons(u, pos) {
   let primary = '';
   if (isLocationParentUser(me) && isLocationChildUser(u)) {
     const wazeUrl = `https://waze.com/ul?ll=${pos.lat}%2C${pos.lng}&navigate=yes&utm_source=homeflow`;
-    primary = `<a class="loc-nav-btn waze" href="${wazeUrl}" target="_blank" rel="noopener">${t('locWaze')}</a>`;
+    primary = `<a class="loc-nav-btn waze" href="${wazeUrl}" target="_blank" rel="noopener">${icon('waze')}<span>${t('locWaze')}</span></a>`;
   } else if (isLocationChildUser(me) && isLocationParentUser(u)) {
     const moovitUrl = `moovit://directions?dest_lat=${pos.lat}&dest_lon=${pos.lng}`
       + `&dest_name=${encodeURIComponent(displayName(u))}&auto_run=true&partner_id=HomeFlow`;
-    primary = `<a class="loc-nav-btn moovit" href="${moovitUrl}">${t('locMoovit')}</a>`;
+    primary = `<a class="loc-nav-btn moovit" href="${moovitUrl}">${icon('moovit')}<span>${t('locMoovit')}</span></a>`;
   }
   return `<div class="loc-nav-actions">${primary}
-    <a class="loc-nav-btn gmap" href="${mapUrl}" target="_blank" rel="noopener">${t('locOpenMap')}</a></div>`;
+    <a class="loc-nav-btn gmap" href="${mapUrl}" target="_blank" rel="noopener">${icon('gmap')}<span>${t('locOpenMap')}</span></a></div>`;
 }
 function renderLocation() {
   const el = document.getElementById('tab-content');
