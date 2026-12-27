@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-123';
+const APP_VERSION = '2026-12-27-124';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -104,7 +104,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     reminderExact: 'À l’heure même', reminderM10: '10 min avant', reminderM15: '15 min avant',
     reminderM20: '20 min avant', reminderM30: '30 min avant', reminderHeure: '1h avant',
     reminderD2: '2 jours avant 20h', reminderVeille: '1 jour avant 20h', reminderMatin: 'Matin 7h',
-    tasksTitle: 'Les tâches', todoCount: '{n} à faire',
+    tasksTitle: 'Les tâches', todoCount: '{n} à faire', filterAll: 'Tout', filterShowing: 'Affiché : {name} · {n} tâches', filterShowingExams: 'Affiché : {name} · {n} contrôles', filterShowAll: '✕ Tout afficher', filterLabel: 'Filtrer par personne',
     emptyTitle: 'Tout est fait, bravo !',
     markDone: 'Marquer fait', doneBtn: 'Fait', notDoneBtn: 'Annuler', delete: 'Supprimer', doneBy: 'Fait par {name}',
     confirmDeleteTask: 'Supprimer cette tâche ?', taskDeleted: 'Tâche supprimée.',
@@ -283,7 +283,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     reminderExact: 'בדיוק בזמן', reminderM10: '10 דקות לפני', reminderM15: '15 דקות לפני',
     reminderM20: '20 דקות לפני', reminderM30: '30 דקות לפני', reminderHeure: 'שעה לפני',
     reminderD2: 'יומיים לפני 20:00', reminderVeille: 'יום לפני 20:00', reminderMatin: 'בבוקר 7:00',
-    tasksTitle: 'המשימות', todoCount: '{n} לביצוע',
+    tasksTitle: 'המשימות', todoCount: '{n} לביצוע', filterAll: 'הכל', filterShowing: 'מציג: {name} · {n} משימות', filterShowingExams: 'מציג: {name} · {n} מבחנים', filterShowAll: '✕ הצג הכל', filterLabel: 'סנן לפי אדם',
     emptyTitle: 'הכול בוצע, כל הכבוד!',
     markDone: 'סמן כבוצע', doneBtn: 'בוצע', notDoneBtn: 'בטל ביצוע', delete: 'מחק', doneBy: 'בוצע על ידי {name}',
     confirmDeleteTask: 'למחוק את המשימה הזו?', taskDeleted: 'המשימה נמחקה.',
@@ -450,6 +450,7 @@ let calWeekOffset = 0, calSelected = null, calWeekSelectedDay = null;
 let calView = 'week', calMonthOffset = 0, calSelectedDay = null;
 let authMode = 'login';
 let openMemberId = null; // Paramètres accordéon : un seul profil ouvert à la fois
+let taskFilterUserId = null, examFilterUserId = null; // Filtre avatar 1 tap (validé 2026-12-27 21:09)
 let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; if (me) render(); });
 
@@ -959,6 +960,69 @@ async function refresh() {
   translatePendingExamsFromPhone();
 }
 
+
+/* En-tête compact partout + filtre avatar (maquette validée par
+   יונתן le 2026-12-27 21:09) : petit logo en haut à gauche,
+   HomeFlow en petit, titre de l'écran sur la même ligne. */
+function screenHeaderInfo() {
+  if (tab === 'taches') {
+    const todo = tasks.filter((task) => !task.done).length;
+    return { title: t('tasksTitle'), badge: tasks.length ? t('todoCount', { n: todo }) : '' };
+  }
+  if (tab === 'calendrier') return { title: t('calendarTitle'), badge: '' };
+  if (tab === 'controles') {
+    const n = examsUpcoming7();
+    return { title: t('tabExams'), badge: n ? t('examUpcomingBadge', { n }) : '' };
+  }
+  if (tab === 'ajouter') return { title: editingTask ? t('editTask') : t('newTask'), badge: '' };
+  if (tab === 'courses') {
+    const n = shopping.filter((i) => !i.bought).length;
+    return { title: t('shoppingTitle'), badge: shopping.length ? t('shopToBuy', { n }) : '' };
+  }
+  if (tab === 'localisation') return { title: t('locationTitle'), badge: '', iconName: 'pin' };
+  return { title: t('profileTitle'), badge: '' };
+}
+function isExamChildUser(u) {
+  if (!u) return false;
+  const names = [u.username, u.name, u.nameFr].map(normKey);
+  if (names.some((n) => ['yonathan','yonatan','jonathan','deborah'].includes(n))) return false;
+  if (['יונתן','דבורה'].includes(u.nameHe) || ['יונתן','דבורה'].includes(u.name)) return false;
+  return names.some((n) => ['yair','ella'].includes(n)) || ['יאיר','אלה'].includes(u.nameHe) || ['יאיר','אלה'].includes(u.name);
+}
+function avatarFilterHtml(kind, people, selectedId, countFor) {
+  const allCount = countFor(null);
+  const btn = (id, label, inner, count, color) => {
+    const selected = (id || null) === (selectedId || null);
+    return `<button type="button" class="avatar-filter-btn ${selected ? 'on' : ''}" data-avatar-filter="${kind}" data-filter-user="${id || ''}" aria-pressed="${selected}" aria-label="${esc(label)}" style="--filter-color:${esc(color || '#0176d3')}">
+      <span class="avatar-filter-photo">${inner}${count ? `<span class="avatar-filter-count">${count}</span>` : ''}</span>
+      <span class="avatar-filter-name">${esc(label)}</span></button>`;
+  };
+  return `<div class="avatar-filter" role="group" aria-label="${esc(t('filterLabel'))}">
+    ${btn(null, t('filterAll'), familyAvatar(), allCount, '#0176d3')}
+    ${people.map((u) => btn(u.id, displayName(u), avatar(u), countFor(u.id), locColor(u))).join('')}
+  </div>`;
+}
+function avatarFilterSummaryHtml(kind, selectedId, count) {
+  if (!selectedId) return '';
+  const person = userById(selectedId);
+  if (!person) return '';
+  const key = kind === 'exams' ? 'filterShowingExams' : 'filterShowing';
+  return `<div class="avatar-filter-summary"><span>${esc(t(key, { name: displayName(person), n: count }))}</span>
+    <button type="button" data-avatar-filter-clear="${kind}">${esc(t('filterShowAll'))}</button></div>`;
+}
+function bindAvatarFilter(el, kind, rerender) {
+  el.querySelectorAll(`[data-avatar-filter="${kind}"]`).forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.filterUser || null;
+    if (kind === 'tasks') taskFilterUserId = (taskFilterUserId === id) ? null : id;
+    else examFilterUserId = (examFilterUserId === id) ? null : id;
+    rerender();
+  }));
+  el.querySelectorAll(`[data-avatar-filter-clear="${kind}"]`).forEach((b) => b.addEventListener('click', () => {
+    if (kind === 'tasks') taskFilterUserId = null; else examFilterUserId = null;
+    rerender();
+  }));
+}
+
 /* ---------------- Rendu principal ---------------- */
 function render() {
   if (!me) return renderAuth();
@@ -967,10 +1031,14 @@ function render() {
      diagnostics, code famille + réglages perso) ; Ella/Yair non-admins
      = leurs réglages perso seulement (photo, langue, notifications). */
   if (tab === 'famille') tab = 'profil';
+  const head = screenHeaderInfo();
   $app.innerHTML = `
-    <header class="top">
-      <div class="brand"><img class="brand-mark" src="/icons/icon-192.png?v=5" alt="">
-        <div><h1>${t('appName')}</h1></div></div>
+    <header class="top compact screen-${tab}">
+      <button type="button" class="brand" data-brand-home aria-label="HomeFlow">
+        <img class="brand-mark" src="/icons/icon-192.png?v=5" alt="">
+        <span class="brand-name">${t('appName')}</span>
+      </button>
+      <h2 class="screen-title">${head.iconName ? icon(head.iconName) : ''}<span>${esc(head.title)}</span>${head.badge ? `<span class="badge">${esc(head.badge)}</span>` : ''}</h2>
     </header>
     ${msgHtml()}
     <main id="tab-content" class="screen-${tab}"></main>
@@ -988,6 +1056,9 @@ function render() {
       if (tab === 'courses') { try { shopping = (await api('/api/shopping')).items || []; render(); translatePendingShoppingFromPhone(); } catch (_) {} }
       if (tab === 'controles') { try { exams = (await api('/api/exams')).exams || []; render(); translatePendingExamsFromPhone(); } catch (_) {} }
       if (tab === 'localisation') { try { locations = (await api('/api/locations')).locations || []; render(); } catch (_) {} } }));
+  document.querySelector('[data-brand-home]')?.addEventListener('click', () => {
+    taskFilterUserId = null; examFilterUserId = null; setMsg(null); render(); window.scrollTo(0, 0);
+  });
   if (tab === 'taches') renderTasks();
   else if (tab === 'calendrier') renderCalendar();
   else if (tab === 'ajouter') renderAdd();
@@ -1168,11 +1239,14 @@ function taskSectionHtml(key, label, list) {
 }
 function renderTasks() {
   const el = document.getElementById('tab-content');
-  const visible = tasks;
+  if (taskFilterUserId && !userById(taskFilterUserId)) taskFilterUserId = null;
+  const visible = taskFilterUserId ? tasks.filter((task) => task.assigneeIds.includes(taskFilterUserId)) : tasks;
   const todo = visible.filter((task) => !task.done).length;
   const sec = taskSections(visible);
+  const taskCountFor = (id) => tasks.filter((task) => !task.done && (!id || task.assigneeIds.includes(id))).length;
   el.innerHTML = `
-    <h2>${t('tasksTitle')} ${visible.length ? `<span class="badge">${t('todoCount', { n: todo })}</span>` : ''}</h2>
+    ${avatarFilterHtml('tasks', [me, ...sortFamily(users).filter((u) => u.id !== me.id)].filter(Boolean), taskFilterUserId, taskCountFor)}
+    ${avatarFilterSummaryHtml('tasks', taskFilterUserId, todo)}
     ${visible.length === 0 || todo === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('emptyTitle')}</span></div>` : ''}
     ${taskSectionHtml('overdue', t('overdue'), sec.overdue)}
     ${taskSectionHtml('today', t('today'), sec.today)}
@@ -1184,6 +1258,7 @@ function renderTasks() {
         <span class="task-past-chevron ${taskPastOpen ? 'open' : ''}" aria-hidden="true">⌄</span>
       </button>
       ${taskPastOpen ? sec.pastDone.map((task) => taskCardHtml(task)).join('') : ''}` : ''}`;
+  bindAvatarFilter(el, 'tasks', renderTasks);
   const toggle = el.querySelector('[data-past-toggle]');
   if (toggle) toggle.addEventListener('click', () => { taskPastOpen = !taskPastOpen; renderTasks(); });
   bindTaskActions(el);
@@ -1507,7 +1582,6 @@ function renderCalendar() {
     ${calTimelineHtml(selDay, fmtDay, todayStr)}`;
   }
   el.innerHTML = `
-    <h2>${t('calendarTitle')}</h2>
     ${switcher}
     ${selectedTask ? `<h3 class="cal-detail-title">${esc(t('calDetail'))}</h3>${taskCardHtml(selectedTask, calSelected.occurrenceDueAt)}` : ''}
     ${body}`;
@@ -1577,7 +1651,6 @@ function renderShopping() {
   const toBuy = shopping.filter((i) => !i.bought).length;
   const hasBought = shopping.some((i) => i.bought);
   el.innerHTML = `
-    <h2>${t('shoppingTitle')} ${shopping.length ? `<span class="badge">${t('shopToBuy', { n: toBuy })}</span>` : ''}</h2>
     ${shopping.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('shopEmptyTitle')}</span></div>` : ''}
     ${SHOP_STORES.map((store) => {
       const items = shopping.filter((i) => i.store === store);
@@ -1727,22 +1800,18 @@ function examSectionHtml(label, list) {
 function renderExams() {
   const el = document.getElementById('tab-content');
   const editing = editingExam;
-  const sec = examSections(exams);
+  if (examFilterUserId && !userById(examFilterUserId)) examFilterUserId = null;
+  const visibleExams = examFilterUserId ? exams.filter((exam) => exam.childId === examFilterUserId) : exams;
+  const sec = examSections(visibleExams);
   const upcoming = [...sec.today, ...sec.tomorrow, ...sec.later];
-  const upcoming7 = examsUpcoming7();
-  /* Contrôles : Yair et Ella seulement, jamais les parents.
-     Deborah peut être non-admin : exclusion explicite par prénom. */
-  const isExamChild = (u) => {
-    const names = [u.username, u.name, u.nameFr].map((n) => String(n || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
-    if (names.some((n) => ['yonathan','yonatan','jonathan','deborah'].includes(n))) return false;
-    if (['יונתן','דבורה'].includes(u.nameHe) || ['יונתן','דבורה'].includes(u.name)) return false;
-    return names.some((n) => ['yair','ella'].includes(n)) || ['יאיר','אלה'].includes(u.nameHe) || ['יאיר','אלה'].includes(u.name);
-  };
-  const childOptions = users.filter(isExamChild).filter((u) => isAdmin() || u.id === me.id);
+  const childOptions = users.filter(isExamChildUser).filter((u) => isAdmin() || u.id === me.id);
+  const examFilterPeople = users.filter(isExamChildUser).filter((u) => isAdmin() || u.id === me.id);
+  const examCountFor = (id) => exams.filter((exam) => !exam.done && examDayDiff(exam) >= 0 && (!id || exam.childId === id)).length;
   const selectedChild = (editing && childOptions.some((u) => u.id === editing.childId)) ? editing.childId : null;
   const todayStr = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   el.innerHTML = `
-    <h2>${t('examsTitle')} ${upcoming7 ? `<span class="badge">${t('examUpcomingBadge', { n: upcoming7 })}</span>` : ''}</h2>
+    ${avatarFilterHtml('exams', examFilterPeople, examFilterUserId, examCountFor)}
+    ${avatarFilterSummaryHtml('exams', examFilterUserId, upcoming.length)}
     ${upcoming.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('examEmptyTitle')}</span></div>` : ''}
     ${examSectionHtml(t('today'), sec.today)}
     ${examSectionHtml(t('tomorrow'), sec.tomorrow)}
@@ -1788,6 +1857,7 @@ function renderExams() {
       ${editing ? `<button type="button" class="btn ghost" id="exam-cancel">${esc(t('cancel'))}</button>` : ''}
     </div>
 `;
+  bindAvatarFilter(el, 'exams', renderExams);
   const examToggle = el.querySelector('[data-exam-past-toggle]');
   if (examToggle) examToggle.addEventListener('click', () => { examPastOpen = !examPastOpen; renderExams(); });
   let examType = editing ? editing.type : 'exam';
@@ -2002,7 +2072,7 @@ function renderLocation() {
       ${mine.position ? `<p class="meta" style="margin-top:12px">${t('locMyLast', { when: locWhen(mine.position.at) })}<br>${esc(locFreshness(mine.position))}</p>
       <div class="task-actions"><button class="action-btn danger" id="loc-delete">${t('locDeleteMine')}</button></div>` : ''}
     </div>`;
-  el.innerHTML = `<h2>${icon('pin')} ${t('locationTitle')}</h2>
+  el.innerHTML = `
     ${others.length ? `<p class="loc-subtitle">${esc(locNamesLabel(others))}</p>` : ''}
     ${locMiniMap(visibleUsers)}
     ${myCard}` + others.map((u) => {
@@ -2072,7 +2142,6 @@ function renderAdd() {
   const initialDue = editing ? new Date(editing.dueAt) : nextSensibleDue();
   const local = new Date(initialDue.getTime() - initialDue.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   el.innerHTML = `
-    <h2>${editing ? t('editTask') : t('newTask')}</h2>
     <div class="card form-section">
       <div class="section-head"><span class="section-num">1</span><h3>${t('secWhat')}</h3></div>
       <label for="t-title">${t('whatToDo')}</label>
@@ -2415,7 +2484,6 @@ function bindSelfSettings(el) {
 function renderProfile() {
   const el = document.getElementById('tab-content');
   el.innerHTML = `
-    <h2>${t('profileTitle')}</h2>
     <div class="card member"><div class="member-main">${avatar(me, false, false, true)}
       <div class="grow"><div class="name">${esc(displayName(me))}</div>
       <div class="user" dir="ltr">@${esc(me.username || '')}</div></div></div>
@@ -2433,7 +2501,6 @@ function renderProfile() {
 function renderFamily() {
   const el = document.getElementById('tab-content');
   el.innerHTML = `
-    <h2>${t('profileTitle')}</h2>
     <h3 class="shop-store-title">${esc(t('membersPhotosTitle'))}</h3>
     ${users.map((u) => { const open = openMemberId === u.id; return `<div class="card member member-accordion ${open ? 'open' : 'closed'}">
       <button type="button" class="member-summary" data-member-toggle="${u.id}" aria-expanded="${open}">

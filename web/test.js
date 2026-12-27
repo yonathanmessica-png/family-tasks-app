@@ -47,7 +47,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('app.js : même version que le serveur', appJs.text.includes("APP_VERSION = '" + health.json.version + "'"));
     check('app.js : aucun grand rond (donebox) sur les tâches', !appJs.text.includes('donebox'));
     check('app.js : marque HomeFlow FR/HE', (appJs.text.match(/appName: 'HomeFlow'/g) || []).length === 2);
-    check('app.js : aucun filtre membre sur la page Tâches', !appJs.text.includes('data-filter'));
+    check('app.js : filtre avatar membre validé sur Tâches et Contrôles', appJs.text.includes('data-avatar-filter') && appJs.text.includes('avatar-filter-btn'));
     check('app.js : indicateur récurrence coin carte + calendrier FR/HE',
       appJs.text.includes("recurringBadge: 'Récurrent'") && appJs.text.includes("recurringBadge: 'חוזר'")
       && appJs.text.includes('recurrenceBadge(task)') && appJs.text.includes('recur-badge cal'));
@@ -501,6 +501,28 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && stylesNav.text.includes('.shop-product-photo{width:44px;height:44px;flex:0 0 44px;object-fit:contain;background:#fff')
       && stylesNav.text.includes('.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-dark)}')
       && stylesNav.text.includes('nav.tabs button[data-tab="courses"]{--tab-color:#c2185b;--tab-soft:#fbdce8}'));
+    check('en-tête compact partout + filtre avatar tâches/contrôles clair et sombre',
+      appJs.text.includes('header class="top compact"')
+      && appJs.text.includes('data-brand-home')
+      && appJs.text.includes('function screenHeaderInfo()')
+      && appJs.text.includes("if (tab === 'calendrier') return { title: t('calendarTitle')")
+      && appJs.text.includes("if (tab === 'courses')")
+      && appJs.text.includes("if (tab === 'localisation') return { title: t('locationTitle')")
+      && appJs.text.includes("return { title: t('profileTitle'), badge: '' };")
+      && appJs.text.includes("avatarFilterHtml('tasks', [me, ...sortFamily(users).filter((u) => u.id !== me.id)].filter(Boolean), taskFilterUserId, taskCountFor)")
+      && appJs.text.includes("avatarFilterHtml('exams', examFilterPeople, examFilterUserId, examCountFor)")
+      && appJs.text.includes('users.filter(isExamChildUser).filter((u) => isAdmin() || u.id === me.id)')
+      && appJs.text.includes("filterAll: 'Tout'") && appJs.text.includes("filterAll: 'הכל'")
+      && appJs.text.includes("filterShowAll: '✕ Tout afficher'") && appJs.text.includes("filterShowAll: '✕ הצג הכל'")
+      && appJs.text.includes('taskFilterUserId = (taskFilterUserId === id) ? null : id')
+      && appJs.text.includes('examFilterUserId = (examFilterUserId === id) ? null : id')
+      && stylesNav.text.includes('header.top.compact{direction:ltr;min-height:44px')
+      && stylesNav.text.includes('header.top.compact .brand-mark{width:34px;height:34px')
+      && stylesNav.text.includes('.avatar-filter{display:flex;gap:4px;overflow-x:auto')
+      && stylesNav.text.includes('.avatar-filter-btn.on .avatar-filter-photo{border-color:var(--filter-color)}')
+      && stylesNav.text.includes('html[data-theme="dark"] .avatar-filter-btn.on{color:#fff}')
+      && !appJs.text.includes("<h2>${t('tasksTitle')}")
+      && !appJs.text.includes("<h2>${t('examsTitle')}"));
     check('styles : icône de titre Position petite, jamais géante',
       stylesNav.text.includes('h2>svg{width:22px;height:22px;flex:0 0 auto'));
     check('app.js : proposition 6 Position, mini-carte Ella/Yair + fraîcheur/précision FR/HE',

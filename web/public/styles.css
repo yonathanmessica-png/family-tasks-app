@@ -21,7 +21,7 @@ body{
   background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;
   min-height:100dvh;font-size:16px;line-height:1.45;
 }
-#app{max-width:560px;margin:0 auto;padding:16px 14px 124px}
+#app{max-width:560px;margin:0 auto;padding:10px 14px 124px}
 h1{color:var(--navy);font-size:24px;line-height:1.15;margin:0;letter-spacing:-.02em;font-weight:700}
 h2{color:var(--navy);font-size:20px;margin:20px 2px 12px;letter-spacing:-.01em;font-weight:700;
   display:flex;align-items:center;gap:9px;flex-wrap:wrap}
@@ -98,6 +98,7 @@ main>*{animation:rise .25s ease both}
 
 /* ---------- En-tête minimal ---------- */
 header.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:2px 2px 12px}
+header.top.compact{direction:ltr;min-height:44px;margin:0 0 8px;gap:10px}
 .brand{display:flex;align-items:center;gap:11px;min-width:0}
 .brand-mark{width:42px;height:42px;border-radius:11px;flex:0 0 auto;background:#fff;border:1px solid var(--line)}
 .avatar{width:38px;height:38px;border-radius:50%;color:#032d60;box-shadow:inset 0 0 0 1px rgba(47,58,69,.08);font-weight:700;display:inline-flex;
@@ -670,3 +671,53 @@ html[data-theme="dark"] .screen-ajouter .due-ico{background:#123d24;color:#30d15
 html[data-theme="dark"] .screen-ajouter #add-btn{background:#30d158;color:#062b12;box-shadow:0 8px 20px rgba(48,209,88,.28)}
 html[data-theme="dark"] .screen-ajouter #add-btn:active{background:#28b84c}
 html[data-theme="dark"] .screen-ajouter #cancel-edit{background:#2c2c2e;border:1px solid #3a3a3c;color:#f5f5f7}
+
+
+/* En-tête compact partout + filtre avatar 1 tap (validé par יונתן
+   le 2026-12-27 21:09) : logo petit en haut à gauche, HomeFlow en
+   petit, titre de l'écran sur la même ligne, filtre en rangée fine.
+   Clair et sombre, rien retiré de ce qui existait. */
+header.top.compact .brand{border:0;background:transparent;padding:2px;cursor:pointer;color:var(--navy);
+  display:flex;align-items:center;gap:7px;flex:0 0 auto;font:inherit}
+header.top.compact .brand-mark{width:34px;height:34px;border-radius:9px}
+header.top.compact .brand-name{font-size:16px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+header.top.compact .screen-title{margin:0;margin-left:auto;font-size:18px;line-height:1.15;text-align:right;
+  display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap;min-width:0}
+header.top.compact .screen-title>svg{width:20px;height:20px}
+header.top.compact .screen-title .badge{white-space:nowrap}
+@media (max-width:430px){
+  header.top.compact .brand-name{font-size:14.5px}
+  header.top.compact .screen-title{font-size:16.5px}
+  header.top.compact .screen-title .badge{font-size:11px;padding:2px 7px}
+}
+.avatar-filter{display:flex;gap:4px;overflow-x:auto;padding:2px 2px 6px;margin:0 -2px;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.avatar-filter::-webkit-scrollbar{display:none}
+.avatar-filter-btn{flex:1 0 54px;max-width:76px;border:0;background:transparent;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:3px;padding:3px 2px 2px;
+  color:var(--muted);font:inherit;opacity:.48;filter:grayscale(.35);transition:opacity .13s,filter .13s}
+.avatar-filter-btn.on{opacity:1;filter:none;color:var(--ink);font-weight:800}
+.avatar-filter-photo{position:relative;display:inline-flex;border-radius:50%;padding:2px;
+  border:2.5px solid transparent}
+.avatar-filter-btn.on .avatar-filter-photo{border-color:var(--filter-color)}
+.avatar-filter-photo .avatar{width:38px;height:38px}
+.avatar-filter-photo .avatar.family-avatar{width:38px;height:38px}
+.avatar-filter-photo .avatar.family-avatar svg{width:21px;height:21px}
+.avatar-filter-photo .avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.avatar-filter-count{position:absolute;top:-4px;inset-inline-end:-5px;min-width:18px;height:18px;
+  padding:0 4px;border-radius:999px;background:#d93025;color:#fff;font-size:11px;font-weight:800;
+  display:inline-flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px var(--bg)}
+.avatar-filter-name{font-size:11.5px;line-height:1.1;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.avatar-filter-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin:0 2px 2px;color:var(--muted);font-size:13px;font-weight:700}
+.avatar-filter-summary button{border:0;background:transparent;color:var(--accent-dark);
+  font:inherit;font-weight:800;cursor:pointer;padding:4px 2px;white-space:nowrap}
+html[data-theme="dark"] header.top.compact .brand{color:#fff}
+html[data-theme="dark"] header.top.compact .brand-mark{background:#fff;border-color:#2c2c2e}
+html[data-theme="dark"] .screen-taches header.top.compact .screen-title .badge{background:#0a2a4a;color:#64b5f6}
+html[data-theme="dark"] .avatar-filter-btn{color:#a8a8b3}
+html[data-theme="dark"] .avatar-filter-btn.on{color:#fff}
+html[data-theme="dark"] .avatar-filter-count{background:#ff453a;box-shadow:0 0 0 2px #0b0b0d}
+html[data-theme="dark"] .avatar-filter-summary{color:#a8a8b3}
+html[data-theme="dark"] .avatar-filter-summary button{color:#64b5f6}
+html[data-theme="dark"] .screen-controles .avatar-filter-summary button{color:#ffb74d}
