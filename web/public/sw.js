@@ -1,5 +1,5 @@
 /* Service worker — cache app shell + réception Web Push. */
-const CACHE = 'homeflow-v95';
+const CACHE = 'homeflow-v96';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest',
   '/icons/icon-192.png?v=5', '/icons/icon-512.png?v=5'];
 
@@ -48,12 +48,45 @@ self.addEventListener('push', (e) => {
     tag: data.tag || 'homeflow',
     renotify: true,
     vibrate: [200, 100, 200],
-    data: { url: data.url || '/' },
+    actions: Array.isArray(data.actions) ? data.actions : [],
+    data: { url: data.url || '/', taskId: data.taskId || null,
+      occurrenceDueAt: data.occurrenceDueAt || null },
   }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const target = (e.notification.data && e.notification.data.url) || '/';
+  /* Boutons Android « oui / non » (récupérer לירוי) : réponse directe
+     sans ouvrir l'appli, avec le cookie de session. iPhone n'a pas
+     ces boutons en web push : le tap ouvre l'écran de réponse. */
+  if ((e.action === 'pickup-yes' || e.action === 'pickup-no')
+      && e.notification.data && e.notification.data.taskId) {
+    e.waitUntil((async () => {
+      try {
+        const res = await fetch('/api/tasks/' + e.notification.data.taskId + '/pickup-answer', {
+          method: 'POST', credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ answer: e.action === 'pickup-yes' ? 'yes' : 'no',
+            occurrenceDueAt: e.notification.data.occurrenceDueAt }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error('pickup-answer ' + res.status);
+        await self.registration.showNotification('HomeFlow', {
+          body: (data && data.message) || 'HomeFlow',
+          icon: '/icons/icon-192.png?v=5', badge: '/icons/icon-192.png?v=5',
+          tag: 'pickup-answer-' + e.notification.data.taskId, renotify: true,
+          data: { url: '/' },
+        });
+      } catch (_) {
+        const list = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const client of list) {
+          if ('focus' in client) { client.navigate(target); return client.focus(); }
+        }
+        return clients.openWindow(target);
+      }
+    })());
+    return;
+  }
   e.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       for (const client of list) {

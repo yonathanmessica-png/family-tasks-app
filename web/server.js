@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-27-134';
+const APP_VERSION = '2026-12-27-135';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -429,6 +429,14 @@ const STR = {
     lateHomeworkTitle: 'HomeFlow — Devoir urgent pas encore fait',
     lateHomeworkBody: (name, subject, when) => `${name} n’a pas encore coché fait son devoir urgent de ${subject} pour ${when}.`,
     lateHomeworkWhen: (days) => days === 0 ? 'aujourd’hui' : 'demain',
+    pickupTitle: 'HomeFlow — Récupérer Liroy',
+    pickupQuestion: (title, time) => `Tu vas chercher Liroy ?\n${title} · ${time}`,
+    pickupYes: 'Oui, je m’en occupe', pickupNo: 'Non, pas aujourd’hui',
+    pickupMine: 'Parfait, c’est toi qui récupères Liroy.',
+    pickupOther: (name) => `${name} s’en occupe, pas besoin.`,
+    pickupNoted: 'Noté, merci.',
+    pickupAlertTitle: 'HomeFlow — Liroy à récupérer',
+    pickupAlertBody: (title, time) => `Personne n’a encore dit oui pour récupérer Liroy.\n${title} · ${time}`,
     forNames: (names) => `pour ${names || 'la famille'}`,
     doneBy: (name) => `fait par ${name}`,
   },
@@ -480,6 +488,15 @@ const STR = {
     lateHomeworkTitle: 'HomeFlow — עבודת בית דחופה עוד לא בוצעה',
     lateHomeworkBody: (name, subject, when, child) => `${name} עוד לא ${heVerb(child, 'סימן', 'סימנה')} שבוצעה עבודת הבית הדחופה ב${subject} ל${when}.`,
     lateHomeworkWhen: (days) => days === 0 ? 'היום' : 'מחר',
+    pickupTitle: 'HomeFlow — לאסוף את לירוי',
+    pickupQuestion: (title, time, recipient) => `${genderOf(recipient) === 'f' ? 'את הולכת' : genderOf(recipient) === 'm' ? 'אתה הולך' : 'אתה/את הולך/ת'} לאסוף את לירוי?\n${title} · ${time}`,
+    pickupYes: (recipient) => `כן, אני ${heVerb(recipient, 'מטפל', 'מטפלת')} בזה`,
+    pickupNo: (recipient) => genderOf(recipient) === 'f' ? 'לא יכולה היום' : genderOf(recipient) === 'm' ? 'לא יכול היום' : 'לא יכול/ה היום',
+    pickupMine: (recipient) => `מעולה, ${genderOf(recipient) === 'f' ? 'את מטפלת' : genderOf(recipient) === 'm' ? 'אתה מטפל' : 'אתה/את מטפל/ת'} בזה.`,
+    pickupOther: (name, holder) => `${name} ${heVerb(holder, 'מטפל', 'מטפלת')} בזה, לא צריך.`,
+    pickupNoted: 'נרשם, תודה.',
+    pickupAlertTitle: 'HomeFlow — לאסוף את לירוי',
+    pickupAlertBody: (title, time) => `עוד לא נמצא מי שיאסוף את לירוי.\n${title} · ${time}`,
     forNames: (names) => `עבור ${names || 'המשפחה'}`,
     doneBy: (name) => `בוצע על ידי ${name}`,
   },
@@ -1733,6 +1750,7 @@ function advanceRecurringTask(task, now = Date.now(), { completed = false } = {}
   task.doneBy = null;
   delete task.doneAt;
   task.claim = null; // « je m'en occupe » repart à zéro à chaque occurrence
+  delete task.pickupPrompt; // question T-30 repart à zéro aussi
   task.lastOccurrenceDueAt = previousDue;
   /* Retirer les rappels des occurrences passées/complétées, garder ceux
      de la nouvelle occurrence courante et générer la suivante. */
@@ -2388,6 +2406,143 @@ async function checkHomeworkLateAlert(now = Date.now()) {
   }
 }
 
+
+/* Notification réponse « récupérer לירוי » (יונתן 2026-12-27 23:19,
+   déployé 23:21) : pour les deux tâches récurrentes école/basket
+   destinées à Ella ET Yair, question 30 min avant l'heure, premier
+   « oui » assigné (claim existant, reset 20:00), parents prévenus.
+   Deux « non » ou aucun oui 15 min avant -> alerte Papa/Maman.
+   Android : boutons dans la notification. iPhone : tap -> appli,
+   grand écran avec les mêmes deux boutons (limite Apple web push). */
+function pickupChildren(task, users = db.users) {
+  return (task.assigneeIds || []).map((id) => users.find((u) => u.id === id))
+    .filter((u) => u && isNamedUser(u, ['yair', 'ella'], ['יאיר', 'אלה']));
+}
+function isPickupPromptTask(task, users = db.users) {
+  if (!task || !task.recurrence || task.done) return false;
+  const text = [task.title, task.titles?.fr, task.titles?.he].filter(Boolean).join(' ');
+  if (!/liroy|לירוי/i.test(text)) return false;
+  if (!/récup|recup|chercher|ramener|לאסוף|איסוף/i.test(text)) return false;
+  const kids = pickupChildren(task, users);
+  return kids.some((u) => isNamedUser(u, ['yair'], ['יאיר']))
+    && kids.some((u) => isNamedUser(u, ['ella'], ['אלה']));
+}
+function pickupPromptState(task) {
+  if (!task.pickupPrompt || task.pickupPrompt.occurrenceDueAt !== task.dueAt) {
+    task.pickupPrompt = { occurrenceDueAt: task.dueAt, answers: {} };
+  }
+  if (!task.pickupPrompt.answers) task.pickupPrompt.answers = {};
+  return task.pickupPrompt;
+}
+/* Phase pure, testable : 'ask' à T-30, 'alert' à T-15 sans oui. */
+function pickupPromptPhase(task, now = Date.now(), users = db.users) {
+  if (!isPickupPromptTask(task, users)) return null;
+  if (taskClaimerId(task)) return null; // déjà assigné : pas de question
+  if (now < task.dueAt - 30 * 60000 || now >= task.dueAt) return null;
+  const st = (task.pickupPrompt && task.pickupPrompt.occurrenceDueAt === task.dueAt)
+    ? task.pickupPrompt : { answers: {} };
+  const kids = pickupChildren(task, users);
+  const bothNo = kids.length >= 2 && kids.every((u) => st.answers?.[u.id] === 'no');
+  if (!st.askedAt && !(st.nextAskRetryAt > now)) return 'ask';
+  /* T-15 sans oui (יונתן 2026-12-27 23:23) : on renvoie la question
+     oui/non aux deux ET on alerte Papa/Maman, comme le prototype. */
+  if (now >= task.dueAt - 15 * 60000) {
+    if ((!st.alertedAt && !(st.nextAlertRetryAt > now))
+        || (!st.reaskedAt && !(st.nextReaskRetryAt > now))) return 'alert';
+    return null;
+  }
+  if (bothNo && !st.alertedAt && !(st.nextAlertRetryAt > now)) return 'alert';
+  return null;
+}
+function pickupTimeLabel(task, lang) {
+  return new Date(task.dueAt).toLocaleTimeString(lang === 'he' ? 'he-IL' : 'fr-FR',
+    { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem' });
+}
+function pickupPayload(task, repeat = false) {
+  return (recipient) => {
+    const l = normLang(recipient?.language);
+    const shown = (task.titles && task.titles[l]) || task.title;
+    const yes = l === 'he' ? STR.he.pickupYes(recipient) : STR.fr.pickupYes;
+    const no = l === 'he' ? STR.he.pickupNo(recipient) : STR.fr.pickupNo;
+    return {
+      title: STR[l].pickupTitle,
+      body: (repeat ? (l === 'he' ? 'עוד לא ענו — ' : 'Toujours pas de réponse — ') : '')
+        + (l === 'he'
+          ? STR.he.pickupQuestion(shown, pickupTimeLabel(task, l), recipient)
+          : STR.fr.pickupQuestion(shown, pickupTimeLabel(task, l))),
+      url: `/?pickup=${encodeURIComponent(task.id)}&due=${task.dueAt}`,
+      tag: (repeat ? 'pickup2-' : 'pickup-') + task.id + '-' + task.dueAt,
+      actions: [
+        { action: 'pickup-yes', title: yes },
+        { action: 'pickup-no', title: no },
+      ],
+      taskId: task.id, occurrenceDueAt: task.dueAt,
+    };
+  };
+}
+async function notifyPickupAlert(task, now = Date.now()) {
+  const st = pickupPromptState(task);
+  if (st.alertedAt || taskClaimerId(task)) return false;
+  const parents = db.users.filter((u) => isParent(u)).map((u) => u.id);
+  const result = await pushToUsers(parents, (recipient) => {
+    const l = normLang(recipient?.language);
+    const shown = (task.titles && task.titles[l]) || task.title;
+    return { title: STR[l].pickupAlertTitle,
+      body: STR[l].pickupAlertBody(shown, pickupTimeLabel(task, l)),
+      url: '/', tag: 'pickup-alert-' + task.id + '-' + task.dueAt };
+  }, 'pickup-alerte-parents');
+  if (result.sent > 0) { st.alertedAt = now; delete st.nextAlertRetryAt; }
+  else st.nextAlertRetryAt = now + 5 * 60000;
+  return true;
+}
+
+/* Après assignation (réponse oui à T-30), les rappels T-15 et à
+   l'heure ne partent QU'À la personne assignée (יונתן 2026-12-27
+   23:22) : l'autre enfant et les parents ont déjà été prévenus du
+   « oui », inutile de les re-notifier. Sans assignation, rappels
+   normaux aux destinataires. */
+function reminderTargetsForTask(task, r, users = db.users) {
+  const occ = r.occurrenceDueAt || task.dueAt;
+  const claimer = (task.claim && task.claim.occurrenceDueAt === occ) ? task.claim.userId : null;
+  if (claimer && isPickupPromptTask(task, users) && ['m30', 'm15', 'exact'].includes(r.kind)) {
+    return [claimer];
+  }
+  return [...new Set([...task.assigneeIds, ...(claimer ? [claimer] : [])])];
+}
+
+async function checkPickupPrompts(now = Date.now()) {
+  let changed = false;
+  for (const task of db.tasks) {
+    const phase = pickupPromptPhase(task, now);
+    if (!phase) continue;
+    const st = pickupPromptState(task);
+    if (phase === 'ask') {
+      const kids = pickupChildren(task).map((u) => u.id);
+      const result = await pushToUsers(kids, pickupPayload(task), 'pickup-question');
+      if (result.sent > 0) { st.askedAt = now; delete st.nextAskRetryAt; }
+      else st.nextAskRetryAt = now + 5 * 60000;
+      changed = true;
+      /* Si on découvre la tâche déjà dans la fenêtre T-15 (serveur
+         endormi), l'alerte parents part dans la même passe. */
+      if (pickupPromptPhase(task, now) === 'alert') {
+        if (await notifyPickupAlert(task, now)) changed = true;
+      }
+    } else if (phase === 'alert') {
+      if (await notifyPickupAlert(task, now)) changed = true;
+      /* Deuxième question aux deux à T-15, boutons oui/non inclus. */
+      if (now >= task.dueAt - 15 * 60000 && !st.reaskedAt
+          && !(st.nextReaskRetryAt > now) && !taskClaimerId(task)) {
+        const kids = pickupChildren(task).map((u) => u.id);
+        const result = await pushToUsers(kids, pickupPayload(task, true), 'pickup-question-2');
+        if (result.sent > 0) { st.reaskedAt = now; delete st.nextReaskRetryAt; }
+        else st.nextReaskRetryAt = now + 5 * 60000;
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
 /* Rappels programmés : vérification périodique côté serveur.
    Un rappel n'est marqué envoyé que si au moins un appareil l'a reçu.
    Sans appareil abonné ou en cas d'échec, on réessaie avec un délai
@@ -2404,6 +2559,7 @@ async function checkReminders() {
     if (clearShoppingOnFriday(now)) changed = true;
     if (await checkWeatherAlert(now)) changed = true;
     if (await checkHomeworkLateAlert(now)) changed = true;
+    if (await checkPickupPrompts(now)) changed = true;
     for (const task of db.tasks) {
       if (task.translationPending?.length && await ensureTaskTranslations(task)) changed = true;
     }
@@ -2425,9 +2581,7 @@ async function checkReminders() {
         /* Le parent qui s'en occupe via « Assigner à… » peut ne pas
            être destinataire : il reçoit quand même les rappels de
            SON occurrence, en plus des destinataires. */
-        const reminderTargets = [...new Set([...task.assigneeIds,
-          ...(task.claim && task.claim.occurrenceDueAt === (r.occurrenceDueAt || task.dueAt)
-            ? [task.claim.userId] : [])])];
+        const reminderTargets = reminderTargetsForTask(task, r);
         const result = await pushToUsers(reminderTargets,
           taskPayload(task, 'reminderTitle', r.occurrenceDueAt || task.dueAt), `rappel-${r.kind}`);
         r.attempts = (r.attempts || 0) + 1;
@@ -2824,6 +2978,70 @@ async function api(req, res, url) {
     await saveDb();
     console.log(`[translation] reçue du téléphone ${task.titleLang}->${to} tâche ${task.id}`);
     return sendJson(res, 200, { ok: true, task: taskForUser(task, lang) });
+  }
+
+  const pickupMatch = /^\/api\/tasks\/([^/]+)\/pickup-answer$/.exec(p);
+  if (pickupMatch && method === 'POST') {
+    const task = db.tasks.find((x) => x.id === pickupMatch[1]);
+    if (!task) return errJson(res, 404, lang, 'taskNotFound');
+    const kids = pickupChildren(task);
+    if (!isPickupPromptTask(task) || !kids.some((u) => u.id === me.id)) {
+      return errJson(res, 403, lang, 'cantClaimTask');
+    }
+    if (Number(body.occurrenceDueAt) && Number(body.occurrenceDueAt) !== task.dueAt) {
+      return sendJson(res, 409, { ok: false, errorKey: 'staleOccurrence',
+        message: lang === 'he' ? 'המשימה כבר עברה למועד הבא.' : 'Cette tâche est déjà passée à l’occurrence suivante.' });
+    }
+    const answer = body.answer === 'yes' ? 'yes' : body.answer === 'no' ? 'no' : null;
+    if (!answer) return errJson(res, 400, lang, 'invalidRequest');
+    const st = pickupPromptState(task);
+    const holderId = taskClaimerId(task);
+    const holder = holderId ? db.users.find((u) => u.id === holderId) : null;
+    if (answer === 'yes') {
+      if (holder && holder.id !== me.id) {
+        st.answers[me.id] = 'yes';
+        await saveDb();
+        return sendJson(res, 200, { ok: true, alreadyClaimed: true,
+          message: lang === 'he'
+            ? STR.he.pickupOther(displayName(holder, lang, me), holder)
+            : STR.fr.pickupOther(displayName(holder, lang, me)),
+          task: taskForUser(task, lang) });
+      }
+      const alreadyMine = holder && holder.id === me.id;
+      st.answers[me.id] = 'yes';
+      if (!alreadyMine) {
+        task.claim = { userId: me.id, occurrenceDueAt: task.dueAt, at: Date.now(), via: 'pickup-prompt' };
+      }
+      await saveDb();
+      if (!alreadyMine) {
+        const targets = [...new Set([
+          ...db.users.filter((u) => isParent(u)).map((u) => u.id),
+          ...kids.filter((u) => u.id !== me.id).map((u) => u.id),
+        ])].filter((id) => id !== me.id);
+        pushToUsers(targets, (recipient) => {
+          const l = normLang(recipient?.language);
+          const shown = (task.titles && task.titles[l]) || task.title;
+          return { title: t(l, 'claimTitle'),
+            body: STR[l].claimBody(displayName(me, l, recipient), shown, me),
+            url: '/', tag: 'claim-' + task.id + '-' + task.dueAt };
+        }, 'pickup-oui').catch((e) => console.error(e));
+      }
+      return sendJson(res, 200, { ok: true, claimed: true,
+        message: lang === 'he' ? STR.he.pickupMine(me) : STR.fr.pickupMine,
+        task: taskForUser(task, lang) });
+    }
+    st.answers[me.id] = 'no';
+    await saveDb();
+    if (!holder && kids.every((u) => st.answers[u.id] === 'no')) {
+      await notifyPickupAlert(task).catch((e) => console.error(e));
+      await saveDb().catch(() => {});
+    }
+    return sendJson(res, 200, { ok: true, answer: 'no',
+      message: holder && holder.id !== me.id
+        ? (lang === 'he' ? STR.he.pickupOther(displayName(holder, lang, me), holder)
+          : STR.fr.pickupOther(displayName(holder, lang, me)))
+        : STR[lang].pickupNoted,
+      task: taskForUser(task, lang) });
   }
   const taskMatch = /^\/api\/tasks\/([^/]+)$/.exec(p);
   if (taskMatch && method === 'PATCH') {
@@ -3492,4 +3710,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
+module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };

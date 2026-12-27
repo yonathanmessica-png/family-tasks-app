@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-134';
+const APP_VERSION = '2026-12-27-135';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -96,7 +96,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     shopClearChecked: 'Vider les articles achetés', shopConfirmClear: 'Vider tous les articles déjà achetés ?',
     shopCleared: 'Articles achetés enlevés de la liste.', shopDeleted: 'Article enlevé de la liste.',
     shopConfirmDelete: 'Enlever cet article de la liste ?', shopToBuy: '{n} à acheter',
-    claimBtn: 'Je m’en occupe', claimedBy: '{name} s’en occupe', claimRelease: 'Je ne m’en occupe plus', claimAssign: 'Assigner à…', claimNobody: 'Personne', claimYou: 'Tu t’en occupes',
+    claimBtn: 'Je m’en occupe', pickupQuestion: 'Tu vas chercher Liroy ?', pickupYes: 'Oui, je m’en occupe', pickupNo: 'Non, pas aujourd’hui', pickupClose: 'Fermer', claimedBy: '{name} s’en occupe', claimRelease: 'Je ne m’en occupe plus', claimAssign: 'Assigner à…', claimNobody: 'Personne', claimYou: 'Tu t’en occupes',
     calPrev: 'Semaine précédente', calNext: 'Semaine suivante', calThisWeek: 'Cette semaine', calEmptyDay: 'Rien', calDetail: 'Détail de la tâche', calViewMonth: 'Mois', calViewWeek: 'Semaine', calViewList: 'Liste', calPrevMonth: 'Mois précédent', calNextMonth: 'Mois suivant', calThisMonth: 'Ce mois', calListEmpty: 'Aucune tâche à venir.', calLegendTask: 'Tâche', calLegendExam: 'Contrôle', calLegendShop: 'Courses', calShopToBuy: '{n} à acheter', calExamTomorrow: 'Contrôle demain', calHomeworkTomorrow: 'Devoir important demain',
     today: 'Aujourd’hui', tomorrow: 'Demain', overdue: 'En retard', secLater: 'Plus tard', secPastDone: 'Passées et faites', secExamPastDone: 'Passés et faits', tapToChoose: 'Appuie pour changer',
     secWhat: 'La tâche', secWho: 'Pour qui ?', secWhen: 'Quand, et à quel rythme ?', secReminders: 'Les rappels',
@@ -276,7 +276,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     shopClearChecked: 'רוקן את מה שנקנה', shopConfirmClear: 'לרוקן את כל המוצרים שכבר נקנו?',
     shopCleared: 'המוצרים שנקנו הוסרו מהרשימה.', shopDeleted: 'המוצר הוסר מהרשימה.',
     shopConfirmDelete: 'להסיר את המוצר הזה מהרשימה?', shopToBuy: '{n} לקנות',
-    claimBtn: 'אני מטפל בזה', claimedBy: '{name} מטפל בזה', claimRelease: 'אני כבר לא מטפל בזה', claimAssign: 'להעביר אל…', claimNobody: 'אף אחד', claimYou: 'אתה מטפל בזה',
+    claimBtn: 'אני מטפל בזה', pickupQuestionM: 'אתה הולך לאסוף את לירוי?', pickupQuestionF: 'את הולכת לאסוף את לירוי?', pickupYesM: 'כן, אני מטפל בזה', pickupYesF: 'כן, אני מטפלת בזה', pickupNoM: 'לא יכול היום', pickupNoF: 'לא יכולה היום', pickupClose: 'סגור', claimedBy: '{name} מטפל בזה', claimRelease: 'אני כבר לא מטפל בזה', claimAssign: 'להעביר אל…', claimNobody: 'אף אחד', claimYou: 'אתה מטפל בזה',
     calPrev: 'שבוע קודם', calNext: 'שבוע הבא', calThisWeek: 'השבוע', calEmptyDay: 'אין כלום', calDetail: 'פרטי המשימה', calViewMonth: 'חודש', calViewWeek: 'שבוע', calViewList: 'רשימה', calPrevMonth: 'חודש קודם', calNextMonth: 'חודש הבא', calThisMonth: 'החודש', calListEmpty: 'אין משימות קרובות.', calLegendTask: 'משימה', calLegendExam: 'מבחן', calLegendShop: 'קניות', calShopToBuy: '{n} לקנות', calExamTomorrow: 'מבחן מחר', calHomeworkTomorrow: 'עבודת בית להגשה מחר',
     today: 'היום', tomorrow: 'מחר', overdue: 'באיחור', secLater: 'בהמשך', secPastDone: 'עברו ובוצעו', secExamPastDone: 'עברו ובוצעו', tapToChoose: 'לחץ כדי לשנות',
     secWhat: 'המשימה', secWho: 'עבור מי?', secWhen: 'מתי, ובאיזה קצב?', secReminders: 'התזכורות',
@@ -1048,6 +1048,69 @@ function bindAvatarFilter(el, kind, rerender) {
   }));
 }
 
+
+/* Écran de réponse « récupérer לירוי » (tap notification, surtout
+   iPhone où Apple ne donne pas de boutons web push) : deux gros
+   boutons, même logique serveur que les boutons Android. */
+let pickupPromptId = new URLSearchParams(location.search).get('pickup');
+function pickupOverlayHtml() {
+  if (!pickupPromptId || !me) return '';
+  const task = tasks.find((x) => x.id === pickupPromptId);
+  if (!task) return '';
+  const dueAt = task.dueAt;
+  const claimer = (task.claim && task.claim.occurrenceDueAt === dueAt)
+    ? userById(task.claim.userId) : null;
+  const q = lang === 'he'
+    ? (genderOf(me) === 'f' ? t('pickupQuestionF') : t('pickupQuestionM'))
+    : t('pickupQuestion');
+  const yes = lang === 'he' ? (genderOf(me) === 'f' ? t('pickupYesF') : t('pickupYesM')) : t('pickupYes');
+  const no = lang === 'he' ? (genderOf(me) === 'f' ? t('pickupNoF') : t('pickupNoM')) : t('pickupNo');
+  const body = claimer
+    ? `<p class="pickup-claimed">${esc(claimer.id === me.id ? claimYouText() : claimedByText(claimer))}</p>`
+    : `<div class="pickup-actions">
+        <button type="button" class="pickup-yes" data-pickup-answer="yes">${esc(yes)}</button>
+        <button type="button" class="pickup-no" data-pickup-answer="no">${esc(no)}</button>
+      </div>`;
+  return `<div class="pickup-overlay" role="dialog" aria-modal="true" aria-label="${esc(q)}">
+    <div class="pickup-card">
+      <button type="button" class="pickup-close" data-pickup-close aria-label="${esc(t('pickupClose'))}">✕</button>
+      <h3>${esc(q)}</h3>
+      <p class="pickup-task">${esc(task.title)} · ${esc(dayLabel(task.dueAt))}</p>
+      ${body}
+    </div>
+  </div>`;
+}
+function bindPickupOverlay() {
+  const close = () => {
+    pickupPromptId = null;
+    history.replaceState(null, '', location.pathname);
+    render();
+  };
+  document.querySelector('[data-pickup-close]')?.addEventListener('click', close);
+  document.querySelectorAll('[data-pickup-answer]').forEach((b) => b.addEventListener('click', async () => {
+    const task = tasks.find((x) => x.id === pickupPromptId);
+    if (!task) return close();
+    setBusy(b, true);
+    try {
+      const data = await api('/api/tasks/' + task.id + '/pickup-answer', {
+        method: 'POST',
+        body: { answer: b.dataset.pickupAnswer, occurrenceDueAt: task.dueAt },
+      });
+      pickupPromptId = null;
+      history.replaceState(null, '', location.pathname);
+      await refresh();
+      setMsg('ok', data.message || '');
+      render();
+    } catch (err) {
+      setMsg('err', err.message);
+      pickupPromptId = null;
+      history.replaceState(null, '', location.pathname);
+      await refresh().catch(() => {});
+      render();
+    }
+  }));
+}
+
 /* ---------------- Rendu principal ---------------- */
 function render() {
   if (!me) return renderAuth();
@@ -1092,6 +1155,8 @@ function render() {
   else if (tab === 'localisation') renderLocation();
   else if (tab === 'profil' && isAdmin()) renderFamily();
   else renderProfile();
+  const pickupHtml = pickupOverlayHtml();
+  if (pickupHtml) { $app.insertAdjacentHTML('beforeend', pickupHtml); bindPickupOverlay(); }
 }
 
 function dayLabel(ts) {

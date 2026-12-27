@@ -2369,6 +2369,76 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         && serverSrc.includes('homework-late-'));
     }
 
+
+    /* --- Notification réponse récupérer לירוי (יונתן 2026-12-27 23:21) --- */
+    {
+      const { isPickupPromptTask, pickupPromptPhase, reminderTargetsForTask } = require('./server');
+      const usersProbe = [
+        { id: ellaId, name: 'Ella', nameHe: 'אלה' },
+        { id: yairId, name: 'Yair', nameHe: 'יאיר' },
+      ];
+      const due = Date.now() + 20 * 60000;
+      const probe = { title: 'Récupérer Liroy à l’école', titles: { fr: 'Récupérer Liroy à l’école', he: 'לאסוף את לירוי מבית הספר' },
+        recurrence: { type: 'weekly', days: [0, 2, 3, 4] }, dueAt: due, done: false, claim: null,
+        assigneeIds: [ellaId, yairId], pickupPrompt: null };
+      check('pickup : tâche récurrente Ella+Yair לירוי reconnue, autres exclues',
+        isPickupPromptTask(probe, usersProbe)
+        && !isPickupPromptTask({ ...probe, recurrence: null }, usersProbe)
+        && !isPickupPromptTask({ ...probe, assigneeIds: [ellaId] }, usersProbe)
+        && !isPickupPromptTask({ ...probe, title: 'Ranger la chambre', titles: {} }, usersProbe));
+      check('pickup : question T-30, à T-15 re-question aux deux + alerte parents, rien si assigné',
+        pickupPromptPhase(probe, due - 31 * 60000, usersProbe) === null
+        && pickupPromptPhase(probe, due - 30 * 60000, usersProbe) === 'ask'
+        && pickupPromptPhase({ ...probe, pickupPrompt: { occurrenceDueAt: due, askedAt: due - 30 * 60000, answers: {} } },
+          due - 15 * 60000, usersProbe) === 'alert'
+        && pickupPromptPhase({ ...probe, claim: { userId: ellaId, occurrenceDueAt: due } },
+          due - 20 * 60000, usersProbe) === null
+        && pickupPromptPhase({ ...probe, pickupPrompt: { occurrenceDueAt: due, askedAt: due - 30 * 60000, alertedAt: due - 15 * 60000, answers: {} } },
+          due - 14 * 60000, usersProbe) === 'alert'
+        && pickupPromptPhase({ ...probe, pickupPrompt: { occurrenceDueAt: due, askedAt: due - 30 * 60000, alertedAt: due - 15 * 60000, reaskedAt: due - 15 * 60000, answers: {} } },
+          due - 14 * 60000, usersProbe) === null);
+
+      check('pickup : après assignation, rappels T-15 et à l’heure seulement à l’assigné',
+        JSON.stringify(reminderTargetsForTask(
+          { ...probe, claim: { userId: yairId, occurrenceDueAt: due } },
+          { kind: 'm15', occurrenceDueAt: due }, usersProbe)) === JSON.stringify([yairId])
+        && JSON.stringify(reminderTargetsForTask(
+          { ...probe, claim: { userId: yairId, occurrenceDueAt: due } },
+          { kind: 'exact', occurrenceDueAt: due }, usersProbe)) === JSON.stringify([yairId])
+        && reminderTargetsForTask(probe, { kind: 'm15', occurrenceDueAt: due }, usersProbe).length === 2);
+      const pickupTask = await req('/api/tasks', { method: 'POST', token: adminToken, body: {
+        title: 'Récupérer Liroy au basket', dueAt: due,
+        assigneeIds: [ellaId, yairId], recurrence: { type: 'weekly', days: [new Date(due).getDay()] },
+        reminderSpecs: [],
+      } });
+      const pickupId = pickupTask.json.task.id;
+      const pickupDue = pickupTask.json.task.dueAt;
+      const ellaNo = await req('/api/tasks/' + pickupId + '/pickup-answer',
+        { method: 'POST', token: ellaToken, body: { answer: 'no', occurrenceDueAt: pickupDue } });
+      check('pickup : Ella dit non, noté en hébreu, pas encore assigné',
+        ellaNo.status === 200 && ellaNo.json.answer === 'no' && !ellaNo.json.task.claim,
+        JSON.stringify(ellaNo.json));
+      const yairYes = await req('/api/tasks/' + pickupId + '/pickup-answer',
+        { method: 'POST', token: yairToken, body: { answer: 'yes', occurrenceDueAt: pickupDue } });
+      check('pickup : Yair dit oui, assigné à lui (claim occurrence)',
+        yairYes.status === 200 && yairYes.json.claimed === true
+        && yairYes.json.task.claim?.userId === yairId
+        && yairYes.json.task.claim?.occurrenceDueAt === pickupDue,
+        JSON.stringify(yairYes.json));
+      const ellaLateYes = await req('/api/tasks/' + pickupId + '/pickup-answer',
+        { method: 'POST', token: ellaToken, body: { answer: 'yes', occurrenceDueAt: pickupDue } });
+      check('pickup : Ella oui après Yair, pas de vol, message « לא צריך »',
+        ellaLateYes.status === 200 && ellaLateYes.json.alreadyClaimed === true
+        && /לא צריך|pas besoin/.test(ellaLateYes.json.message || '')
+        && ellaLateYes.json.task.claim?.userId === yairId,
+        JSON.stringify(ellaLateYes.json));
+      const swJs = await req('/sw.js');
+      check('pickup : boutons Android dans la notification + réponse directe SW',
+        swJs.text.includes("e.action === 'pickup-yes'") && swJs.text.includes('/pickup-answer')
+        && appJs.text.includes('pickupOverlayHtml') && appJs.text.includes('data-pickup-answer'));
+      await req('/api/tasks/' + pickupId, { method: 'DELETE', token: adminToken });
+    }
+
     /* --- Persistance Postgres simulée (faux pool, aucun réseau) --- */
     const { createPostgresStore, createSaver } = require('./storage');
     const rows = new Map();

@@ -751,3 +751,15 @@ html[data-theme="dark"] .screen-ajouter input[type=date],html[data-theme="dark"]
 html[data-theme="dark"] #exam-submit.exam-submit-exam{background:#ff9f0a;color:#1c1200;box-shadow:0 8px 20px rgba(255,159,10,.28)}
 html[data-theme="dark"] #exam-submit.exam-submit-homework{background:#bf5af2;color:#fff;box-shadow:0 8px 20px rgba(191,90,242,.28)}
 html[data-theme="dark"] #exam-cancel{background:#2c2c2e;border:1px solid #3a3a3c;color:#f5f5f7}
+
+/* Écran réponse récupérer לירוי : deux gros boutons, clair et sombre. */
+.pickup-overlay{position:fixed;inset:0;z-index:80;background:rgba(3,20,40,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+.pickup-card{position:relative;width:100%;max-width:420px;background:var(--card,#fff);color:var(--text,#032d60);border-radius:24px;padding:28px 22px 22px;box-shadow:0 18px 50px rgba(0,0,0,.35);text-align:center}
+.pickup-card h3{margin:0 28px 8px;font-size:1.45rem;line-height:1.25}
+.pickup-task{margin:0 0 20px;color:var(--muted,#5c6b7a);font-weight:600}
+.pickup-actions{display:grid;gap:12px}
+.pickup-yes,.pickup-no{border:0;border-radius:16px;padding:18px 14px;font-size:1.15rem;font-weight:800;cursor:pointer;width:100%}
+.pickup-yes{background:#00a651;color:#fff}
+.pickup-no{background:var(--bg,#edf5fc);color:var(--text,#032d60);border:2px solid var(--border,#d7e3f0)}
+.pickup-claimed{font-size:1.15rem;font-weight:800;margin:8px 0 4px}
+.pickup-close{position:absolute;top:10px;inset-inline-end:12px;border:0;background:transparent;color:var(--muted,#5c6b7a);font-size:1.1rem;cursor:pointer;padding:8px}
