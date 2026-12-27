@@ -1865,6 +1865,28 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
             === '2027-01-01T18:00:00.000Z,2027-01-02T18:00:00.000Z',
           JSON.stringify(doc.reminders));
       }
+      {
+        const { seedYairMedicines, SEED_YAIR_MEDICINES_KEY } = require('./server');
+        const medState = { users: [
+          { id: 'u-yon', username: 'yonathan', name: 'Yonathan', nameFr: 'Yonathan', nameHe: 'יונתן' },
+        ], tasks: [] };
+        const mFirst = seedYairMedicines(medState, Date.UTC(2026, 11, 27, 16, 13));
+        const mSecond = seedYairMedicines(medState, Date.UTC(2026, 11, 27, 16, 20));
+        const med = medState.tasks[0];
+        check('seed médicaments Yair : 1 tâche idempotente, Yonathan seul, ven. 1er janv. 08:00 Jérusalem',
+          mFirst === true && mSecond === false && medState.tasks.length === 1
+          && !!medState.seeds[SEED_YAIR_MEDICINES_KEY]
+          && med.assigneeIds.join(',') === 'u-yon' && med.createdBy === 'u-yon'
+          && new Date(med.dueAt).toISOString() === '2027-01-01T06:00:00.000Z',
+          JSON.stringify(med));
+        check('seed médicaments Yair : titres FR/HE, rappels 07:30 et 08:00 Jérusalem',
+          med.titles.fr === 'Aller chercher les médicaments de Yair'
+          && med.titles.he === 'ללכת לקחת את התרופות של יאיר'
+          && med.reminderSpecs.join(',') === 'm30,exact'
+          && med.reminders.map((r) => new Date(r.at).toISOString()).join(',')
+            === '2027-01-01T05:30:00.000Z,2027-01-01T06:00:00.000Z',
+          JSON.stringify(med.reminders));
+      }
       const { fixSeededBidiTitles } = require('./server');
       const garbled = { tasks: [{ title: 'Devoirs de 5 : מקרא questions dans le cahier',
         titles: { fr: 'Devoirs de 5 : מקרא questions dans le cahier', he: 'שיעורי בית במקרא: 5 שאלות במחברת' } }] };

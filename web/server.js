@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-27-108';
+const APP_VERSION = '2026-12-27-109';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -78,6 +78,7 @@ async function loadDb() {
   ensureAdminExists(db);
   seedWeekEllaYair(db);
   seedYairDoctor(db);
+  seedYairMedicines(db);
   fixSeededBidiTitles(db);
   fixMilkyShopping(db);
   backfillShoppingCatalogNames(db);
@@ -2006,6 +2007,50 @@ function seedYairDoctor(state, now = Date.now()) {
   return true;
 }
 
+
+/* Seed ponctuel demandé par יונתן le 2026-12-27 18:13 : aller chercher
+   les médicaments de Yair, vendredi 2027-01-01 08:00, tâche pour
+   Yonathan seul, rappels 30 min avant (07:30) et à l'heure (08:00).
+   Idempotent : marqueur persistant + déduplication titre/date. */
+const SEED_YAIR_MEDICINES_KEY = 'yair-medicaments-2027-01-01-v1';
+function seedYairMedicines(state, now = Date.now()) {
+  if (!state?.users?.length) return false;
+  state.tasks ||= []; state.seeds ||= {};
+  if (state.seeds[SEED_YAIR_MEDICINES_KEY]) return false;
+  const yonathan = state.users.find((u) =>
+    ['yonathan', 'yonatan', 'jonathan'].includes(normName(u.username))
+    || ['yonathan', 'yonatan', 'jonathan'].includes(normName(u.name))
+    || ['yonathan', 'yonatan', 'jonathan'].includes(normName(u.nameFr))
+    || u.nameHe === 'יונתן');
+  if (!yonathan) return false;
+  const fr = 'Aller chercher les médicaments de Yair';
+  const he = 'ללכת לקחת את התרופות של יאיר';
+  const dueAt = jerusalemInstant(2027, 1, 1, 8, 0);
+  const specs = ['m30', 'exact'];
+  const exists = state.tasks.some((t) => t.dueAt === dueAt
+    && (t.assigneeIds || []).includes(yonathan.id)
+    && (t.title === fr || t.titles?.fr === fr || t.titles?.he === he));
+  const created = [];
+  if (!exists) {
+    const task = {
+      id: uid(), title: fr, titleLang: 'fr',
+      titles: { fr, he },
+      translationPending: [], translationStatus: { fr: 'ok', he: 'ok' },
+      manualTitles: { fr: true, he: true },
+      dueAt, startAt: dueAt, recurrence: null,
+      reminderSpecs: [...specs], reminders: buildReminders(specs, dueAt),
+      done: false, doneBy: null, claim: null,
+      assigneeIds: [yonathan.id],
+      createdBy: yonathan.id, createdAt: now,
+      seedKey: SEED_YAIR_MEDICINES_KEY,
+    };
+    state.tasks.push(task); created.push(task.id);
+  }
+  state.seeds[SEED_YAIR_MEDICINES_KEY] = { at: now, tasks: created };
+  console.log(`[seed] médicaments Yair : ${created.length} tâche ajoutée.`);
+  return true;
+}
+
 /* Titres seedés : pas de mélange français/hébreu (demande יונתן
    2026-12-26). En français tout en français (Mikra, secrétariat,
    autorisation), en hébreu tout en hébreu. Corrige aussi l'ancienne
@@ -3266,4 +3311,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
+module.exports = { isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
