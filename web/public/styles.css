@@ -557,8 +557,8 @@ html[data-theme="dark"] .avatar-stack .avatar{box-shadow:0 0 0 2px var(--surface
 html[data-theme="dark"] .loc-avatar{box-shadow:0 0 0 3px var(--surface),0 3px 10px rgba(0,0,0,.35)}
 html[data-theme="dark"] .cal-exam-banner{background:#45300d;border-color:#d98a16;color:#ffe0ae}
 html[data-theme="dark"] .cal-exam-banner-text strong{color:#ffd27a}
-html[data-theme="dark"] .loc-where-btn{background:#145c4c;color:#c9f7e8}
-html[data-theme="dark"] .loc-where-btn:active{background:#1b735f}
+html[data-theme="dark"] .loc-where-btn{background:#c9f2e4;color:#087f6b}
+html[data-theme="dark"] .loc-where-btn:active{background:#aee9d5}
 html[data-theme="dark"] .loc-nav-btn.waze,html[data-theme="dark"] .loc-nav-btn.moovit,html[data-theme="dark"] .loc-nav-btn.gmap{background:#1d2b3a;color:#9fd0ff}
 html[data-theme="dark"] code{background:#26262c;color:var(--ink)}
 html[data-theme="dark"] input::placeholder{color:#9a9aa5}
