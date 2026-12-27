@@ -939,6 +939,35 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && (appJs.text.match(/task\.claim\.occurrenceDueAt === occ/g) || []).length === 2
       && !appJs.text.includes('task.claim.occurrenceDueAt === task.dueAt')
       && appJs.text.includes('const canClaim = multi && !task.done && isCurrentOccurrence'));
+    /* יונתן 2026-12-27 18:27-18:28 : reset quotidien à 20:00, pas 08:00.
+       Récupérer לירוי dimanche 16:30, Ella מטפל/ת בזה : elle disparaît
+       dimanche 20:00 Israël et la tâche passe à mardi, libre. Le reset
+       est le premier 20:00 après l'heure de la tâche, donc un claim
+       pris avant une tâche du même jour n'est jamais effacé avant. */
+    {
+      const { recurringClaimResetAt, advanceRecurringTask } = require('./server');
+      const sun1630 = Date.UTC(2026, 11, 27, 14, 30); // dimanche 27/12 16:30 Israël
+      const sun2000 = Date.UTC(2026, 11, 27, 18, 0); // dimanche 20:00 Israël
+      const tue1630 = Date.UTC(2026, 11, 29, 14, 30); // mardi 29/12 16:30 Israël
+      check('reset claim 20:00 : dimanche 16:30 -> dimanche 20:00 Israël',
+        recurringClaimResetAt(sun1630) === sun2000,
+        new Date(recurringClaimResetAt(sun1630)).toISOString());
+      check('reset claim 20:00 : tâche 21:00 -> lendemain 20:00, pas effacée avant',
+        recurringClaimResetAt(Date.UTC(2026, 11, 27, 19, 0)) === Date.UTC(2026, 11, 28, 18, 0)
+        && recurringClaimResetAt(sun2000) === Date.UTC(2026, 11, 28, 18, 0));
+      const pickup = {
+        dueAt: sun1630, recurrence: { type: 'weekly', days: [0, 2, 3, 4] },
+        done: false, claim: { userId: ellaId, occurrenceDueAt: sun1630, at: sun1630 - 3600000 },
+        reminderSpecs: ['m15', 'm30', 'at'], reminders: [],
+      };
+      const beforeReset = advanceRecurringTask(pickup, sun2000 - 60000);
+      check('reset claim 20:00 : à 19:59 Ella reste affichée, tâche toujours dimanche',
+        beforeReset === false && pickup.dueAt === sun1630 && pickup.claim?.userId === ellaId);
+      const atReset = advanceRecurringTask(pickup, sun2000);
+      check('reset claim 20:00 : à 20:00 Ella disparaît, tâche mardi libre',
+        atReset === true && pickup.dueAt === tue1630 && pickup.claim === null && pickup.done === false,
+        JSON.stringify({ dueAt: new Date(pickup.dueAt).toISOString(), claim: pickup.claim }));
+    }
     check('app.js : bouton je m’en occupe + calendrier, sans dictée vocale',
       (appJs.text.match(/claimBtn:/g) || []).length === 2
       && (appJs.text.match(/tabCalendar:/g) || []).length === 2

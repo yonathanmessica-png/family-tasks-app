@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-27-109';
+const APP_VERSION = '2026-12-27-110';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -1660,9 +1660,27 @@ function ensureOccurrenceReminders(task) {
   for (const r of task.reminders) if (!r.occurrenceDueAt) r.occurrenceDueAt = task.dueAt;
   task.reminders.sort((a, b) => a.at - b.at);
 }
+/* Reset quotidien du « je m'en occupe » à 20:00 Asia/Jerusalem
+   (demande יונתן 2026-12-27 18:27-18:28 : Ella a récupéré לירוי à
+   16:30, à quelle heure disparaît-elle ? Réponse retenue : 20:00).
+   Le reset est le premier 20:00 STRICTEMENT APRÈS l'heure de
+   l'occurrence, jamais un 20:00 aveugle : un claim pris le matin
+   pour une tâche de 16:30 n'est pas effacé avant la tâche, il
+   disparaît à 20:00 le soir même ; une tâche de 21:00 garde son
+   claim jusqu'au lendemain 20:00. Avant ce correctif, le claim
+   restait jusqu'à l'occurrence suivante (dimanche 16:30 -> mardi
+   16:30 pour récupérer לירוי) sauf appui sur « בוצע ». */
+function recurringClaimResetAt(dueAt) {
+  const p = tzParts(dueAt);
+  const sameDay = jerusalemInstant(p.year, p.month, p.day, 20, 0);
+  if (sameDay > dueAt) return sameDay;
+  const d = addDaysYmd(p.year, p.month, p.day, 1);
+  return jerusalemInstant(d.year, d.month, d.day, 20, 0);
+}
 /* Fait avancer une tâche récurrente : occurrence cochée faite, ou
-   occurrence suivante déjà arrivée (la précédente, non faite, est
-   remplacée par la courante). Renvoie true si dueAt a changé. */
+   reset de 20:00 passé (l'occurrence du jour, faite ou non, laisse
+   la place à la suivante et le claim repart à zéro). Renvoie true
+   si dueAt a changé. */
 function advanceRecurringTask(task, now = Date.now(), { completed = false } = {}) {
   const recurrence = normalizeRecurrence(task.recurrence);
   if (!recurrence) return false;
@@ -1673,7 +1691,7 @@ function advanceRecurringTask(task, now = Date.now(), { completed = false } = {}
     while (due && due <= now) due = nextOccurrence(due, recurrence); // sauter les occurrences manquées
   } else {
     let next = nextOccurrence(due, recurrence);
-    while (next && next <= now) { due = next; next = nextOccurrence(due, recurrence); }
+    while (next && recurringClaimResetAt(due) <= now) { due = next; next = nextOccurrence(due, recurrence); }
   }
   if (!due || due === task.dueAt) { ensureOccurrenceReminders(task); return false; }
   const previousDue = task.dueAt;
@@ -3311,4 +3329,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
+module.exports = { recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
