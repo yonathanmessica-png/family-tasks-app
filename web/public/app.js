@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-127';
+const APP_VERSION = '2026-12-27-128';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -1851,7 +1851,14 @@ function renderExams() {
   const childOptions = sortFamily(users.filter(isExamChildUser).filter((u) => isAdmin() || u.id === me.id));
   const examFilterPeople = sortFamily(users.filter(isExamChildUser).filter((u) => isAdmin() || u.id === me.id));
   const examCountFor = (id) => exams.filter((exam) => !exam.done && examDayDiff(exam) >= 0 && (!id || exam.childId === id)).length;
-  const selectedChild = (editing && childOptions.some((u) => u.id === editing.childId)) ? editing.childId : null;
+  /* יונתן 2026-12-27 21:48 : un enfant non-admin ajoute toujours
+     pour lui-même — pas de champ « Pour qui ? » chez lui, il est
+     coché d'office (champ caché). Les admins gardent le choix,
+     aucun pré-choisi à la création. */
+  const showExamChildField = isAdmin();
+  const selectedChild = isAdmin()
+    ? ((editing && childOptions.some((u) => u.id === editing.childId)) ? editing.childId : null)
+    : me.id;
   const todayStr = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   el.innerHTML = `
     ${isAdmin() ? avatarFilterHtml('exams', examFilterPeople, examFilterUserId, examCountFor) : ''}
@@ -1872,11 +1879,11 @@ function renderExams() {
         <button type="button" data-exam-type="exam" class="${!editing || editing.type === 'exam' ? 'on' : ''}">${esc(t('examTypeExam'))}</button>
         <button type="button" data-exam-type="homework" class="${editing && editing.type === 'homework' ? 'on' : ''}">${esc(t('examTypeHomework'))}</button>
       </div>
-      <label for="exam-child">${t('examChild')}</label>
+      ${showExamChildField ? `<label for="exam-child">${t('examChild')}</label>
       <div class="chips" id="exam-child">
         ${childOptions.map((u) => `<button type="button" class="chip ${u.id === selectedChild ? 'on' : ''}" data-exam-child="${u.id}">${avatar(u, true)}${esc(displayName(u))}</button>`).join('')}
       </div>
-      <p class="field-error" id="exam-child-err"></p>
+      <p class="field-error" id="exam-child-err"></p>` : ''}
       <label for="exam-subject">${t('examSubject')}</label>
       <div class="chips">
         ${EXAM_SUBJECT_CHIPS.map(([fr, he]) => `<button type="button" class="chip" data-exam-subject="${esc(lang === 'he' ? he : fr)}">${esc(lang === 'he' ? he : fr)}</button>`).join('')}

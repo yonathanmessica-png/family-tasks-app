@@ -1706,7 +1706,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       JSON.stringify(examForLiroy.json));
     await req('/api/exams/' + examForLiroy.json.exam.id, { method: 'DELETE', token: adminToken });
     await req('/api/users/' + liroyExamMember.json.user.id, { method: 'DELETE', token: adminToken });
-    check('app.js : pour qui contrôles = Yair/Ella/Liroy, aucun pré-choisi',
+    check('app.js : enfant non-admin sans champ Pour qui, coché d’office pour lui-même ; admin garde le choix',
+      appJs.text.includes('const showExamChildField = isAdmin();')
+      && appJs.text.includes(': me.id;')
+      && appJs.text.includes("${showExamChildField ? `<label for=\"exam-child\">"));
+    check('app.js : pour qui contrôles = Yair/Ella/Liroy, aucun pré-choisi admin',
       appJs.text.includes("['yair','ella','liroy']") && appJs.text.includes("['yonathan','yonatan','jonathan','deborah']")
       && appJs.text.includes('examErrChild')
       && !appJs.text.includes("childOptions.find((u) => u.id === me.id)?.id || childOptions[0]?.id"));
