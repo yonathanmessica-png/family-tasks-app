@@ -788,3 +788,10 @@ html[data-theme="dark"] .grades-subjects,html[data-theme="dark"] .grades-subject
 html[data-theme="dark"] .grades-row{border-color:#2c2c2e}
 html[data-theme="dark"] .grades-row{color:#d8d8de}
 html[data-theme="dark"] .grades-row strong{color:#ffb74d}
+/* Couleurs des notes : >80 vert, 60-80 orange, <60 rouge. */
+.grades-row strong.grade-good{color:#12805c}
+.grades-row strong.grade-mid{color:#d97706}
+.grades-row strong.grade-low{color:#d92d20}
+html[data-theme="dark"] .grades-row strong.grade-good{color:#30d158}
+html[data-theme="dark"] .grades-row strong.grade-mid{color:#ff9f0a}
+html[data-theme="dark"] .grades-row strong.grade-low{color:#ff453a}

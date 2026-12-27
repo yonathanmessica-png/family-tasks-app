@@ -2037,6 +2037,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes("gradesMine: 'Mes notes'") && appJs.text.includes("gradesMine: 'הציונים שלי'")
       && !appJs.text.includes('data-tab="notes"') && stylesCss.text.includes('.grades-card{')
       && stylesCss.text.includes('html[data-theme="dark"] .grades-card{'));
+    check('notes couleurs : >80 vert, 60-80 orange (80 inclus), <60 rouge, clair et sombre',
+      appJs.text.includes('function gradeTone(grade)')
+      && appJs.text.includes('if (n > 80) return \'grade-good\';')
+      && appJs.text.includes('if (n >= 60) return \'grade-mid\';')
+      && appJs.text.includes("return 'grade-low';")
+      && appJs.text.includes('class="${gradeTone(g.grade)}"')
+      && stylesCss.text.includes('.grades-row strong.grade-good{color:#12805c}')
+      && stylesCss.text.includes('.grades-row strong.grade-mid{color:#d97706}')
+      && stylesCss.text.includes('.grades-row strong.grade-low{color:#d92d20}')
+      && stylesCss.text.includes('html[data-theme="dark"] .grades-row strong.grade-good{color:#30d158}')
+      && stylesCss.text.includes('html[data-theme="dark"] .grades-row strong.grade-mid{color:#ff9f0a}')
+      && stylesCss.text.includes('html[data-theme="dark"] .grades-row strong.grade-low{color:#ff453a}'));
     /* Visibilité (יונתן 2026-12-26 19:59, clarifié 20:00) : admins
        (Yonathan + Deborah mise admin) voient tout ; Ella/Yair seulement
        ce qui les concerne + tâches à plusieurs pas encore prises.

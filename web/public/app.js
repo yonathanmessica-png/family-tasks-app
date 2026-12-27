@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-136';
+const APP_VERSION = '2026-12-28-137';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -1916,6 +1916,14 @@ function examSectionHtml(label, list) {
    de l'enfant lui-même ou, pour les admins, celles de la famille. */
 let gradesOpen = false;
 let gradeSubjectOpen = null;
+/* Couleurs des notes (יונתן 2026-12-28 01:04) : vert au-dessus de
+   80, orange de 60 à 80 inclus, rouge en dessous de 60. */
+function gradeTone(grade) {
+  const n = Number(grade);
+  if (n > 80) return 'grade-good';
+  if (n >= 60) return 'grade-mid';
+  return 'grade-low';
+}
 function gradesHtml() {
   const visible = examFilterUserId ? grades.filter((g) => g.childId === examFilterUserId) : grades;
   if (!visible.length) return '';
@@ -1950,7 +1958,7 @@ function gradesHtml() {
           </button>
           ${subjectOpen ? `<div class="grades-rows">${rows.map((g) => {
             const when = new Date(g.date + 'T12:00:00').toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' });
-            return `<div class="grades-row"><span>${esc(when)}</span><strong>${esc(String(g.grade))}</strong></div>`;
+            return `<div class="grades-row"><span>${esc(when)}</span><strong class="${gradeTone(g.grade)}">${esc(String(g.grade))}</strong></div>`;
           }).join('')}</div>` : ''}
         </div>`;
       }).join('')}</div>` : ''}
