@@ -456,6 +456,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes('isLocationChildUser(me) && u.id !== me.id')
       && stylesNav.text.includes('.loc-nav-actions{display:grid;grid-template-columns:1fr 1fr')
       && appJs.text.includes("icon('waze')") && appJs.text.includes("icon('moovit')") && appJs.text.includes("icon('gmap')")
+      && stylesNav.text.includes('.loc-nav-btn.waze,.loc-nav-btn.moovit,.loc-nav-btn.gmap{background:#eef5fc;color:var(--accent-dark)}')
       && stylesNav.text.includes('.loc-nav-btn img.loc-app-icon{border-radius:9px;object-fit:cover')
       && appJs.text.includes('icons.appfigures.com/5934566/512')
       && appJs.text.includes('is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/14/a0/59/14a05957-55ef-72cf-16ef-896305b15fb4/Placeholder.mill/400x400bb.webp')
