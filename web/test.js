@@ -512,6 +512,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes('icons.appfigures.com/5934566/512')
       && appJs.text.includes('is1-ssl.mzstatic.com')
       && appJs.text.includes('www.gstatic.com/images/branding/productlogos/maps_2025'));
+    check('localisation : épingles famille au même endroit écartées, Papa jamais caché sous Ella',
+      appJs.text.includes('const projected = points.map')
+      && appJs.text.includes('const nx = vx / 58, ny = vy / 76')
+      && appJs.text.includes('p.dx = Math.max(-132, Math.min(132, p.dx))')
+      && appJs.text.includes('Math.log2((240 * 360) / (256 * lngSpan))')
+      && appJs.text.includes('Math.log2(118 / (256 * yFrac))'));
     check('tâches + contrôles sombres A : bleu/orange/claim vert, barre sombre, clair inchangé',
       stylesNav.text.includes('html[data-theme="dark"] .card.task{background:#1c1c1e;border-color:#2c2c2e')
       && stylesNav.text.includes('html[data-theme="dark"] .card.task:not(.exam-card){border-inline-start:4px solid #0a84ff}')

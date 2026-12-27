@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-129';
+const APP_VERSION = '2026-12-27-130';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -2059,17 +2059,57 @@ function locMiniMap(children) {
   };
   let zoom = 15;
   if (latSpan > 0 || lngSpan > 0) {
-    const zoomX = lngSpan > 0 ? Math.log2((300 * 360) / (256 * lngSpan)) : 16;
+    /* Marges pour les visages + étiquettes : toutes les épingles de la
+       famille restent dans la carte, même aux coordonnées extrêmes. */
+    const zoomX = lngSpan > 0 ? Math.log2((240 * 360) / (256 * lngSpan)) : 16;
     const yFrac = Math.abs(mercY(Math.max(...lats)) - mercY(Math.min(...lats)));
-    const zoomY = yFrac > 0 ? Math.log2(150 / (256 * yFrac)) : 16;
+    const zoomY = yFrac > 0 ? Math.log2(118 / (256 * yFrac)) : 16;
     zoom = Math.max(3, Math.min(16, Math.floor(Math.min(zoomX, zoomY))));
   }
   const world = 256 * Math.pow(2, zoom);
   const cx = ((centerLng + 180) / 360) * world;
   const cy = mercY(centerLat) * world;
-  const pins = points.map(({ u, pos }) => {
-    const dx = Math.round(((pos.lng + 180) / 360) * world - cx);
-    const dy = Math.round(mercY(pos.lat) * world - cy);
+  const projected = points.map(({ u, pos }, index) => ({
+    u, pos, index,
+    dx: ((pos.lng + 180) / 360) * world - cx,
+    dy: mercY(pos.lat) * world - cy,
+  }));
+  /* יונתן 2026-12-27 21:53 : sur le téléphone d'Ella, on voyait Ella
+     et Yair mais pas Papa, pourtant partagé. Quand deux membres sont
+     au même endroit (ou presque), leurs visages se recouvraient et le
+     dernier dessiné cachait l'autre. On écarte donc visuellement les
+     épingles trop proches, sans changer les vraies coordonnées ni les
+     liens Waze/Moovit/Google Maps. */
+  for (let pass = 0; pass < 90; pass++) {
+    let moved = false;
+    for (let i = 0; i < projected.length; i++) {
+      for (let j = i + 1; j < projected.length; j++) {
+        const a = projected[i], b = projected[j];
+        let vx = b.dx - a.dx, vy = b.dy - a.dy;
+        const nx = vx / 58, ny = vy / 76;
+        const dist = Math.hypot(nx, ny);
+        if (dist >= 1) continue;
+        if (dist < 0.001) {
+          const angle = ((a.index + 1) * 2.399963 + (b.index + 1) * 1.7);
+          vx = Math.cos(angle) * 58; vy = Math.sin(angle) * 76;
+        } else {
+          const push = (1 - dist) / dist;
+          vx *= push; vy *= push;
+        }
+        a.dx -= vx / 2; a.dy -= vy / 2;
+        b.dx += vx / 2; b.dy += vy / 2;
+        moved = true;
+      }
+    }
+    for (const p of projected) {
+      p.dx = Math.max(-132, Math.min(132, p.dx));
+      p.dy = Math.max(-66, Math.min(82, p.dy));
+    }
+    if (!moved) break;
+  }
+  const pins = projected.map(({ u, pos, dx: rawDx, dy: rawDy }) => {
+    const dx = Math.round(rawDx);
+    const dy = Math.round(rawDy);
     const name = displayName(u);
     const mapUrl = `https://www.google.com/maps/search/?api=1&query=${pos.lat},${pos.lng}`;
     return `<a class="loc-pin" href="${mapUrl}" target="_blank" rel="noopener"
