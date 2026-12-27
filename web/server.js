@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-27-128';
+const APP_VERSION = '2026-12-27-129';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -2770,6 +2770,11 @@ async function api(req, res, url) {
     const startAt = Number(body.dueAt);
     let assigneeIds = Array.isArray(body.assigneeIds) ? body.assigneeIds.filter((id) => db.users.some((u) => u.id === id)) : [];
     if (body.allFamily) assigneeIds = sortedUsers().map((u) => u.id);
+    /* יונתן 2026-12-27 21:50 : seuls les admins ajoutent une tâche
+       pour d'autres personnes. Un non-admin ajoute toujours pour
+       lui-même, même si un ancien client envoie d'autres destinataires
+       ou « toute la famille ». */
+    if (!isAdmin(me)) assigneeIds = [me.id];
     if (!title || !startAt || assigneeIds.length === 0) {
       return errJson(res, 400, lang, 'taskFields');
     }
@@ -2845,6 +2850,11 @@ async function api(req, res, url) {
         ? body.assigneeIds.filter((id) => db.users.some((u) => u.id === id))
         : [...task.assigneeIds];
       if (body.allFamily) assigneeIds = sortedUsers().map((u) => u.id);
+      /* Même règle en modification quand les destinataires sont
+         envoyés : un non-admin ne peut pas réassigner sa tâche à
+         quelqu'un d'autre, elle reste pour lui-même. Sans champ
+         destinataires, on ne touche pas à l'existant. */
+      if (!isAdmin(me) && ('assigneeIds' in body || 'allFamily' in body)) assigneeIds = [me.id];
       if (!title || !startAt || assigneeIds.length === 0) {
         return errJson(res, 400, lang, 'taskFields');
       }

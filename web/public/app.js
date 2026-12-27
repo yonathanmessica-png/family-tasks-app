@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-128';
+const APP_VERSION = '2026-12-27-129';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -2205,8 +2205,13 @@ function renderAdd() {
      demain 08:00. Édition : on garde la date/heure existante. */
   const initialDue = editing ? new Date(editing.dueAt) : nextSensibleDue();
   const local = new Date(initialDue.getTime() - initialDue.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  /* יונתן 2026-12-27 21:50 : comme pour les contrôles, un membre
+     non-admin ajoute toujours une tâche pour lui-même — pas de champ
+     « Pour qui ? » chez lui, il est coché d'office (champ caché).
+     Yonathan et Deborah, admins, gardent le choix des destinataires. */
+  const showTaskAssigneeField = isAdmin();
   el.innerHTML = `
-    <div class="card form-section">
+    <div class="card form-section step-what">
       <div class="section-head"><span class="section-num">1</span><h3>${t('secWhat')}</h3></div>
       <label for="t-title">${t('whatToDo')}</label>
       <div class="title-row">
@@ -2220,7 +2225,7 @@ function renderAdd() {
       <input type="text" id="t-title-he" dir="rtl" value="${esc(editing.titles?.he || '')}">
 ` : ''}
     </div>
-    <div class="card form-section">
+    ${showTaskAssigneeField ? `<div class="card form-section step-who">
       <div class="section-head"><span class="section-num">2</span><h3>${t('secWho')}</h3></div>
       <label>${t('forWho')}</label>
       <div class="chips" id="assignees">
@@ -2228,9 +2233,9 @@ function renderAdd() {
         ${users.map((u) => `<button type="button" class="chip" data-user="${u.id}">${avatar(u, true)} ${esc(displayName(u))}</button>`).join('')}
       </div>
       <p class="field-error" id="assignees-err"></p>
-    </div>
-    <div class="card form-section">
-      <div class="section-head"><span class="section-num">3</span><h3>${t('secWhen')}</h3></div>
+    </div>` : ''}
+    <div class="card form-section step-when">
+      <div class="section-head"><span class="section-num">${showTaskAssigneeField ? 3 : 2}</span><h3>${t('secWhen')}</h3></div>
       <label for="t-due">${t('when')}</label>
       <div class="due-picker">
         <span class="due-ico">${icon('cal')}</span>
@@ -2265,8 +2270,8 @@ function renderAdd() {
         <p class="field-error" id="t-month-day-err"></p>
       </div>
     </div>
-    <div class="card form-section">
-      <div class="section-head"><span class="section-num">4</span><h3>${t('secReminders')}</h3></div>
+    <div class="card form-section step-reminders">
+      <div class="section-head"><span class="section-num">${showTaskAssigneeField ? 4 : 3}</span><h3>${t('secReminders')}</h3></div>
       <label>${t('remindersLabel')}</label>
       <div class="chips" id="reminder-chips">
         ${[['exact', 'checkExact'], ['m10', 'checkM10'], ['m15', 'checkM15'], ['m20', 'checkM20'],
@@ -2276,14 +2281,14 @@ function renderAdd() {
     </div>
     <div class="sticky-submit"><button class="btn" id="add-btn">${editing ? t('saveChanges') : t('addTask')}</button>
     ${editing ? `<div style="height:10px"></div><button class="btn ghost" id="cancel-edit">${t('cancel')}</button>` : ''}</div>`;
-  const selected = new Set(editing ? editing.assigneeIds : []);
-  let allFamily = !!editing && users.length > 0 && editing.assigneeIds.length === users.length;
+  const selected = new Set(showTaskAssigneeField ? (editing ? editing.assigneeIds : []) : [me.id]);
+  let allFamily = showTaskAssigneeField && !!editing && users.length > 0 && editing.assigneeIds.length === users.length;
   const syncChips = () => {
-    document.getElementById('all-family').classList.toggle('on', allFamily);
+    document.getElementById('all-family')?.classList.toggle('on', allFamily);
     el.querySelectorAll('[data-user]').forEach((c) => c.classList.toggle('on', !allFamily && selected.has(c.dataset.user)));
   };
   syncChips();
-  document.getElementById('all-family').addEventListener('click', () => { allFamily = !allFamily; syncChips(); });
+  document.getElementById('all-family')?.addEventListener('click', () => { allFamily = !allFamily; syncChips(); });
   el.querySelectorAll('[data-user]').forEach((c) => c.addEventListener('click', () => {
     allFamily = false;
     selected.has(c.dataset.user) ? selected.delete(c.dataset.user) : selected.add(c.dataset.user);
@@ -2372,7 +2377,7 @@ function renderAdd() {
   });
   document.getElementById('add-btn').addEventListener('click', async (e) => {
     clearFieldErrors(['t-title', 't-due']);
-    document.getElementById('assignees-err').classList.remove('show');
+    document.getElementById('assignees-err')?.classList.remove('show');
     const title = document.getElementById('t-title').value.trim();
     const due = new Date(document.getElementById('t-due').value);
     if (!title) return fieldError('t-title', t('errTaskTitle'));

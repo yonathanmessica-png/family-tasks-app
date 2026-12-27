@@ -274,6 +274,30 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('normal NE peut PAS modifier la tâche de l’admin', editAdminTaskByNormal.status === 403);
     const done = await req('/api/tasks/' + taskId, { method: 'PATCH', token: yairToken, body: { done: true } });
     check('normal peut cocher fait', done.status === 200 && done.json.task.done === true);
+    /* יונתן 2026-12-27 21:50 : ajout de tâche sans « Pour qui ? »
+       pour les non-admins, toujours pour eux-mêmes ; admins libres. */
+    const ownTaskByNormal = await req('/api/tasks', { method: 'POST', token: yairToken,
+      body: { title: 'Tâche perso Yair', dueAt: due, assigneeIds: [ellaId], allFamily: true, reminderSpecs: [] } });
+    check('tâche : non-admin ajoute toujours pour lui-même, même en envoyant Ella/toute la famille',
+      ownTaskByNormal.status === 201
+      && ownTaskByNormal.json.task.assigneeIds.length === 1
+      && ownTaskByNormal.json.task.assigneeIds[0] === yairId,
+      JSON.stringify(ownTaskByNormal.json.task));
+    const ownTaskEditByNormal = await req('/api/tasks/' + ownTaskByNormal.json.task.id,
+      { method: 'PATCH', token: yairToken,
+        body: { title: 'Tâche perso Yair modifiée', dueAt: due, assigneeIds: [ellaId], allFamily: true, reminderSpecs: [] } });
+    check('tâche : non-admin ne réassigne pas sa tâche à quelqu’un d’autre en modification',
+      ownTaskEditByNormal.status === 200
+      && ownTaskEditByNormal.json.task.assigneeIds.length === 1
+      && ownTaskEditByNormal.json.task.assigneeIds[0] === yairId,
+      JSON.stringify(ownTaskEditByNormal.json.task));
+    check('app.js : tâche non-admin sans champ Pour qui, coché d’office ; admin garde le choix, étapes renumérotées',
+      appJs.text.includes('const showTaskAssigneeField = isAdmin();')
+      && appJs.text.includes("${showTaskAssigneeField ? `<div class=\"card form-section step-who\">")
+      && appJs.text.includes('showTaskAssigneeField ? (editing ? editing.assigneeIds : []) : [me.id]')
+      && appJs.text.includes("${showTaskAssigneeField ? 3 : 2}")
+      && appJs.text.includes("${showTaskAssigneeField ? 4 : 3}"));
+    await req('/api/tasks/' + ownTaskByNormal.json.task.id, { method: 'DELETE', token: adminToken });
 
     const addByNormal = await req('/api/users', {
       method: 'POST', token: yairToken, body: { name: 'X', username: 'x1', password: 'secret9' },
@@ -507,7 +531,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && stylesNav.text.includes('html[data-theme="dark"] .screen-courses .shop-check{background:#2c2c2e;border-color:#ff375f')
       && stylesNav.text.includes('html[data-theme="dark"] .screen-courses .shop-product-photo{background:#fff;border-color:#3a3a3c}')
       && stylesNav.text.includes('html[data-theme="dark"] .screen-courses #shop-add{background:#e91e63;color:#fff}')
-      && stylesNav.text.includes('html[data-theme="dark"] .screen-ajouter .form-section:nth-of-type(3){border-inline-start:4px solid #30d158}')
+      && stylesNav.text.includes('html[data-theme="dark"] .screen-ajouter .form-section.step-when{border-inline-start:4px solid #30d158}')
+      && stylesNav.text.includes('.form-section.step-who .section-num{background:#8b3dff}')
+      && stylesNav.text.includes('.form-section.step-reminders .section-num{background:#f28c13}')
       && stylesNav.text.includes('html[data-theme="dark"] .screen-ajouter .chip.on{background:#30d158;border-color:#30d158;color:#062b12}')
       && stylesNav.text.includes('html[data-theme="dark"] .screen-ajouter .due-picker{background:#2c2c2e;border-color:#30d158')
       && stylesNav.text.includes('html[data-theme="dark"] .screen-ajouter #add-btn{background:#30d158;color:#062b12')
@@ -2001,21 +2027,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     if (shopShared.json.item) await req('/api/shopping/' + shopShared.json.item.id, { method: 'DELETE', token: adminToken });
     /* Noms selon le spectateur (יונתן 21:21) : Ella/Yair voient
        אבא/אמא (Papa/Maman), Yonathan/Deborah voient les vrais prénoms.
-       Vérifié en vrai via l'avertissement « sans appareil » à la
-       création d'une tâche pour les parents, + textes client/serveur. */
+       Depuis le 2026-12-27 21:50, un enfant qui crée une tâche ne
+       peut plus l'assigner aux parents : elle est pour lui-même.
+       Papa/Maman reste vérifié par les textes client/serveur ci-dessous,
+       et les vrais prénoms via la création admin. */
     const yonVis = await req('/api/users', { method: 'POST', token: adminToken,
       body: { name: 'Yonathan', username: 'yonathan-vis', password: 'secret7', role: 'admin' } });
     const yonVisId = yonVis.json.user.id;
     const nameTask = async (token) => req('/api/tasks', { method: 'POST', token,
       body: { title: 'Noms parents test', dueAt: visDue, reminderSpecs: [], assigneeIds: [yonVisId, debVisId] } });
     const nameByElla = await nameTask(ellaShopToken);
-    check('noms : Ella voit Papa/Maman (pas Yonathan/Deborah)',
-      nameByElla.json.noDeviceAssignees.includes('Papa') && nameByElla.json.noDeviceAssignees.includes('Maman')
+    check('noms : Ella crée pour elle-même seulement (Moi, pas les parents)',
+      nameByElla.json.task.assigneeIds.join(',') === ellaId
+      && nameByElla.json.noDeviceAssignees.includes('Moi')
+      && !nameByElla.json.noDeviceAssignees.includes('Papa') && !nameByElla.json.noDeviceAssignees.includes('Maman')
       && !nameByElla.json.noDeviceAssignees.includes('Yonathan') && !nameByElla.json.noDeviceAssignees.includes('Deborah'),
       JSON.stringify(nameByElla.json.noDeviceAssignees));
     const nameByYair = await nameTask(yairToken);
-    check('noms : Yair voit אבא/אמא (pas יונתן/דבורה)',
-      nameByYair.json.noDeviceAssignees.includes('אבא') && nameByYair.json.noDeviceAssignees.includes('אמא')
+    check('noms : Yair crée pour lui-même seulement (pas אבא/אמא ni יונתן/דבורה)',
+      nameByYair.json.task.assigneeIds.join(',') === yairId
+      && !nameByYair.json.noDeviceAssignees.includes('אבא') && !nameByYair.json.noDeviceAssignees.includes('אמא')
       && !nameByYair.json.noDeviceAssignees.includes('יונתן') && !nameByYair.json.noDeviceAssignees.includes('דבורה'),
       JSON.stringify(nameByYair.json.noDeviceAssignees));
     const nameByParent = await nameTask(adminToken);
@@ -2025,15 +2056,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     for (const r of [nameByElla, nameByYair, nameByParent]) {
       if (r.json.task) await req('/api/tasks/' + r.json.task.id, { method: 'DELETE', token: adminToken });
     }
-    /* Soi-même = אני / Moi (יונתן 21:24), partout, y compris Pour qui :
-       Ella voit Moi+Papa+Maman, Yair אני+אבא+אמא, Yonathan Moi+Deborah. */
+    /* Soi-même = אני / Moi (יונתן 21:24), partout. Enfant : tâche
+       pour lui-même seulement. Admin : Moi + l'autre parent. */
     const selfTask = async (token, assigneeIds) => req('/api/tasks', { method: 'POST', token,
       body: { title: 'Noms soi test', dueAt: visDue, reminderSpecs: [], assigneeIds } });
     const selfByElla = await selfTask(ellaShopToken, [ellaId, yonVisId, debVisId]);
-    check('noms : Ella se voit Moi (pas Ella), parents Papa/Maman',
-      selfByElla.json.noDeviceAssignees.includes('Moi')
-      && selfByElla.json.noDeviceAssignees.includes('Papa')
-      && selfByElla.json.noDeviceAssignees.includes('Maman')
+    check('noms : Ella se voit Moi (pas Ella), tâche pour elle-même seulement',
+      selfByElla.json.task.assigneeIds.join(',') === ellaId
+      && selfByElla.json.noDeviceAssignees.includes('Moi')
+      && !selfByElla.json.noDeviceAssignees.includes('Papa')
+      && !selfByElla.json.noDeviceAssignees.includes('Maman')
       && !selfByElla.json.noDeviceAssignees.includes('Ella'),
       JSON.stringify(selfByElla.json.noDeviceAssignees));
     /* Yair du scénario a déjà un appareil abonné : compte Yair frais
@@ -2044,10 +2076,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       body: { username: 'yair-vis', password: 'secret8' } });
     const selfByYair = await selfTask(yairFreshLogin.json.token,
       [yairFresh.json.user.id, yonVisId, debVisId]);
-    check('noms : Yair se voit אני (pas יאיר), parents אבא/אמא',
-      selfByYair.json.noDeviceAssignees.includes('אני')
-      && selfByYair.json.noDeviceAssignees.includes('אבא')
-      && selfByYair.json.noDeviceAssignees.includes('אמא')
+    check('noms : Yair se voit אני (pas יאיר), tâche pour lui-même seulement',
+      selfByYair.json.task.assigneeIds.join(',') === yairFresh.json.user.id
+      && selfByYair.json.noDeviceAssignees.includes('אני')
+      && !selfByYair.json.noDeviceAssignees.includes('אבא')
+      && !selfByYair.json.noDeviceAssignees.includes('אמא')
       && !selfByYair.json.noDeviceAssignees.includes('יאיר'),
       JSON.stringify(selfByYair.json.noDeviceAssignees));
     const yonLogin = await req('/api/login', { method: 'POST',
