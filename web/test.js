@@ -488,6 +488,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && stylesNav.text.includes('nav.tabs button[data-tab="taches"]{--tab-color:#0176d3;--tab-soft:#dcecfb}')
       && appJs.text.includes('class="screen-${tab}"')
       && appJs.text.includes('--avatar-ring:${locColor(u)}'));
+    check('courses + ajout sombres A : rose/vert, photos blanches, clair inchangé',
+      stylesNav.text.includes('html[data-theme="dark"] .screen-courses .card.shop-group,')
+      && stylesNav.text.includes('border-inline-start:4px solid #ff375f')
+      && stylesNav.text.includes('html[data-theme="dark"] .screen-courses .shop-check{background:#2c2c2e;border-color:#ff375f')
+      && stylesNav.text.includes('html[data-theme="dark"] .screen-courses .shop-product-photo{background:#fff;border-color:#3a3a3c}')
+      && stylesNav.text.includes('html[data-theme="dark"] .screen-courses #shop-add{background:#e91e63;color:#fff}')
+      && stylesNav.text.includes('html[data-theme="dark"] .screen-ajouter .form-section:nth-of-type(3){border-inline-start:4px solid #30d158}')
+      && stylesNav.text.includes('html[data-theme="dark"] .screen-ajouter .chip.on{background:#30d158;border-color:#30d158;color:#062b12}')
+      && stylesNav.text.includes('html[data-theme="dark"] .screen-ajouter .due-picker{background:#2c2c2e;border-color:#30d158')
+      && stylesNav.text.includes('html[data-theme="dark"] .screen-ajouter #add-btn{background:#30d158;color:#062b12')
+      && stylesNav.text.includes('.shop-product-photo{width:44px;height:44px;flex:0 0 44px;object-fit:contain;background:#fff')
+      && stylesNav.text.includes('.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-dark)}')
+      && stylesNav.text.includes('nav.tabs button[data-tab="courses"]{--tab-color:#c2185b;--tab-soft:#fbdce8}'));
     check('styles : icône de titre Position petite, jamais géante',
       stylesNav.text.includes('h2>svg{width:22px;height:22px;flex:0 0 auto'));
     check('app.js : proposition 6 Position, mini-carte Ella/Yair + fraîcheur/précision FR/HE',
