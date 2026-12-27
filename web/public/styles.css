@@ -721,3 +721,33 @@ html[data-theme="dark"] .avatar-filter-count{background:#ff453a;box-shadow:0 0 0
 html[data-theme="dark"] .avatar-filter-summary{color:#a8a8b3}
 html[data-theme="dark"] .avatar-filter-summary button{color:#64b5f6}
 html[data-theme="dark"] .screen-controles .avatar-filter-summary button{color:#ffb74d}
+
+/* Toggle + משימה / מבחן / עבודת בית להגשה (יונתן 2026-12-27 22:04) :
+   trois positions exactement même taille, vert / orange / violet,
+   clair et sombre, aucun bouton faussement coché. */
+.add-mode-toggle{display:flex;gap:4px;background:#e4ebf3;border:1px solid var(--line);border-radius:14px;padding:4px;margin:2px 0 14px}
+.add-mode-toggle button{flex:1 1 0;min-width:0;min-height:48px;border:0;border-radius:11px;background:transparent;
+  font-size:15px;font-weight:800;color:var(--muted);cursor:pointer;padding:8px 4px;line-height:1.2}
+.add-mode-toggle button.on{color:#fff;box-shadow:0 2px 8px rgba(11,20,26,.22)}
+.add-mode-toggle button.add-mode-task.on{background:#00a651}
+.add-mode-toggle button.add-mode-exam.on{background:#f28c13}
+.add-mode-toggle button.add-mode-homework.on{background:#8b3dff}
+.add-mode-toggle button:disabled{opacity:.45;cursor:default}
+.form-section.step-exam-what .section-num{background:#f28c13}
+.form-section.step-exam-when .section-num{background:#00a37a}
+#exam-submit.exam-submit-exam{background:#f28c13;color:#fff;box-shadow:0 8px 20px rgba(242,140,19,.32)}
+#exam-submit.exam-submit-homework{background:#8b3dff;color:#fff;box-shadow:0 8px 20px rgba(139,61,255,.32)}
+html[data-theme="dark"] .add-mode-toggle{background:#26262c;border-color:#3a3a3c}
+html[data-theme="dark"] .add-mode-toggle button{color:#aeaeb2}
+html[data-theme="dark"] .add-mode-toggle button.on{color:#fff}
+html[data-theme="dark"] .add-mode-toggle button.add-mode-task.on{background:#30d158;color:#062b12}
+html[data-theme="dark"] .add-mode-toggle button.add-mode-exam.on{background:#ff9f0a;color:#1c1200}
+html[data-theme="dark"] .add-mode-toggle button.add-mode-homework.on{background:#bf5af2;color:#fff}
+html[data-theme="dark"] .screen-ajouter .form-section.step-exam-what{border-inline-start:4px solid #ff9f0a}
+html[data-theme="dark"] .screen-ajouter .form-section.step-exam-when{border-inline-start:4px solid #30d158}
+html[data-theme="dark"] .screen-ajouter .form-section.step-exam-what .section-num{background:#ff9f0a;color:#1c1200}
+html[data-theme="dark"] .screen-ajouter .form-section.step-exam-when .section-num{background:#30d158;color:#062b12}
+html[data-theme="dark"] .screen-ajouter input[type=date],html[data-theme="dark"] .screen-ajouter input[type=time]{background:#2c2c2e;border-color:#3a3a3c;color:#f5f5f7}
+html[data-theme="dark"] #exam-submit.exam-submit-exam{background:#ff9f0a;color:#1c1200;box-shadow:0 8px 20px rgba(255,159,10,.28)}
+html[data-theme="dark"] #exam-submit.exam-submit-homework{background:#bf5af2;color:#fff;box-shadow:0 8px 20px rgba(191,90,242,.28)}
+html[data-theme="dark"] #exam-cancel{background:#2c2c2e;border:1px solid #3a3a3c;color:#f5f5f7}

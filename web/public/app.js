@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-132';
+const APP_VERSION = '2026-12-27-133';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -72,7 +72,7 @@ const STR = {
     locUnavailable: 'Position introuvable. Sors dehors ou près d’une fenêtre, active le GPS, puis réessaie.',
     locTimeout: 'Ça prend trop de temps. Réessaie dehors, GPS activé.',
     locUnsupported: 'Ce téléphone ne donne pas la position à cette appli. Essaie depuis l’icône HomeFlow installée.',
-    examAddTitle: 'Ajouter un contrôle', examEditTitle: 'Modifier le contrôle',
+    examAddTitle: 'Ajouter un contrôle', examEditTitle: 'Modifier le contrôle', homeworkAddTitle: 'Ajouter un devoir important', homeworkEditTitle: 'Modifier le devoir important', addModeTask: 'Tâche', examWhatHomework: 'Quoi rendre ?', examDayHomework: 'À rendre quel jour ?', examAddExamBtn: 'Ajouter le contrôle', examAddHomeworkBtn: 'Ajouter le devoir important',
     examTypeExam: 'Contrôle', examTypeHomework: 'Devoir important',
     examChild: 'Pour qui ?', examSubject: 'Matière', examSubjectEx: 'Ex. Maths, Anglais, Mikra…',
     examDay: 'Quel jour ?', examTime: 'Heure (optionnel)',
@@ -252,7 +252,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     locUnavailable: 'אי אפשר למצוא מיקום. צא החוצה או ליד חלון, הפעל GPS, ונסה שוב.',
     locTimeout: 'זה לוקח יותר מדי זמן. נסה שוב בחוץ, עם GPS פעיל.',
     locUnsupported: 'הטלפון הזה לא נותן מיקום לאפליקציה הזו. נסה מהסמל של HomeFlow המותקן.',
-    examAddTitle: 'הוספת מבחן', examEditTitle: 'עריכת מבחן',
+    examAddTitle: 'הוספת מבחן', examEditTitle: 'עריכת מבחן', homeworkAddTitle: 'הוספת עבודת בית להגשה', homeworkEditTitle: 'עריכת עבודת בית להגשה', addModeTask: 'משימה', examWhatHomework: 'מה להגיש?', examDayHomework: 'מתי להגיש?', examAddExamBtn: 'הוסף מבחן', examAddHomeworkBtn: 'הוסף עבודת בית להגשה',
     examTypeExam: 'מבחן', examTypeHomework: 'עבודת בית להגשה',
     examChild: 'עבור מי?', examSubject: 'מקצוע', examSubjectEx: 'לדוגמה מתמטיקה, אנגלית, מקרא…',
     examDay: 'באיזה יום?', examTime: 'שעה (לא חובה)',
@@ -452,6 +452,7 @@ function bindLangToggle(rerender) {
 let token = localStorage.getItem('famille-token') || '';
 let me = null, users = [], tasks = [], shopping = [], exams = [], locations = [], inviteCode = null;
 let editingExam = null;
+let addMode = 'task'; // יונתן 2026-12-27 22:04 : le + du milieu ajoute tout (משימה / מבחן / עבודת בית להגשה)
 let tab = new URLSearchParams(location.search).get('tab') === 'localisation' ? 'localisation' : 'taches', message = null, editingTask = null;
 let calWeekOffset = 0, calSelected = null, calWeekSelectedDay = null;
 let calView = 'week', calMonthOffset = 0, calSelectedDay = null;
@@ -994,7 +995,9 @@ function screenHeaderInfo() {
     const n = examsUpcoming7();
     return { title: t('tabExams'), badge: n ? t('examUpcomingBadge', { n }) : '' };
   }
-  if (tab === 'ajouter') return { title: editingTask ? t('editTask') : t('newTask'), badge: '' };
+  if (tab === 'ajouter') return { title: editingTask ? t('editTask')
+    : editingExam ? t(editingExam.type === 'homework' ? 'homeworkEditTitle' : 'examEditTitle')
+    : addMode === 'exam' ? t('examAddTitle') : addMode === 'homework' ? t('homeworkAddTitle') : t('newTask'), badge: '' };
   if (tab === 'courses') {
     const n = shopping.filter((i) => !i.bought).length;
     return { title: t('shoppingTitle'), badge: shopping.length ? t('shopToBuy', { n }) : '' };
@@ -1074,7 +1077,7 @@ function render() {
       <button data-tab="profil" class="${tab === 'profil' ? 'on' : ''}"><span class="ico">${icon('bell')}</span>${t('tabProfile')}</button>
     </div></nav>`;
   document.querySelectorAll('nav.tabs button').forEach((b) =>
-    b.addEventListener('click', async () => { tab = b.dataset.tab; if (tab !== 'ajouter') editingTask = null; setMsg(null); render(); window.scrollTo(0, 0);
+    b.addEventListener('click', async () => { tab = b.dataset.tab; if (tab !== 'ajouter') { editingTask = null; editingExam = null; } else if (!editingTask && !editingExam) addMode = 'task'; setMsg(null); render(); window.scrollTo(0, 0);
       if (tab === 'courses') { try { shopping = (await api('/api/shopping')).items || []; render(); translatePendingShoppingFromPhone(); } catch (_) {} }
       if (tab === 'controles') { try { exams = (await api('/api/exams')).exams || []; render(); translatePendingExamsFromPhone(); } catch (_) {} }
       if (tab === 'localisation') { try { locations = (await api('/api/locations')).locations || []; render(); } catch (_) {} } }));
@@ -1235,7 +1238,7 @@ function bindTaskActions(el) {
   }));
   el.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
     editingTask = tasks.find((x) => x.id === b.dataset.edit) || null;
-    tab = 'ajouter'; setMsg(null); render(); window.scrollTo(0, 0);
+    editingExam = null; addMode = 'task'; tab = 'ajouter'; setMsg(null); render(); window.scrollTo(0, 0);
   }));
   el.querySelectorAll('[data-delete]').forEach((b) => b.addEventListener('click', async () => {
     const task = tasks.find((x) => x.id === b.dataset.delete);
@@ -1840,24 +1843,17 @@ function examSectionHtml(label, list) {
 }
 function renderExams() {
   const el = document.getElementById('tab-content');
-  const editing = editingExam;
   if (!isAdmin()) examFilterUserId = null;
   if (examFilterUserId && !userById(examFilterUserId)) examFilterUserId = null;
   const visibleExams = examFilterUserId ? exams.filter((exam) => exam.childId === examFilterUserId) : exams;
   const sec = examSections(visibleExams);
   const upcoming = [...sec.today, ...sec.tomorrow, ...sec.later];
-  const childOptions = sortFamily(users.filter(isExamChildUser).filter((u) => isAdmin() || u.id === me.id));
   const examFilterPeople = sortFamily(users.filter(isExamChildUser).filter((u) => isAdmin() || u.id === me.id));
   const examCountFor = (id) => exams.filter((exam) => !exam.done && examDayDiff(exam) >= 0 && (!id || exam.childId === id)).length;
-  /* יונתן 2026-12-27 21:48 : un enfant non-admin ajoute toujours
-     pour lui-même — pas de champ « Pour qui ? » chez lui, il est
-     coché d'office (champ caché). Les admins gardent le choix,
-     aucun pré-choisi à la création. */
-  const showExamChildField = isAdmin();
-  const selectedChild = isAdmin()
-    ? ((editing && childOptions.some((u) => u.id === editing.childId)) ? editing.childId : null)
-    : me.id;
-  const todayStr = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  /* יונתן 2026-12-27 22:04 : מבחנים = la liste seulement, plus de
+     formulaire d'ajout ici. Tout s'ajoute par le + du milieu
+     (משימה / מבחן / עבודת בית להגשה). Modifier un מבחן ouvre aussi
+     le + sur le bon formulaire. */
   el.innerHTML = `
     ${isAdmin() ? avatarFilterHtml('exams', examFilterPeople, examFilterUserId, examCountFor) : ''}
     ${isAdmin() ? avatarFilterSummaryHtml('exams', examFilterUserId, upcoming.length) : ''}
@@ -1871,24 +1867,92 @@ function renderExams() {
         <span class="task-past-chevron ${examPastOpen ? 'open' : ''}" aria-hidden="true">⌄</span>
       </button>
       ${examPastOpen ? sec.pastDone.map(examCardHtml).join('') : ''}` : ''}
-    <div class="card form-section" id="exam-form">
-      <h3 class="form-title">${esc(editing ? t('examEditTitle') : t('examAddTitle'))}</h3>
-      <div class="seg-auth" role="group">
-        <button type="button" data-exam-type="exam" class="${!editing || editing.type === 'exam' ? 'on' : ''}">${esc(t('examTypeExam'))}</button>
-        <button type="button" data-exam-type="homework" class="${editing && editing.type === 'homework' ? 'on' : ''}">${esc(t('examTypeHomework'))}</button>
-      </div>
-      ${showExamChildField ? `<label for="exam-child">${t('examChild')}</label>
-      <div class="chips" id="exam-child">
-        ${childOptions.map((u) => `<button type="button" class="chip ${u.id === selectedChild ? 'on' : ''}" data-exam-child="${u.id}">${avatar(u, true)}${esc(displayName(u))}</button>`).join('')}
-      </div>
-      <p class="field-error" id="exam-child-err"></p>` : ''}
-      <label for="exam-subject">${t('examSubject')}</label>
+`;
+  bindAvatarFilter(el, 'exams', renderExams);
+  const examToggle = el.querySelector('[data-exam-past-toggle]');
+  if (examToggle) examToggle.addEventListener('click', () => { examPastOpen = !examPastOpen; renderExams(); });
+  el.querySelectorAll('[data-exam-done]').forEach((b) => b.addEventListener('click', async () => {
+    const exam = exams.find((x) => x.id === b.dataset.examDone);
+    b.disabled = true;
+    try { await api('/api/exams/' + b.dataset.examDone, { method: 'PATCH', body: { done: !(exam && exam.done) } });
+      exams = (await api('/api/exams')).exams || []; render(); }
+    catch (err) { setMsg('err', err.message); render(); }
+  }));
+  el.querySelectorAll('[data-exam-edit]').forEach((b) => b.addEventListener('click', () => {
+    editingExam = exams.find((x) => x.id === b.dataset.examEdit) || null;
+    editingTask = null;
+    addMode = editingExam && editingExam.type === 'homework' ? 'homework' : 'exam';
+    tab = 'ajouter'; setMsg(null); render(); window.scrollTo(0, 0);
+  }));
+  el.querySelectorAll('[data-exam-delete]').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm(t('examConfirmDelete'))) return;
+    b.disabled = true;
+    try {
+      await api('/api/exams/' + b.dataset.examDelete, { method: 'DELETE' });
+      if (editingExam && editingExam.id === b.dataset.examDelete) editingExam = null;
+      exams = (await api('/api/exams')).exams || [];
+      setMsg('ok', t('examDeleted')); render();
+    } catch (err) { setMsg('err', err.message); render(); }
+  }));
+  translatePendingExamsFromPhone();
+}
+
+/* Formulaire מבחן / עבודת בית להגשה, affiché dans l'écran + selon le
+   toggle (יונתן 2026-12-27 22:04). Mêmes options qu'avant dans
+   מבחנים : matière en chips + champ libre, עבור מי (admins seulement,
+   enfants cochés d'office), jour, heure optionnelle, rappels. */
+function addModeToggleHtml() {
+  const lockTask = !!editingTask, lockExamKind = !!editingExam;
+  const btn = (mode, label, disabled) => `<button type="button" data-add-mode="${mode}" class="add-mode-${mode} ${addMode === mode ? 'on' : ''}" aria-pressed="${addMode === mode}" ${disabled ? 'disabled' : ''}>${esc(label)}</button>`;
+  return `<div class="add-mode-toggle" role="group" aria-label="${esc(t('tabAdd'))}">
+    ${btn('task', t('addModeTask'), lockExamKind)}
+    ${btn('exam', t('examTypeExam'), lockTask)}
+    ${btn('homework', t('examTypeHomework'), lockTask)}
+  </div>`;
+}
+function bindAddModeToggle(el) {
+  el.querySelectorAll('[data-add-mode]').forEach((b) => b.addEventListener('click', () => {
+    if (b.disabled || addMode === b.dataset.addMode) return;
+    addMode = b.dataset.addMode;
+    if (editingExam) editingExam = { ...editingExam, type: addMode };
+    setMsg(null); render(); window.scrollTo(0, 0);
+  }));
+}
+function renderExamForm(el) {
+  const editing = editingExam;
+  const examType = addMode === 'homework' ? 'homework' : 'exam';
+  const childOptions = sortFamily(users.filter(isExamChildUser).filter((u) => isAdmin() || u.id === me.id));
+  /* יונתן 2026-12-27 21:48 : un enfant non-admin ajoute toujours
+     pour lui-même — pas de champ « Pour qui ? » chez lui, il est
+     coché d'office (champ caché). Les admins gardent le choix,
+     aucun pré-choisi à la création. */
+  const showExamChildField = isAdmin();
+  const selectedChild = isAdmin()
+    ? ((editing && childOptions.some((u) => u.id === editing.childId)) ? editing.childId : null)
+    : me.id;
+  const todayStr = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const whenStep = showExamChildField ? 3 : 2;
+  el.innerHTML = `
+    ${addModeToggleHtml()}
+    <div class="card form-section step-exam-what" id="exam-form">
+      <div class="section-head"><span class="section-num">1</span><h3>${esc(examType === 'homework' ? t('examWhatHomework') : t('examSubject'))}</h3></div>
       <div class="chips">
         ${EXAM_SUBJECT_CHIPS.map(([fr, he]) => `<button type="button" class="chip" data-exam-subject="${esc(lang === 'he' ? he : fr)}">${esc(lang === 'he' ? he : fr)}</button>`).join('')}
       </div>
       <input type="text" id="exam-subject" placeholder="${esc(t('examSubjectEx'))}" autocomplete="off"
         value="${editing ? esc(editing.subject) : ''}">
       <p class="field-error" id="exam-subject-err"></p>
+    </div>
+    ${showExamChildField ? `<div class="card form-section step-who">
+      <div class="section-head"><span class="section-num">2</span><h3>${t('secWho')}</h3></div>
+      <label for="exam-child">${t('examChild')}</label>
+      <div class="chips" id="exam-child">
+        ${childOptions.map((u) => `<button type="button" class="chip ${u.id === selectedChild ? 'on' : ''}" data-exam-child="${u.id}">${avatar(u, true)}${esc(displayName(u))}</button>`).join('')}
+      </div>
+      <p class="field-error" id="exam-child-err"></p>
+    </div>` : ''}
+    <div class="card form-section step-exam-when">
+      <div class="section-head"><span class="section-num">${whenStep}</span><h3>${esc(examType === 'homework' ? t('examDayHomework') : t('examDay'))}</h3></div>
       <div class="row">
         <div><label for="exam-date">${t('examDay')}</label>
         <input type="date" id="exam-date" value="${editing ? esc(editing.date) : todayStr}"></div>
@@ -1901,20 +1965,12 @@ function renderExams() {
         ${[['d7','examRemD7'],['d6','examRemD6'],['d5','examRemD5'],['d4','examRemD4'],['d3','examRemD3'],['d2','examRemD2'],['veille','examRemVeille']]
           .map(([spec, key]) => `<button type="button" class="chip ${(editing ? (editing.reminderSpecs || []) : []).includes(spec) ? 'on' : ''}" data-exam-reminder="${spec}">${esc(t(key))}</button>`).join('')}
       </div>
-      <div class="spacer"></div>
-      <button type="button" class="btn" id="exam-submit">${icon('book')}${esc(editing ? t('examSave') : t('examAdd'))}</button>
-      ${editing ? `<button type="button" class="btn ghost" id="exam-cancel">${esc(t('cancel'))}</button>` : ''}
     </div>
+    <div class="sticky-submit"><button type="button" class="btn exam-submit-btn exam-submit-${examType}" id="exam-submit">${icon('book')}${esc(editing ? t('examSave') : t(examType === 'homework' ? 'examAddHomeworkBtn' : 'examAddExamBtn'))}</button>
+    ${editing ? `<div style="height:10px"></div><button type="button" class="btn ghost" id="exam-cancel">${esc(t('cancel'))}</button>` : ''}</div>
 `;
-  bindAvatarFilter(el, 'exams', renderExams);
-  const examToggle = el.querySelector('[data-exam-past-toggle]');
-  if (examToggle) examToggle.addEventListener('click', () => { examPastOpen = !examPastOpen; renderExams(); });
-  let examType = editing ? editing.type : 'exam';
+  bindAddModeToggle(el);
   let examChild = selectedChild;
-  el.querySelectorAll('[data-exam-type]').forEach((b) => b.addEventListener('click', () => {
-    examType = b.dataset.examType;
-    el.querySelectorAll('[data-exam-type]').forEach((x) => x.classList.toggle('on', x === b));
-  }));
   el.querySelectorAll('[data-exam-child]').forEach((b) => b.addEventListener('click', () => {
     examChild = b.dataset.examChild;
     el.querySelectorAll('[data-exam-child]').forEach((x) => x.classList.toggle('on', x === b));
@@ -1944,33 +2000,14 @@ function renderExams() {
       else await api('/api/exams', { method: 'POST', body });
       editingExam = null;
       exams = (await api('/api/exams')).exams || [];
-      setMsg('ok', editing ? t('examUpdated') : t('examAdded')); render();
+      tab = 'controles';
+      setMsg('ok', editing ? t('examUpdated') : t('examAdded')); render(); window.scrollTo(0, 0);
     } catch (err) { setMsg('err', err.message); render(); }
   });
   const cancelBtn = document.getElementById('exam-cancel');
-  if (cancelBtn) cancelBtn.addEventListener('click', () => { editingExam = null; setMsg(null); render(); });
-  el.querySelectorAll('[data-exam-done]').forEach((b) => b.addEventListener('click', async () => {
-    const exam = exams.find((x) => x.id === b.dataset.examDone);
-    b.disabled = true;
-    try { await api('/api/exams/' + b.dataset.examDone, { method: 'PATCH', body: { done: !(exam && exam.done) } });
-      exams = (await api('/api/exams')).exams || []; render(); }
-    catch (err) { setMsg('err', err.message); render(); }
-  }));
-  el.querySelectorAll('[data-exam-edit]').forEach((b) => b.addEventListener('click', () => {
-    editingExam = exams.find((x) => x.id === b.dataset.examEdit) || null;
-    setMsg(null); render(); document.getElementById('exam-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }));
-  el.querySelectorAll('[data-exam-delete]').forEach((b) => b.addEventListener('click', async () => {
-    if (!confirm(t('examConfirmDelete'))) return;
-    b.disabled = true;
-    try {
-      await api('/api/exams/' + b.dataset.examDelete, { method: 'DELETE' });
-      if (editingExam && editingExam.id === b.dataset.examDelete) editingExam = null;
-      exams = (await api('/api/exams')).exams || [];
-      setMsg('ok', t('examDeleted')); render();
-    } catch (err) { setMsg('err', err.message); render(); }
-  }));
-  translatePendingExamsFromPhone();
+  if (cancelBtn) cancelBtn.addEventListener('click', () => {
+    editingExam = null; tab = 'controles'; setMsg(null); render(); window.scrollTo(0, 0);
+  });
 }
 
 /* ---------------- Ajouter ---------------- */
@@ -2231,6 +2268,9 @@ setInterval(async () => {
 
 function renderAdd() {
   const el = document.getElementById('tab-content');
+  if (editingExam) addMode = editingExam.type === 'homework' ? 'homework' : 'exam';
+  else if (editingTask) addMode = 'task';
+  if (addMode === 'exam' || addMode === 'homework') return renderExamForm(el);
   const editing = editingTask;
   /* Nouvelle tâche : aujourd'hui à la prochaine heure sensée, pas
      demain 08:00. Édition : on garde la date/heure existante. */
@@ -2242,6 +2282,7 @@ function renderAdd() {
      Yonathan et Deborah, admins, gardent le choix des destinataires. */
   const showTaskAssigneeField = isAdmin();
   el.innerHTML = `
+    ${addModeToggleHtml()}
     <div class="card form-section step-what">
       <div class="section-head"><span class="section-num">1</span><h3>${t('secWhat')}</h3></div>
       <label for="t-title">${t('whatToDo')}</label>
@@ -2319,6 +2360,7 @@ function renderAdd() {
     el.querySelectorAll('[data-user]').forEach((c) => c.classList.toggle('on', !allFamily && selected.has(c.dataset.user)));
   };
   syncChips();
+  bindAddModeToggle(el);
   document.getElementById('all-family')?.addEventListener('click', () => { allFamily = !allFamily; syncChips(); });
   el.querySelectorAll('[data-user]').forEach((c) => c.addEventListener('click', () => {
     allFamily = false;

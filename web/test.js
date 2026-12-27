@@ -1749,7 +1749,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('app.js : enfant non-admin sans champ Pour qui, coché d’office pour lui-même ; admin garde le choix',
       appJs.text.includes('const showExamChildField = isAdmin();')
       && appJs.text.includes(': me.id;')
-      && appJs.text.includes("${showExamChildField ? `<label for=\"exam-child\">"));
+      && appJs.text.includes('${showExamChildField ? `<div class="card form-section step-who">'));
     check('app.js : pour qui contrôles = Yair/Ella/Liroy, aucun pré-choisi admin',
       appJs.text.includes("['yair','ella','liroy']") && appJs.text.includes("['yonathan','yonatan','jonathan','deborah']")
       && appJs.text.includes('examErrChild')
@@ -1796,12 +1796,34 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('contrôles : créateur supprime le sien', examDelOwn.status === 200);
     const examDelAdmin = await req('/api/exams/' + exam1.json.exam.id, { method: 'DELETE', token: adminToken });
     check('contrôles : admin supprime', examDelAdmin.status === 200);
-    check('app.js : Contrôles liste d’abord, formulaire d’ajout en dessous FR/HE',
-      appJs.text.indexOf("examSectionHtml(t('today'), sec.today)") < appJs.text.indexOf('id="exam-form"')
+    /* יונתן 2026-12-27 22:04 : le + du milieu ajoute tout avec un
+       toggle משימה / מבחן / עבודת בית להגשה ; מבחנים = liste seulement,
+       plus de formulaire d'ajout dans l'onglet ; modifier ouvre le +. */
+    check('app.js : + toggle tâche/contrôle/devoir, מבחנים liste seulement sans formulaire',
+      appJs.text.includes("let addMode = 'task'")
+      && appJs.text.includes('data-add-mode="${mode}"')
+      && appJs.text.includes("btn('task', t('addModeTask')")
+      && appJs.text.includes("btn('exam', t('examTypeExam')")
+      && appJs.text.includes("btn('homework', t('examTypeHomework')")
+      && appJs.text.includes("addModeTask: 'משימה'")
+      && appJs.text.includes("homeworkAddTitle: 'הוספת עבודת בית להגשה'")
+      && appJs.text.includes('function renderExamForm(el)')
+      && appJs.text.includes("if (addMode === 'exam' || addMode === 'homework') return renderExamForm(el);")
+      && appJs.text.indexOf('function renderExams()') < appJs.text.indexOf('function renderExamForm(el)')
+      && !appJs.text.slice(appJs.text.indexOf('function renderExams()'), appJs.text.indexOf('function addModeToggleHtml()')).includes('id="exam-form"')
+      && !appJs.text.slice(appJs.text.indexOf('function renderExams()'), appJs.text.indexOf('function addModeToggleHtml()')).includes('data-exam-type')
+      && appJs.text.includes("addMode = editingExam && editingExam.type === 'homework' ? 'homework' : 'exam';")
+      && appJs.text.includes("tab = 'controles';")
       && appJs.text.includes("examAddTitle: 'Ajouter un contrôle'")
-      && appJs.text.includes("examAddTitle: 'הוספת מבחן'")
-      && appJs.text.includes("examEditTitle: 'Modifier le contrôle'")
-      && appJs.text.includes("getElementById('exam-form')?.scrollIntoView"));
+      && appJs.text.includes("examAddTitle: 'הוספת מבחן'"));
+    check('styles : toggle + trois positions même taille vert/orange/violet clair+sombre',
+      stylesNav.text.includes('.add-mode-toggle button{flex:1 1 0')
+      && stylesNav.text.includes('.add-mode-toggle button.add-mode-task.on{background:#00a651}')
+      && stylesNav.text.includes('.add-mode-toggle button.add-mode-exam.on{background:#f28c13}')
+      && stylesNav.text.includes('.add-mode-toggle button.add-mode-homework.on{background:#8b3dff}')
+      && stylesNav.text.includes('html[data-theme="dark"] .add-mode-toggle button.add-mode-task.on{background:#30d158')
+      && stylesNav.text.includes('html[data-theme="dark"] .add-mode-toggle button.add-mode-exam.on{background:#ff9f0a')
+      && stylesNav.text.includes('html[data-theme="dark"] .add-mode-toggle button.add-mode-homework.on{background:#bf5af2'));
     check('app.js : onglet Contrôles/מבחנים FR/HE + chips matières + badge 7 jours',
       (appJs.text.match(/tabExams:/g) || []).length === 2
       && (appJs.text.match(/examsTitle:/g) || []).length === 2
