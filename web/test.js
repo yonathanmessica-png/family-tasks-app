@@ -968,10 +968,35 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         atReset === true && pickup.dueAt === tue1630 && pickup.claim === null && pickup.done === false,
         JSON.stringify({ dueAt: new Date(pickup.dueAt).toISOString(), claim: pickup.claim }));
     }
-    check('tâche à plusieurs pas prise : בוצע caché, אני מטפל/ת בזה seul ; prise ou solo : בוצע là',
-      appJs.text.includes('const showDone = canDone && !(multi && !claimer && !task.done)')
+    check('tâche à plusieurs : בוצע caché, אני מטפל/ת בזה seul ; solo : בוצע là',
+      appJs.text.includes('const showDone = canDone && !(multi && !task.done)')
       && appJs.text.includes('${showDone ? `<button class="action-btn done-btn')
       && appJs.text.includes("claim-btn${claimWide ? ' action-wide' : ''}"));
+    /* יונתן 2026-12-27 18:32 : l'appui אני מטפל/ת בזה vaut aussi fait,
+       mais pas avant l'heure de la tâche (réserver récupérer לירוי à
+       15:00 pour 16:30 ne doit pas marquer fait à 15:00). */
+    {
+      const { claimCompletesTask } = require('./server');
+      const due = Date.UTC(2026, 11, 27, 14, 30);
+      check('אני מטפל/ת בזה = fait seulement à/après l’heure, réserve avant',
+        claimCompletesTask({ dueAt: due, done: false }, due - 60000) === false
+        && claimCompletesTask({ dueAt: due, done: false }, due) === true
+        && claimCompletesTask({ dueAt: due, done: true }, due + 60000) === false);
+      const pastMulti = await req('/api/tasks', {
+        method: 'POST', token: adminToken,
+        body: { title: 'Recuperer Liroy passe', dueAt: Date.now() - 3600000, assigneeIds: [yairId, ellaId], reminderSpecs: [] },
+      });
+      const pastClaimed = await req('/api/tasks/' + pastMulti.json.task.id, { method: 'PATCH', token: ellaToken, body: { claim: true } });
+      await sleep(400);
+      const pastDiag = (await req('/api/users', { token: adminToken })).json.users;
+      const papaDonePush = pastDiag.find((u) => u.name === 'Papa')?.lastPush;
+      check('אני מטפל/ת בזה après l’heure : tâche faite par Ella, une notification fait aux admins',
+        pastClaimed.status === 200 && pastClaimed.json.task.done === true
+        && pastClaimed.json.task.doneBy === ellaId && pastClaimed.json.task.claim?.userId === ellaId
+        && pastClaimed.json.completedOccurrenceDueAt === pastMulti.json.task.dueAt
+        && papaDonePush?.context === 'tache-faite' && /fait par Ella/.test(papaDonePush?.payloadBody || ''),
+        JSON.stringify([pastClaimed.json.task, papaDonePush]));
+    }
     check('app.js : bouton je m’en occupe + calendrier, sans dictée vocale',
       (appJs.text.match(/claimBtn:/g) || []).length === 2
       && (appJs.text.match(/tabCalendar:/g) || []).length === 2

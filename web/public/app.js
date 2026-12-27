@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-111';
+const APP_VERSION = '2026-12-27-112';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -1034,24 +1034,24 @@ function taskCardHtml(task, occurrenceDueAt) {
   const multi = task.assigneeIds.length > 1;
   const canDone = isCurrentOccurrence && (isAdmin() || task.assigneeIds.includes(me.id) || (claim && claim.userId === me.id));
   const canClaim = multi && !task.done && isCurrentOccurrence;
-  /* יונתן 2026-12-27 18:29 : sur une tâche à plusieurs pas encore
-     prise, le bouton « אני מטפל/ת בזה » suffit, « בוצע » est moins
-     important et encombre la carte : on le cache tant que personne
-     ne s'en occupe. Dès que quelqu'un prend la tâche, « בוצע »
-     revient pour la terminer. Tâche à une seule personne : « בוצע »
-     toujours là, comme avant. */
-  const showDone = canDone && !(multi && !claimer && !task.done);
+  /* יונתן 2026-12-27 18:29-18:32 : sur une tâche à plusieurs, un
+     seul bouton, « אני מטפל/ת בזה », pas de « בוצע » séparé : avant
+     l'heure il réserve, à/après l'heure il vaut aussi « fait » et
+     la tâche passe en faites / à l'occurrence suivante. « בוצע »
+     caché sur toutes les tâches à plusieurs non terminées. Tâche à
+     une seule personne : « בוצע » toujours là, comme avant. Une
+     tâche déjà faite garde « לא בוצע » pour la rouvrir. */
+  const showDone = canDone && !(multi && !task.done);
   const canRelease = canClaim && claimer && (claimer.id === me.id || isAdmin());
   const canAssign = canClaim && isAdmin();
-  const claimWide = canClaim && !claimer && !showDone && !canAssign;
   const canEdit = isAdmin() || task.createdBy === me.id;
   const canDelete = isAdmin();
   const hasSecondary = canEdit || canDelete;
-  /* Moitié-moitié demandé par יונתן : Fait | Je m'en occupe, puis
-     Assigner à… | Modifier+Supprimer ensemble. Sans assignation, le
-     groupe Modifier/Supprimer prend la deuxième moitié de la 1re ligne
-     (tâche simple) ou toute la 2e ligne (avec Je m'en occupe). */
-  const secondaryWide = canClaim && !canAssign && hasSecondary;
+  const claimWide = canClaim && !showDone && !canAssign && !hasSecondary;
+  /* Moitié-moitié demandé par יונתן : Je m'en occupe | Assigner à…
+     ou Modifier+Supprimer, sans trou dans la grille maintenant que
+     « בוצע » est caché sur les tâches à plusieurs. */
+  const secondaryWide = canClaim && hasSecondary && (showDone || canAssign);
   const primaryWide = !canClaim && !hasSecondary && !canAssign;
   return `<div class="card task ${task.done ? 'done' : ''} ${overdue ? 'overdue' : ''}">${recurrenceBadge(task)}
     <div class="task-main">
@@ -1068,8 +1068,8 @@ function taskCardHtml(task, occurrenceDueAt) {
     <div class="task-actions task-card-actions">
       ${showDone ? `<button class="action-btn done-btn${primaryWide ? ' action-wide' : ''}" data-done="${task.id}">${task.done ? '' : icon('check')}${esc(task.done ? t('notDoneBtn') : t('doneBtn'))}</button>` : ''}
       ${canClaim && !claimer ? `<button class="action-btn claim-btn${claimWide ? ' action-wide' : ''}" data-claim="${task.id}">🙋 ${esc(t('claimBtn'))}</button>` : ''}
-      ${canClaim && claimer && claimer.id === me.id ? `<button class="action-btn claim-btn on" disabled>✓ ${esc(t('claimBtn'))}</button>` : ''}
-      ${canClaim && claimer && claimer.id !== me.id ? `<button class="action-btn claim-btn muted" disabled>${avatar(claimer, true)}${esc(t('claimedBy', { name: displayName(claimer) }))}</button>` : ''}
+      ${canClaim && claimer && claimer.id === me.id ? `<button class="action-btn claim-btn on${claimWide ? ' action-wide' : ''}" data-claim="${task.id}">✓ ${esc(t('claimBtn'))}</button>` : ''}
+      ${canClaim && claimer && claimer.id !== me.id ? `<button class="action-btn claim-btn muted${claimWide ? ' action-wide' : ''}" disabled>${avatar(claimer, true)}${esc(t('claimedBy', { name: displayName(claimer) }))}</button>` : ''}
       ${canAssign ? `<select class="claim-assign" data-claim-assign="${task.id}" aria-label="${esc(t('claimAssign'))}">
         <option value="">${esc(t('claimAssign'))}</option>
         <option value="none">${esc(t('claimNobody'))}</option>
@@ -1097,7 +1097,12 @@ function bindTaskActions(el) {
   }));
   el.querySelectorAll('[data-claim]').forEach((b) => b.addEventListener('click', async () => {
     b.disabled = true;
-    try { await api('/api/tasks/' + b.dataset.claim, { method: 'PATCH', body: { claim: true } }); await refresh(); render(); }
+    try {
+      const data = await api('/api/tasks/' + b.dataset.claim, { method: 'PATCH', body: { claim: true } });
+      await refresh();
+      if (data.completedOccurrenceDueAt && data.nextDueAt) setMsg('ok', t('taskDoneNext', { when: dayLabel(data.nextDueAt) }));
+      render();
+    }
     catch (err) { setMsg('err', err.message); await refresh().catch(() => {}); render(); }
   }));
   el.querySelectorAll('[data-claim-release]').forEach((b) => b.addEventListener('click', async () => {

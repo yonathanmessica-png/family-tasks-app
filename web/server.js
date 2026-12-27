@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-27-111';
+const APP_VERSION = '2026-12-27-112';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -1670,6 +1670,17 @@ function ensureOccurrenceReminders(task) {
    claim jusqu'au lendemain 20:00. Avant ce correctif, le claim
    restait jusqu'à l'occurrence suivante (dimanche 16:30 -> mardi
    16:30 pour récupérer לירוי) sauf appui sur « בוצע ». */
+/* יונתן 2026-12-27 18:29-18:32 : sur une tâche à plusieurs, un seul
+   bouton, « אני מטפל/ת בזה », pas de « בוצע » séparé, et l'appui vaut
+   aussi « fait » : la tâche passe en faites / à l'occurrence
+   suivante. Garde-fou : seulement à partir de l'heure de la tâche.
+   Appuyer avant (Ella réserve récupérer לירוי à 15:00 pour 16:30)
+   réserve sans marquer fait avant l'heure ; appuyer à/après 16:30
+   confirme fait. Sans confirmation, le reset de 20:00 ci-dessous
+   libère quand même le claim et avance la série. */
+function claimCompletesTask(task, now = Date.now()) {
+  return !!task && !task.done && now >= task.dueAt;
+}
 function recurringClaimResetAt(dueAt) {
   const p = tzParts(dueAt);
   const sameDay = jerusalemInstant(p.year, p.month, p.day, 20, 0);
@@ -2828,7 +2839,7 @@ async function api(req, res, url) {
        réassignation par un admin. Notification aux autres destinataires
        + créateur, dans la langue de chacun. */
     if ('claim' in body || 'claimUserId' in body) {
-      const notifyClaim = (claimer, includeAdmins = false) => {
+      const notifyClaim = (claimer, includeAdmins = false, completedOccurrenceDueAt = null) => {
         /* יונתן 2026-12-27 17:04 : quand Ella/Yair (non-admin) appuie
            sur אני מטפל/ת בזה, les admins Yonathan et Deborah doivent
            recevoir la notification même s'ils ne sont ni destinataires
@@ -2843,9 +2854,15 @@ async function api(req, res, url) {
         pushToUsers(targets, (recipient) => {
           const l = normLang(recipient?.language);
           const shown = (task.titles && task.titles[l]) || task.title;
+          /* Un seul envoi : réservation avant l'heure = « s'en occupe »,
+             confirmation à/après l'heure = « fait par », jamais les deux. */
+          if (completedOccurrenceDueAt) {
+            return { title: t(l, 'doneTitle'), body: `${shown} — ${STR[l].doneBy(displayName(claimer, l, recipient))}`,
+              url: '/', tag: 'task-' + task.id + '-' + completedOccurrenceDueAt };
+          }
           return { title: t(l, 'claimTitle'), body: STR[l].claimBody(displayName(claimer, l, recipient), shown),
             url: '/', tag: 'claim-' + task.id + '-' + task.dueAt };
-        }, 'je-m-en-occupe').catch((e) => console.error(e));
+        }, completedOccurrenceDueAt ? 'tache-faite' : 'je-m-en-occupe').catch((e) => console.error(e));
       };
       if ('claimUserId' in body) {
         if (!isAdmin(me)) return errJson(res, 403, lang, 'adminReassignClaim');
@@ -2872,15 +2889,36 @@ async function api(req, res, url) {
           const holder = db.users.find((u) => u.id === task.claim.userId);
           return sendJson(res, 409, { error: STR[lang].alreadyClaimed.replace('{name}', displayName(holder, lang, me)), errorKey: 'alreadyClaimed' });
         }
-        /* Double appui / réessai réseau : déjà prise par moi pour cette
-           occurrence -> succès idempotent, AUCUNE notification en double
-           aux admins/destinataires. */
-        if (task.claim && task.claim.occurrenceDueAt === task.dueAt && task.claim.userId === me.id) {
+        if (task.done) return sendJson(res, 200, { task: taskForUser(task, lang) });
+        const alreadyMine = task.claim && task.claim.occurrenceDueAt === task.dueAt && task.claim.userId === me.id;
+        const completes = claimCompletesTask(task);
+        /* Double appui avant l'heure / réessai réseau : déjà prise par
+           moi -> succès idempotent, AUCUNE notification en double.
+           Le même appui à/après l'heure confirme « fait » (un seul
+           bouton, pas de « בוצע » séparé sur les tâches à plusieurs). */
+        if (alreadyMine && !completes) {
           return sendJson(res, 200, { task: taskForUser(task, lang) });
         }
-        task.claim = { userId: me.id, occurrenceDueAt: task.dueAt, at: Date.now() };
-        await saveDb(); notifyClaim(me, true);
-        return sendJson(res, 200, { task: taskForUser(task, lang) });
+        if (!alreadyMine) task.claim = { userId: me.id, occurrenceDueAt: task.dueAt, at: Date.now() };
+        if (!completes) {
+          await saveDb(); notifyClaim(me, true);
+          return sendJson(res, 200, { task: taskForUser(task, lang) });
+        }
+        const completedOccurrenceDueAt = task.dueAt;
+        task.done = true;
+        task.doneBy = me.id;
+        task.doneAt = Date.now();
+        /* Récurrente : occurrence faite, suivante programmée, claim
+           repart à zéro. Non récurrente : passe en « faites » avec
+           le claim gardé, pour rester visible du preneur et des
+           admins sans réapparaître chez l'autre enfant. */
+        if (task.recurrence) advanceRecurringTask(task, Date.now(), { completed: true });
+        await saveDb(); notifyClaim(me, true, completedOccurrenceDueAt);
+        return sendJson(res, 200, {
+          task: taskForUser(task, lang),
+          completedOccurrenceDueAt,
+          nextDueAt: task.recurrence ? task.dueAt : null,
+        });
       }
       if (body.claim === false) {
         if (!task.claim) return sendJson(res, 200, { task: taskForUser(task, lang) });
@@ -3329,4 +3367,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
+module.exports = { claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
