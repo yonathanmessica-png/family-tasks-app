@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-115';
+const APP_VERSION = '2026-12-27-116';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -489,7 +489,7 @@ const isAdmin = () => me && me.role === 'admin';
 const isParent = () => { if (!me) return false; if (isAdmin()) return true;
   const names = [me.username, me.name, me.nameFr].map((n) => String(n || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
   return names.some((n) => ['yonathan','yonatan','jonathan','deborah'].includes(n)) || ['יונתן','דבורה'].includes(me.nameHe); };
-/* Localisation famille : Ella/Yair <-> Papa/Maman, dans les deux sens. */
+/* Localisation famille : tout le monde voit tout le monde (Papa, Maman, Yair, Ella). */
 const isLocationChildUser = (u) => isNamedUser(u, ['yair','ella'], ['יאיר','אלה']);
 const isLocationParentUser = (u) => !!u && !isLocationChildUser(u)
   && (u.role === 'admin' || isNamedUser(u, ['yonathan','yonatan','jonathan','deborah'], ['יונתן','דבורה']));
@@ -511,9 +511,9 @@ const ICONS = {
   cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/><path d="M2.5 3.5h2l2.6 12.5a2 2 0 0 0 2 1.5h8.7a2 2 0 0 0 2-1.6L21.5 7H6"/></svg>',
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>',
   pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.8"/></svg>',
-  waze: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4c11 0 20 7.6 20 17.2 0 9.9-9 17.8-20 17.8-2.3 0-4.6-.4-6.7-1.1L8 42l2.1-7.2C6.9 31.7 4 26.7 4 21.2 4 11.6 13 4 24 4Z" fill="#fff"/><circle cx="17" cy="19" r="2.7" fill="#032d60"/><circle cx="31" cy="19" r="2.7" fill="#032d60"/><path d="M16 27c2.2 3 5 4.5 8 4.5s5.8-1.5 8-4.5" fill="none" stroke="#032d60" stroke-width="3" stroke-linecap="round"/><circle cx="15" cy="40" r="3.4" fill="#032d60"/><circle cx="34" cy="40" r="3.4" fill="#032d60"/></svg>',
-  moovit: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="5" width="34" height="34" rx="7" fill="#fff"/><rect x="12" y="10" width="24" height="13" rx="3" fill="#f26522"/><path d="M12 28h24" stroke="#f26522" stroke-width="3" stroke-linecap="round"/><circle cx="15" cy="34" r="2.8" fill="#f26522"/><circle cx="33" cy="34" r="2.8" fill="#f26522"/><rect x="11" y="39" width="6" height="6" rx="2" fill="#fff"/><rect x="31" y="39" width="6" height="6" rx="2" fill="#fff"/></svg>',
-  gmap: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 44S10 31.5 10 19.5A14 14 0 0 1 38 19.5C38 31.5 24 44 24 44Z" fill="#ea4335"/><circle cx="24" cy="19" r="6.5" fill="#fff"/><circle cx="24" cy="19" r="3" fill="#4285f4"/></svg>',
+  waze: '<img class="loc-app-icon" src="https://play-lh.googleusercontent.com/HPRPjum7l9JF_5CIQud2IE-YWSs7KZiBqz9Uuv8KJnWL5_URGa_xbh6gk76NY2NlM80=w512" alt="" aria-hidden="true" loading="lazy" referrerpolicy="no-referrer">',
+  moovit: '<img class="loc-app-icon" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/14/a0/59/14a05957-55ef-72cf-16ef-896305b15fb4/Placeholder.mill/400x400bb.webp" alt="" aria-hidden="true" loading="lazy" referrerpolicy="no-referrer">',
+  gmap: '<img class="loc-app-icon" src="https://www.gstatic.com/images/branding/productlogos/maps_2025/v1/web-96dp/logo_maps_2025_color_2x_web_96dp.png" alt="" aria-hidden="true" loading="lazy" referrerpolicy="no-referrer">',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12.5 5 5 10-11"/></svg>',
 };
 const icon = (name) => ICONS[name] || '';
@@ -1906,7 +1906,11 @@ function locFreshness(pos) {
 function locNamesLabel(children) {
   const names = children.map((u) => displayName(u));
   if (names.length === 2) return t('locNames', { a: names[0], b: names[1] });
-  return names.join(lang === 'he' ? ', ' : ', ');
+  if (names.length > 2) {
+    const head = names.slice(0, -1).join(', ');
+    return lang === 'he' ? `${head} ו${names[names.length - 1]}` : `${head} et ${names[names.length - 1]}`;
+  }
+  return names.join(', ');
 }
 function locMiniMap(children) {
   const points = children.map((u) => ({ u, pos: (locations.find((l) => l.userId === u.id) || {}).position }))
@@ -1967,16 +1971,17 @@ function locRequestFromText(requester) {
   return t('locRequestFrom', { name: displayName(requester) });
 }
 /* Boutons d'itinéraire selon qui regarde (יונתן 2026-12-27 19:08) :
-   parents -> enfants en voiture avec Waze, enfants -> parents en bus
-   avec Moovit, Google Maps toujours en second bouton, même taille. */
+   un parent va vers n'importe quel membre en voiture avec Waze, un
+   enfant vers n'importe quel membre en bus avec Moovit, Google Maps
+   toujours en second bouton, même taille. */
 function locNavButtons(u, pos) {
   if (!pos) return '';
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${pos.lat},${pos.lng}`;
   let primary = '';
-  if (isLocationParentUser(me) && isLocationChildUser(u)) {
+  if (isLocationParentUser(me) && u.id !== me.id) {
     const wazeUrl = `https://waze.com/ul?ll=${pos.lat}%2C${pos.lng}&navigate=yes&utm_source=homeflow`;
     primary = `<a class="loc-nav-btn waze" href="${wazeUrl}" target="_blank" rel="noopener">${icon('waze')}<span>${t('locWaze')}</span></a>`;
-  } else if (isLocationChildUser(me) && isLocationParentUser(u)) {
+  } else if (isLocationChildUser(me) && u.id !== me.id) {
     const moovitUrl = `moovit://directions?dest_lat=${pos.lat}&dest_lon=${pos.lng}`
       + `&dest_name=${encodeURIComponent(displayName(u))}&auto_run=true&partner_id=HomeFlow`;
     primary = `<a class="loc-nav-btn moovit" href="${moovitUrl}">${icon('moovit')}<span>${t('locMoovit')}</span></a>`;

@@ -353,15 +353,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       pushTestYair.status === 200 && pushTestYair.json.sent === 0 && pushTestYair.json.failed === 1);
 
 
-    /* Localisation famille à la demande (יונתן 2026-12-27 19:08) :
-       parents <-> Ella/Yair dans les deux sens, dernière position
-       seulement, pas d'historique, pas de suivi permanent. */
+    /* Localisation famille à la demande (יונתן 2026-12-27 19:08,
+       élargie 19:19) : tout le monde voit où est tout le monde,
+       dernière position seulement, pas d'historique ni de suivi. */
     const locAdmin0 = await req('/api/locations', { token: adminToken });
-    check('localisation : parent voit Ella, Yair et lui-même, aucune position au départ',
-      locAdmin0.status === 200 && locAdmin0.json.locations.length === 3
+    check('localisation : Papa voit Maman, Yair, Ella et lui-même, aucune position au départ',
+      locAdmin0.status === 200 && locAdmin0.json.locations.length === 4
       && locAdmin0.json.locations.every((l) => l.position === null));
     const locReqByChild = await req('/api/locations/request', { method: 'POST', token: yairToken, body: { userId: ellaId } });
-    check('localisation : un enfant ne peut pas demander la position de sa sœur', locReqByChild.status === 403);
+    check('localisation : Yair peut demander la position de sa sœur Ella', locReqByChild.status === 200 && locReqByChild.json.ok === true);
     const adminIdLoc = locAdmin0.json.locations.find((l) => ![yairId, ellaId].includes(l.userId)).userId;
     const locReqParentByChild = await req('/api/locations/request', { method: 'POST', token: yairToken, body: { userId: adminIdLoc } });
     check('localisation : Yair peut demander la position de Papa', locReqParentByChild.status === 200 && locReqParentByChild.json.ok === true);
@@ -371,9 +371,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const locShareParent = await req('/api/locations/share', { method: 'POST', token: adminToken, body: { lat: 32.07, lng: 34.77, accuracy: 15 } });
     check('localisation : Papa partage sa position, demande de Yair terminée', locShareParent.status === 200);
     const locYairSeesParent = await req('/api/locations', { token: yairToken });
-    check('localisation : Yair voit Papa et Maman + lui-même, jamais Ella',
-      locYairSeesParent.json.locations.length === 3
-      && !locYairSeesParent.json.locations.some((l) => l.userId === ellaId)
+    check('localisation : Yair voit Papa, Maman, Ella et lui-même',
+      locYairSeesParent.json.locations.length === 4
+      && locYairSeesParent.json.locations.some((l) => l.userId === ellaId)
       && locYairSeesParent.json.locations.find((l) => l.userId === adminIdLoc).position.lat === 32.07
       && locYairSeesParent.json.locations.find((l) => l.userId === adminIdLoc).pendingRequest === null);
     const locReq = await req('/api/locations/request', { method: 'POST', token: adminToken, body: { userId: yairId } });
@@ -391,9 +391,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       yairLoc.position.lat === 32.0853 && yairLoc.pendingRequest === null);
     const ellaLoginLoc = await req('/api/login', { method: 'POST', body: { username: 'ella', password: 'secret3' } });
     const locElla = await req('/api/locations', { token: ellaLoginLoc.json.token });
-    check('localisation : Ella voit les parents + elle-même, jamais la position de Yair',
-      locElla.json.locations.length === 3
-      && !locElla.json.locations.some((l) => l.userId === yairId)
+    check('localisation : Ella voit Papa, Maman, Yair et elle-même',
+      locElla.json.locations.length === 4
+      && locElla.json.locations.find((l) => l.userId === yairId).position.lat === 32.0853
       && locElla.json.locations.find((l) => l.userId === ellaId).position === null
       && locElla.json.locations.find((l) => l.userId === adminIdLoc).position.lat === 32.07);
     const locReqEllaParent = await req('/api/locations/request', { method: 'POST', token: ellaLoginLoc.json.token, body: { userId: adminIdLoc } });
@@ -414,6 +414,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const locAdmin3 = await req('/api/locations', { token: adminToken });
     check('localisation : Yair peut effacer sa position',
       locDel.status === 200 && locAdmin3.json.locations.find((l) => l.userId === yairId).position === null);
+    /* Élargissement 19:19 : Maman partage, Papa/Yair/Ella la voient ;
+       Papa demande Maman, Ella demande Yair, demandes privées. */
+    const mamanLoginLoc = await req('/api/login', { method: 'POST', body: { username: 'maman', password: 'secret4' } });
+    const mamanIdLoc = mamanLoginLoc.json.user.id;
+    const locReqSpouse = await req('/api/locations/request', { method: 'POST', token: adminToken, body: { userId: mamanIdLoc } });
+    const locReqEllaYair = await req('/api/locations/request', { method: 'POST', token: ellaLoginLoc.json.token, body: { userId: yairId } });
+    check('localisation : Papa peut demander Maman, Ella peut demander Yair',
+      locReqSpouse.status === 200 && locReqEllaYair.status === 200);
+    const locPrivacy = await req('/api/locations', { token: yairToken });
+    check('localisation : demandes des autres non exposées (Yair ne voit pas la demande Papa->Maman)',
+      locPrivacy.json.locations.find((l) => l.userId === mamanIdLoc).pendingRequests.length === 0
+      && locPrivacy.json.locations.find((l) => l.userId === yairId).pendingRequests.some((r) => r.fromId === ellaId));
+    await req('/api/locations/share', { method: 'POST', token: mamanLoginLoc.json.token, body: { lat: 32.08, lng: 34.78, accuracy: 18 } });
+    const locAllSeeMaman = await Promise.all([adminToken, yairToken, ellaLoginLoc.json.token]
+      .map((token) => req('/api/locations', { token })));
+    check('localisation : Maman partagée visible par Papa, Yair et Ella',
+      locAllSeeMaman.every((r) => r.json.locations.length === 4
+        && r.json.locations.find((l) => l.userId === mamanIdLoc).position.lat === 32.08));
+    const locSelfReq = await req('/api/locations/request', { method: 'POST', token: adminToken, body: { userId: adminIdLoc } });
+    check('localisation : on ne se demande pas sa propre position', locSelfReq.status === 403);
     check('app.js : onglet Position FR/HE + partage GPS + carte',
       appJs.text.includes("tabLocation: 'Position'") && appJs.text.includes("tabLocation: 'מיקום'")
       && appJs.text.includes('navigator.geolocation.getCurrentPosition')
@@ -426,17 +446,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes("locRequestFromMother: 'אמא שואלת איפה אתה/את.'")
       && serverJsPush.includes('locRequestBody(displayName(me, l, recipient), me)')
       && serverJsPush.includes('canRequestLocation')
-      && serverJsPush.includes('isLocationChild(me) ? isLocationParent(u) : isLocationChild(u)'));
-    check('localisation famille : Waze parents->enfants, Moovit enfants->parents, Google Maps toujours',
+      && serverJsPush.includes('u.id !== me.id && isLocationFamily(u)'));
+    check('localisation famille : Waze pour un parent vers tout membre, Moovit pour un enfant vers tout membre, Google Maps toujours',
       appJs.text.includes("locWaze: 'Aller avec Waze'") && appJs.text.includes("locWaze: 'לנסוע עם Waze'")
       && appJs.text.includes("locMoovit: 'Aller avec Moovit'") && appJs.text.includes("locMoovit: 'לנסוע עם Moovit'")
       && appJs.text.includes('https://waze.com/ul?ll=') && appJs.text.includes('&navigate=yes')
       && appJs.text.includes('moovit://directions?dest_lat=') && appJs.text.includes('partner_id=HomeFlow')
-      && appJs.text.includes('isLocationParentUser(me) && isLocationChildUser(u)')
-      && appJs.text.includes('isLocationChildUser(me) && isLocationParentUser(u)')
+      && appJs.text.includes('isLocationParentUser(me) && u.id !== me.id')
+      && appJs.text.includes('isLocationChildUser(me) && u.id !== me.id')
       && stylesNav.text.includes('.loc-nav-actions{display:grid;grid-template-columns:1fr 1fr')
       && appJs.text.includes("icon('waze')") && appJs.text.includes("icon('moovit')") && appJs.text.includes("icon('gmap')")
-      && stylesNav.text.includes('.loc-nav-btn svg{width:36px;height:36px;flex:0 0 36px'));
+      && stylesNav.text.includes('.loc-nav-btn img.loc-app-icon{border-radius:9px;object-fit:cover')
+      && appJs.text.includes('play-lh.googleusercontent.com/HPRPjum7l9JF_5CIQud2IE-YWSs7KZiBqz9Uuv8KJnWL5_URGa_xbh6gk76NY2NlM80=w512')
+      && appJs.text.includes('is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/14/a0/59/14a05957-55ef-72cf-16ef-896305b15fb4/Placeholder.mill/400x400bb.webp')
+      && appJs.text.includes('www.gstatic.com/images/branding/productlogos/maps_2025/v1/web-96dp/logo_maps_2025_color_2x_web_96dp.png'));
     check('styles : icône de titre Position petite, jamais géante',
       stylesNav.text.includes('h2>svg{width:22px;height:22px;flex:0 0 auto'));
     check('app.js : proposition 6 Position, mini-carte Ella/Yair + fraîcheur/précision FR/HE',
