@@ -48,6 +48,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('app.js : aucun grand rond (donebox) sur les tâches', !appJs.text.includes('donebox'));
     check('app.js : marque HomeFlow FR/HE', (appJs.text.match(/appName: 'HomeFlow'/g) || []).length === 2);
     check('app.js : filtre avatar membre validé sur Tâches et Contrôles', appJs.text.includes('data-avatar-filter') && appJs.text.includes('avatar-filter-btn'));
+    check('app.js : espace avant ? sur les boutons localisation HE (אתה/את)',
+      appJs.text.includes("locWhereM: 'איפה אתה ?'") && appJs.text.includes("locWhereF: 'איפה את ?'")
+      && appJs.text.includes("locWhere: 'איפה אתה/את ?'"));
     check('app.js : indicateur récurrence coin carte + calendrier FR/HE',
       appJs.text.includes("recurringBadge: 'Récurrent'") && appJs.text.includes("recurringBadge: 'חוזר'")
       && appJs.text.includes('recurrenceBadge(task)') && appJs.text.includes('recur-badge cal'));

@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-131';
+const APP_VERSION = '2026-12-27-132';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -233,7 +233,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     tabExams: 'מבחנים', examsTitle: 'מבחנים / עבודת בית להגשה',
     tabLocation: 'מיקום', locationTitle: 'מיקום',
     locNames: '{a} ו{b}',
-    locWhereM: 'איפה אתה?', locWhereF: 'איפה את?', locWhere: 'איפה אתה/את?', locAsking: 'שולח בקשה…', locAsked: 'הבקשה נשלחה ל{name}.',
+    locWhereM: 'איפה אתה ?', locWhereF: 'איפה את ?', locWhere: 'איפה אתה/את ?', locAsking: 'שולח בקשה…', locAsked: 'הבקשה נשלחה ל{name}.',
     locNoDevice: '⚠️ ל{name} אין מכשיר מנוי להתראות.',
     locRequestFrom: '{name} שואל איפה אתה.',
     locRequestFromFather: 'אבא שואל איפה אתה.',
