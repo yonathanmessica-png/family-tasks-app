@@ -857,6 +857,27 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('je m’en occupe : premier destinataire prend la tâche',
       claimed.status === 200 && claimed.json.task.claim?.userId === yairId
       && claimed.json.task.claim?.occurrenceDueAt === claimed.json.task.dueAt, JSON.stringify(claimed.json.task?.claim));
+    /* יונתן 2026-12-27 17:04 : Ella/Yair appuie sur אני מטפל/ת בזה ->
+       admins Yonathan (FR) et Deborah (HE) notifiés dans leur langue,
+       même si Deborah n'est ni destinataire ni créatrice. Double appui
+       du même enfant = aucune notification en double. */
+    await sleep(400);
+    const claimDiag = (await req('/api/users', { token: adminToken })).json.users;
+    const papaClaimPush = claimDiag.find((u) => u.name === 'Papa')?.lastPush;
+    const mamanClaimPush = claimDiag.find((u) => u.name === 'Maman')?.lastPush;
+    check('אני מטפל/ת בזה : admins notifiés FR/HE (Yonathan + Deborah, même non destinataire)',
+      papaClaimPush?.context === 'je-m-en-occupe' && papaClaimPush?.payloadLang === 'fr'
+      && /Yair s’en occupe/.test(papaClaimPush?.payloadBody || '')
+      && mamanClaimPush?.context === 'je-m-en-occupe' && mamanClaimPush?.payloadLang === 'he'
+      && /יאיר מטפל\/ת בזה|Yair מטפל\/ת בזה/.test(mamanClaimPush?.payloadBody || ''),
+      JSON.stringify([papaClaimPush, mamanClaimPush]));
+    const claimDoubleTap = await req('/api/tasks/' + claimId, { method: 'PATCH', token: yairToken, body: { claim: true } });
+    await sleep(400);
+    const claimDiag2 = (await req('/api/users', { token: adminToken })).json.users;
+    check('אני מטפל/ת בזה : double appui idempotent, pas de notification en double',
+      claimDoubleTap.status === 200
+      && claimDiag2.find((u) => u.name === 'Papa')?.lastPush?.at === papaClaimPush?.at
+      && claimDiag2.find((u) => u.name === 'Maman')?.lastPush?.at === mamanClaimPush?.at);
     const claimAgain = await req('/api/tasks/' + claimId, { method: 'PATCH', token: ellaToken, body: { claim: true } });
     check('je m’en occupe : déjà prise par Yair -> invisible pour Ella (404)', claimAgain.status === 404, claimAgain.json.error);
     const releaseByOther = await req('/api/tasks/' + claimId, { method: 'PATCH', token: ellaToken, body: { claim: false } });
@@ -881,6 +902,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const claimDone = await req('/api/tasks/' + claimRecur.json.task.id, { method: 'PATCH', token: yairToken, body: { done: true } });
     check('je m’en occupe : reset à l’occurrence suivante', claimDone.status === 200 && claimDone.json.task.claim === null
       && claimDone.json.task.dueAt > claimRecur.json.task.dueAt, JSON.stringify(claimDone.json.task?.claim));
+    /* יונתן 2026-12-27 17:10 : Ella prend « récupérer לירוי » aujourd'hui,
+       demain ne doit pas apparaître pris, seulement le jour même. Serveur :
+       claim lié à l'occurrence, reset à l'avance. Client calendrier :
+       claim comparé à l'occurrence affichée (occ/dueAt), pas à task.dueAt. */
+    const pickupDaily = await req('/api/tasks', {
+      method: 'POST', token: adminToken,
+      body: { title: 'Recuperer Liroy a l ecole', dueAt: Date.UTC(2027, 2, 8, 14, 15), assigneeIds: [ellaId, yairId], reminderSpecs: [], recurrence: { type: 'daily' } },
+    });
+    const pickupClaimed = await req('/api/tasks/' + pickupDaily.json.task.id, { method: 'PATCH', token: ellaToken, body: { claim: true } });
+    const pickupDone = await req('/api/tasks/' + pickupDaily.json.task.id, { method: 'PATCH', token: ellaToken, body: { done: true } });
+    const pickupTomorrowClaim = await req('/api/tasks/' + pickupDaily.json.task.id, { method: 'PATCH', token: yairToken, body: { claim: true } });
+    check('récurrente récupérer לירוי : Ella aujourd’hui, demain libre puis Yair peut prendre',
+      pickupClaimed.json.task.claim?.userId === ellaId
+      && pickupClaimed.json.task.claim?.occurrenceDueAt === pickupDaily.json.task.dueAt
+      && pickupDone.json.task.claim === null && pickupDone.json.task.dueAt > pickupDaily.json.task.dueAt
+      && pickupTomorrowClaim.status === 200 && pickupTomorrowClaim.json.task.claim?.userId === yairId
+      && pickupTomorrowClaim.json.task.claim?.occurrenceDueAt === pickupDone.json.task.dueAt,
+      JSON.stringify([pickupClaimed.json.task?.claim, pickupDone.json.task?.claim, pickupTomorrowClaim.json.task?.claim]));
+    check('calendrier : claim seulement sur son occurrence, demain pas pris (carte + timeline + jour)',
+      appJs.text.includes('task.claim.occurrenceDueAt === dueAt')
+      && (appJs.text.match(/task\.claim\.occurrenceDueAt === occ/g) || []).length === 2
+      && !appJs.text.includes('task.claim.occurrenceDueAt === task.dueAt')
+      && appJs.text.includes('const canClaim = multi && !task.done && isCurrentOccurrence'));
     check('app.js : bouton je m’en occupe + calendrier, sans dictée vocale',
       (appJs.text.match(/claimBtn:/g) || []).length === 2
       && (appJs.text.match(/tabCalendar:/g) || []).length === 2
@@ -989,6 +1033,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       ['בננה', ellaShopToken], ['תותים', ellaShopToken], ['לחם המבורגר', yairToken],
       ['מילקי בטעמים שונים', ellaShopToken], ['קוטג׳', ellaShopToken],
       ['couscous', adminToken], ['קוסקוס', ellaShopToken],
+      ['lait', adminToken], ['חלב', ellaShopToken],
     ];
     const photoItems = [];
     for (const [name, token] of photoCases) {
@@ -1017,6 +1062,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && dictionaryProductPhoto({ name: 'couscous' }) === dictionaryProductPhoto({ name: 'קוסקוס' })
       && productSearchQueries({ name: 'couscous', names: { fr: 'couscous', he: 'קוסקוס' } })[0] === 'קוסקוס'
       && productSearchQueries({ name: 'קינואה' }).includes('quinoa'));
+    /* Lait (יונתן 2026-12-27 17:03) : pas dans le garanti avant, photos
+       OFF israéliennes plein cadre 0 % blanc rejetées. Packshot blanc
+       garanti FR/HE, backfill ancien article, pas de faux positifs. */
+    const legacyMilk = { shopping: [{ name: 'lait', names: { fr: 'Lait', he: 'חלב' }, imageUrl: null },
+      { name: 'חלב', names: { fr: 'Lait', he: 'חלב' }, imageUrl: null }] };
+    check('courses lait/חלב : photo garantie fond blanc + backfill, chocolat au lait/démaquillant exclus',
+      dictionaryProductPhoto({ name: 'lait' }) === dictionaryProductPhoto({ name: 'חלב' })
+      && dictionaryProductPhoto({ name: 'lait' }).includes('7290004131074')
+      && backfillShoppingPhotos(legacyMilk) === 2
+      && legacyMilk.shopping.every((i) => i.imageUrl.includes('7290004131074'))
+      && dictionaryProductPhoto({ name: 'chocolat au lait' }) !== dictionaryProductPhoto({ name: 'lait' })
+      && dictionaryProductPhoto({ name: 'lait démaquillant' }) !== dictionaryProductPhoto({ name: 'lait' })
+      && dictionaryProductPhoto({ name: 'lait de soja' }) !== dictionaryProductPhoto({ name: 'lait' }));
+    check('courses basiques : photos garanties fond blanc FR=HE, pas de faux match générique',
+      [['lait', 'חלב'], ['œufs', 'ביצים'], ['pain', 'לחם'], ['fromage', 'גבינה'],
+        ['yaourt', 'יוגורט'], ['beurre', 'חמאה'], ['tomate', 'עגבניה'], ['concombre', 'מלפפון'],
+        ['pâtes', 'פסטה'], ['riz', 'אורז'], ['thon', 'טונה'], ['eau', 'מים'],
+        ['café', 'קפה'], ['sucre', 'סוכר'], ['huile', 'שמן'], ['miel', 'דבש'], ['sel', 'מלח']]
+        .every(([fr, he]) => /^https:/.test(dictionaryProductPhoto({ name: fr }) || '')
+          && dictionaryProductPhoto({ name: fr }) === dictionaryProductPhoto({ name: he }))
+      && dictionaryProductPhoto({ name: 'beurre de cacahuète' }) !== dictionaryProductPhoto({ name: 'beurre' })
+      && dictionaryProductPhoto({ name: 'tomate cerise' }) !== dictionaryProductPhoto({ name: 'tomate' })
+      && dictionaryProductPhoto({ name: 'pain hamburger' }) !== dictionaryProductPhoto({ name: 'pain' }));
     /* Fond blanc TOUJOURS (יונתן, 2026-12-26 23:46) : ketchup fond
        rivière rejeté, packshot fond blanc accepté, vérification
        pixel par pixel des bords/coins sur JPEG synthétiques. */

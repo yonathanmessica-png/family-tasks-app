@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-26-103';
+const APP_VERSION = '2026-12-27-104';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -1012,11 +1012,17 @@ function taskCardHtml(task, occurrenceDueAt) {
   const reminderKinds = task.reminderSpecs?.length ? task.reminderSpecs : [...new Set((task.reminders || []).map((r) => r.kind))];
   const reminders = reminderKinds.map(reminderLabel).join(' · ');
   const recur = recurrenceLabel(task);
-  const claim = (task.claim && task.claim.occurrenceDueAt === task.dueAt) ? task.claim : null;
+  /* יונתן 2026-12-27 17:10 : Ella a pris « récupérer לירוי » AUJOURD'HUI,
+     l'occurrence de demain ne doit pas apparaître prise. Le claim ne
+     vaut que pour SON occurrence (occurrenceDueAt), jamais les suivantes
+     affichées au calendrier. Boutons Fait/Je m'en occupe seulement sur
+     l'occurrence courante, pas sur une occurrence future. */
+  const isCurrentOccurrence = dueAt === task.dueAt;
+  const claim = (task.claim && task.claim.occurrenceDueAt === dueAt) ? task.claim : null;
   const claimer = claim ? userById(claim.userId) : null;
   const multi = task.assigneeIds.length > 1;
-  const canDone = isAdmin() || task.assigneeIds.includes(me.id) || (task.claim && task.claim.userId === me.id);
-  const canClaim = multi && !task.done;
+  const canDone = isCurrentOccurrence && (isAdmin() || task.assigneeIds.includes(me.id) || (claim && claim.userId === me.id));
+  const canClaim = multi && !task.done && isCurrentOccurrence;
   const canRelease = canClaim && claimer && (claimer.id === me.id || isAdmin());
   const canAssign = canClaim && isAdmin();
   const canEdit = isAdmin() || task.createdBy === me.id;
@@ -1295,7 +1301,7 @@ function calTimelineHtml(day, fmtDay, todayStr) {
     }
     const { task, occ } = entry;
     const assignees = users.filter((u) => task.assigneeIds.includes(u.id));
-    const claimer = (task.claim && task.claim.occurrenceDueAt === task.dueAt) ? userById(task.claim.userId) : null;
+    const claimer = (task.claim && task.claim.occurrenceDueAt === occ) ? userById(task.claim.userId) : null;
     const time = new Date(occ).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
     const bar = assignees.length === 1 ? calBarColor(assignees[0]) : '#0176d3';
     return `<button type="button" class="cal-timeline-row ${task.done && occ === task.dueAt ? 'done' : ''}" data-cal-task="${task.id}" data-cal-occ="${occ}" style="--bar:${bar}">
@@ -1338,7 +1344,7 @@ function calDayCardHtml(day, items, fmtDay, todayStr) {
     ${day.toDateString() === todayStr ? `<span class="badge">${esc(t('today'))}</span>` : ''}</div>
     ${items.length === 0 ? `<p class="cal-empty">${esc(t('calEmptyDay'))}</p>` : items.map(({ task, occ }) => {
       const assignees = users.filter((u) => task.assigneeIds.includes(u.id));
-      const claimer = (task.claim && task.claim.occurrenceDueAt === task.dueAt) ? userById(task.claim.userId) : null;
+      const claimer = (task.claim && task.claim.occurrenceDueAt === occ) ? userById(task.claim.userId) : null;
       const time = new Date(occ).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
       return `<button type="button" class="cal-item ${task.done && occ === task.dueAt ? 'done' : ''}" data-cal-task="${task.id}" data-cal-occ="${occ}">
         <span class="cal-time">${esc(time)}</span>

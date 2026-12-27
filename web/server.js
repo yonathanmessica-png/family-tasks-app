@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-26-103';
+const APP_VERSION = '2026-12-27-104';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -735,6 +735,40 @@ const PRODUCT_PHOTO_DICT = [
   [/קרם הגנה|creme solaire|crème solaire|sunscreen/, 'https://images.openbeautyfacts.org/images/products/333/787/594/5622/front_nl.3.400.jpg'],
   [/ג׳ל רחצה|gel douche|shower gel/, 'https://images.openbeautyfacts.org/images/products/871/256/196/7037/front_fr.3.400.jpg'],
 ];
+/* Basiques garantis fond blanc, par entrée catalogue exacte (יונתן
+   2026-12-27 17:03 : le lait ajouté n'avait pas de photo). Cause :
+   lait n'était pas dans le dictionnaire garanti, et les photos
+   Open Food Facts du lait israélien sont recadrées plein cadre
+   (0 % de blanc sur les bords mesuré) -> rejetées par la règle fond
+   blanc du 2026-12-26 23:46, puis cache négatif 1 h. Packshot
+   israélien fond blanc vérifié pixel par pixel (100 % bords blancs).
+   Par catalogue, pas par regex : « chocolat au lait », « lait
+   démaquillant », « lait de soja » ne reçoivent pas la brique de lait. */
+const PRODUCT_PHOTO_BY_CATALOG = {
+  lait: 'https://m.pricez.co.il/ProductPictures/7290004131074.jpg',
+  'lait écrémé': 'https://m.pricez.co.il/ProductPictures/7290000042435.jpg',
+  /* Audit basiques similaires (2026-12-27) : œufs/concombre/pâtes/
+     huile sans aucun candidat fond blanc, et faux matches génériques
+     (beurre -> beurre de cacahuète, tomate -> ketchup, riz -> Rice
+     Krispies, café -> boisson café au lait). Packshots corrects
+     fond blanc vérifiés pixel par pixel (81-100 % bords blancs). */
+  'œufs': 'https://m.pricez.co.il/ProductPictures/7290000604022.jpg',
+  pain: 'https://m.pricez.co.il/ProductPictures/7290000379104.jpg',
+  fromage: 'https://m.pricez.co.il/ProductPictures/7290102394821.jpg',
+  yaourt: 'https://images.openfoodfacts.org/images/products/302/329/112/2005/front_fr.67.400.jpg',
+  beurre: 'https://m.pricez.co.il/ProductPictures/7290116932033.jpg',
+  tomate: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/89/Tomato_je.jpg/960px-Tomato_je.jpg',
+  concombre: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Cucumber_from_Denmark.jpg/1280px-Cucumber_from_Denmark.jpg',
+  'pâtes': 'https://m.pricez.co.il/ProductPictures/7290000060781.jpg',
+  riz: 'https://m.pricez.co.il/ProductPictures/7290003643004.jpg',
+  thon: 'https://m.pricez.co.il/ProductPictures/7290017617824.jpg',
+  eau: 'https://m.pricez.co.il/ProductPictures/7290110115777.jpg',
+  'café': 'https://m.pricez.co.il/ProductPictures/7290000176420.jpg',
+  sucre: 'https://m.pricez.co.il/ProductPictures/7290003643387.jpg',
+  huile: 'https://m.pricez.co.il/ProductPictures/7290005437632.jpg',
+  miel: 'https://m.pricez.co.il/ProductPictures/7290002130581.jpg',
+  sel: 'https://m.pricez.co.il/ProductPictures/7290000523804.jpg',
+};
 const PRODUCT_SEARCH_TERMS = [
   [/חלב|\blait\b|\bmilk\b/, 'milk'], [/ביצים|oeufs|œufs|\beggs?\b/, 'eggs'],
   [/גבינה|fromage|cheese/, 'cheese'], [/יוגורט|yaourt|yogourt|yogurt/, 'yogurt'],
@@ -954,6 +988,8 @@ function validProductImageUrl(url) {
   try { const u = new URL(url); return u.protocol === 'https:' ? url : null; } catch (_) { return null; }
 }
 function dictionaryProductPhoto(item) {
+  const cat = catalogProduct(item);
+  if (cat && PRODUCT_PHOTO_BY_CATALOG[cat[0]]) return PRODUCT_PHOTO_BY_CATALOG[cat[0]];
   const text = productNamesText(item);
   for (const [re, url] of PRODUCT_PHOTO_DICT) if (re.test(text)) return url;
   return null;
@@ -2528,9 +2564,17 @@ async function api(req, res, url) {
        réassignation par un admin. Notification aux autres destinataires
        + créateur, dans la langue de chacun. */
     if ('claim' in body || 'claimUserId' in body) {
-      const notifyClaim = (claimer) => {
+      const notifyClaim = (claimer, includeAdmins = false) => {
+        /* יונתן 2026-12-27 17:04 : quand Ella/Yair (non-admin) appuie
+           sur אני מטפל/ת בזה, les admins Yonathan et Deborah doivent
+           recevoir la notification même s'ils ne sont ni destinataires
+           ni créateur. Set = dédoublonnage si admin déjà destinataire/
+           créateur ; tag identique = pas de doublon sur le téléphone. */
+        const admins = includeAdmins && !isAdmin(claimer)
+          ? db.users.filter((u) => isAdmin(u) && u.id !== claimer.id).map((u) => u.id) : [];
         const targets = [...new Set([...task.assigneeIds.filter((id) => id !== claimer.id),
-          ...(task.createdBy && task.createdBy !== claimer.id ? [task.createdBy] : [])])];
+          ...(task.createdBy && task.createdBy !== claimer.id ? [task.createdBy] : []),
+          ...admins])];
         if (!targets.length) return;
         pushToUsers(targets, (recipient) => {
           const l = normLang(recipient?.language);
@@ -2564,8 +2608,14 @@ async function api(req, res, url) {
           const holder = db.users.find((u) => u.id === task.claim.userId);
           return sendJson(res, 409, { error: STR[lang].alreadyClaimed.replace('{name}', displayName(holder, lang, me)), errorKey: 'alreadyClaimed' });
         }
+        /* Double appui / réessai réseau : déjà prise par moi pour cette
+           occurrence -> succès idempotent, AUCUNE notification en double
+           aux admins/destinataires. */
+        if (task.claim && task.claim.occurrenceDueAt === task.dueAt && task.claim.userId === me.id) {
+          return sendJson(res, 200, { task: taskForUser(task, lang) });
+        }
         task.claim = { userId: me.id, occurrenceDueAt: task.dueAt, at: Date.now() };
-        await saveDb(); notifyClaim(me);
+        await saveDb(); notifyClaim(me, true);
         return sendJson(res, 200, { task: taskForUser(task, lang) });
       }
       if (body.claim === false) {
