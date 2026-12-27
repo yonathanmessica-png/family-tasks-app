@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-27-130';
+const APP_VERSION = '2026-12-27-131';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -3373,7 +3373,7 @@ async function api(req, res, url) {
       return errJson(res, 400, lang, 'locInvalid');
     }
     const position = { lat, lng, accuracy: Math.round(accuracy), at: Date.now() };
-    db.locations[me.id] = position; // dernière position seulement, pas d'historique
+    db.locations[me.id] = position; // dernière position gardée, rafraîchie à chaque partage, pas d'historique
     for (const r of db.locationRequests) {
       if (r.toId === me.id && r.status === 'pending') { r.status = 'done'; r.doneAt = Date.now(); }
     }
@@ -3388,12 +3388,6 @@ async function api(req, res, url) {
         url: '/?tab=localisation', tag: 'location-shared-' + me.id };
     }, 'localisation-partagee').catch((e) => console.error('location push', e.message));
     return sendJson(res, 200, { ok: true, position });
-  }
-  if (p === '/api/locations/me' && method === 'DELETE') {
-    if (!isLocationFamily(me)) return errJson(res, 403, lang, 'locFamilyOnly');
-    delete db.locations[me.id];
-    await saveDb();
-    return sendJson(res, 200, { ok: true });
   }
   if (p === '/api/push/status' && (method === 'GET' || method === 'POST')) {
     const mine = db.pushSubs.filter((s) => s.userId === me.id);

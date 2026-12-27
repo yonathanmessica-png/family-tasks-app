@@ -449,8 +449,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       locShare2.status === 200 && locAdmin2.json.locations.find((l) => l.userId === yairId).position.lat === 32.09);
     const locDel = await req('/api/locations/me', { method: 'DELETE', token: yairToken });
     const locAdmin3 = await req('/api/locations', { token: adminToken });
-    check('localisation : Yair peut effacer sa position',
-      locDel.status === 200 && locAdmin3.json.locations.find((l) => l.userId === yairId).position === null);
+    check('localisation : pas de bouton ni d’effacement, la dernière position reste et se rafraîchit au partage',
+      locDel.status === 404
+      && locAdmin3.json.locations.find((l) => l.userId === yairId).position.lat === 32.09
+      && !appJs.text.includes('loc-delete')
+      && !appJs.text.includes('locDeleteMine')
+      && !appJs.text.includes('Effacer ma position')
+      && !appJs.text.includes('מחק את המיקום שלי'));
     /* Élargissement 19:19 : Maman partage, Papa/Yair/Ella la voient ;
        Papa demande Maman, Ella demande Yair, demandes privées. */
     const mamanLoginLoc = await req('/api/login', { method: 'POST', body: { username: 'maman', password: 'secret4' } });

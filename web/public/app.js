@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-130';
+const APP_VERSION = '2026-12-27-131';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -68,7 +68,6 @@ const STR = {
     locShareBtn: 'Partager ma position', locSharing: 'Localisation en cours…',
     locSharedOk: 'Position partagée. Ta famille peut la voir dans HomeFlow.',
     locMyLast: 'Ta dernière position partagée : {when}',
-    locDeleteMine: 'Effacer ma position', locDeleted: 'Ta position a été effacée.',
     locDenied: 'Position refusée. Autorise la localisation pour HomeFlow : sur iPhone, Réglages, Confidentialité, Service de localisation, Safari ou HomeFlow, Pendant l’utilisation. Sur Android, cadenas ou réglages de l’appli, Autorisations, Position, Autoriser. Puis réessaie.',
     locUnavailable: 'Position introuvable. Sors dehors ou près d’une fenêtre, active le GPS, puis réessaie.',
     locTimeout: 'Ça prend trop de temps. Réessaie dehors, GPS activé.',
@@ -249,7 +248,6 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     locShareBtn: 'שתף את המיקום שלי', locSharing: 'מאתר מיקום…',
     locSharedOk: 'המיקום שותף. המשפחה שלך יכולה לראות אותו ב-HomeFlow.',
     locMyLast: 'המיקום האחרון ששיתפת: {when}',
-    locDeleteMine: 'מחק את המיקום שלי', locDeleted: 'המיקום שלך נמחק.',
     locDenied: 'המיקום נדחה. אפשר מיקום ל-HomeFlow: באייפון, הגדרות, פרטיות, שירותי מיקום, Safari או HomeFlow, בזמן השימוש. באנדרואיד, הגדרות האפליקציה, הרשאות, מיקום, אפשר. ואז נסה שוב.',
     locUnavailable: 'אי אפשר למצוא מיקום. צא החוצה או ליד חלון, הפעל GPS, ונסה שוב.',
     locTimeout: 'זה לוקח יותר מדי זמן. נסה שוב בחוץ, עם GPS פעיל.',
@@ -2173,8 +2171,7 @@ function renderLocation() {
   const myCard = `<div class="card loc-card">
       ${requesters.map((u) => `<p class="loc-request-from">${esc(locRequestFromText(u))}</p>`).join('')}
       <button class="btn" id="loc-share">${icon('pin')} ${t('locShareBtn')}</button>
-      ${mine.position ? `<p class="meta" style="margin-top:12px">${t('locMyLast', { when: locWhen(mine.position.at) })}<br>${esc(locFreshness(mine.position))}</p>
-      <div class="task-actions"><button class="action-btn danger" id="loc-delete">${t('locDeleteMine')}</button></div>` : ''}
+      ${mine.position ? `<p class="meta" style="margin-top:12px">${t('locMyLast', { when: locWhen(mine.position.at) })}<br>${esc(locFreshness(mine.position))}</p>` : ''}
     </div>`;
   el.innerHTML = `
     ${others.length ? `<p class="loc-subtitle">${esc(locNamesLabel(others))}</p>` : ''}
@@ -2205,12 +2202,6 @@ function renderLocation() {
     render();
   }));
   document.getElementById('loc-share')?.addEventListener('click', (e) => shareMyLocation(e.currentTarget));
-  document.getElementById('loc-delete')?.addEventListener('click', async () => {
-    try { await api('/api/locations/me', { method: 'DELETE' });
-      locations = (await api('/api/locations')).locations || [];
-      setMsg('ok', t('locDeleted')); } catch (err) { setMsg('err', err.message); }
-    render();
-  });
 }
 function shareMyLocation(btn) {
   if (!navigator.geolocation) { setMsg('err', t('locUnsupported')); render(); return; }
