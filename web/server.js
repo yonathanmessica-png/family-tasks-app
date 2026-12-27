@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-27-135';
+const APP_VERSION = '2026-12-27-136';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -71,7 +71,7 @@ async function loadDb() {
   if (!db || typeof db !== 'object') {
     db = { users: [], tasks: [], sessions: [], pushSubs: [], inviteCode: null, vapid: null };
   }
-  db.users ||= []; db.tasks ||= []; db.shopping ||= []; db.exams ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {}; db.activationLog ||= {}; db.locations ||= {}; db.locationRequests ||= []; db.weatherAlerts ||= {}; db.homeworkLateAlerts ||= {}; db.productPhotoCache ||= {};
+  db.users ||= []; db.tasks ||= []; db.shopping ||= []; db.exams ||= []; db.grades ||= []; db.sessions ||= []; db.pushSubs ||= []; db.translations ||= {}; db.pushLog ||= {}; db.activationLog ||= {}; db.locations ||= {}; db.locationRequests ||= []; db.weatherAlerts ||= {}; db.homeworkLateAlerts ||= {}; db.productPhotoCache ||= {};
   for (const u of db.users) u.language = normLang(u.language);
   migrateUserOrderAndColors();
   restoreOwnerAdmin(db);
@@ -79,6 +79,7 @@ async function loadDb() {
   seedWeekEllaYair(db);
   seedYairDoctor(db);
   seedYairMedicines(db);
+  seedYairGrades(db);
   fixSeededBidiTitles(db);
   fixMilkyShopping(db);
   backfillShoppingCatalogNames(db);
@@ -354,6 +355,11 @@ function canSeeTask(task, u) {
 }
 function canSeeExam(exam, u) {
   return !!u && (isAdmin(u) || exam.childId === u.id);
+}
+/* Notes (יונתן 2026-12-27 23:54) : visibles seulement par l'enfant
+   lui-même ou par les admins. Jamais par un frère/une sœur. */
+function canSeeGrade(grade, u) {
+  return !!u && (isAdmin(u) || grade.childId === u.id);
 }
 /* Contrôles : pour Yair, Ella et לירוי (ajouté au filtre מבחנים
    le 2026-12-27 21:38), jamais les parents. Deborah peut être
@@ -2033,6 +2039,61 @@ function seedWeekEllaYair(state, now = Date.now()) {
 }
 
 
+
+/* Notes de Yair (captures Mashov envoyées par יונתן le 2026-12-27
+   23:48, validées 23:54) : matière, date et note seulement, 27 notes.
+   Zone repliable dans Contrôles, aucun nouvel onglet, visible par
+   Yair lui-même et les admins seulement. Idempotent : marqueur +
+   déduplication matière/date/note/occurrence, aucun doublon. */
+const SEED_YAIR_GRADES_KEY = 'yair-notes-mashov-2026-12-27-v1';
+const YAIR_GRADE_SUBJECTS = {
+  'עברית': 'Hébreu', 'מבוא למדעים': 'Introduction aux sciences', 'תנ"ך': 'Tanakh',
+  'מדעי המחשב': 'Informatique', 'אנגלית': 'Anglais', 'היסטוריה': 'Histoire',
+  'מתמטיקה': 'Maths', 'פיזיקה': 'Physique', 'חינוך גופני': 'Sport',
+};
+const YAIR_GRADES = [
+  ['עברית','2026-12-20',65],['מבוא למדעים','2026-11-29',85],['תנ"ך','2026-11-29',100],
+  ['מדעי המחשב','2026-11-26',80],['אנגלית','2026-11-24',70],['אנגלית','2026-11-24',51],
+  ['היסטוריה','2026-11-23',46],['מתמטיקה','2026-11-08',68],['מתמטיקה','2026-11-08',45],
+  ['עברית','2026-11-02',69],['מדעי המחשב','2026-10-29',90],['אנגלית','2026-10-28',80],
+  ['אנגלית','2026-10-28',0],['פיזיקה','2026-10-20',27],['היסטוריה','2026-10-18',100],
+  ['חינוך גופני','2026-10-13',85],['חינוך גופני','2026-10-13',85],['חינוך גופני','2026-10-13',100],
+  ['חינוך גופני','2026-10-13',72],['חינוך גופני','2026-10-13',90],['חינוך גופני','2026-10-13',1],
+  ['אנגלית','2026-10-08',64],['אנגלית','2026-10-08',41],['אנגלית','2026-10-08',53],
+  ['מדעי המחשב','2026-10-08',68],['מתמטיקה','2026-09-16',80],['מתמטיקה','2026-09-16',90],
+];
+function seedYairGrades(state, now = Date.now()) {
+  if (!state?.users?.length) return false;
+  state.grades ||= []; state.seeds ||= {};
+  if (state.seeds[SEED_YAIR_GRADES_KEY]) return false;
+  const yair = state.users.find((u) =>
+    ['yair','יאיר'].includes(normName(u.username)) || ['yair','יאיר'].includes(normName(u.name))
+    || ['yair','יאיר'].includes(normName(u.nameFr)) || u.nameHe === 'יאיר' || u.name === 'יאיר');
+  if (!yair) return false; // réessai au prochain démarrage
+  const seen = new Map();
+  let created = 0;
+  for (const [subjectHe, date, grade] of YAIR_GRADES) {
+    const base = `${subjectHe}|${date}|${grade}`;
+    const occurrence = (seen.get(base) || 0) + 1; seen.set(base, occurrence);
+    const seedKey = `${SEED_YAIR_GRADES_KEY}|${base}|${occurrence}`;
+    if (state.grades.some((g) => g.seedKey === seedKey)) continue;
+    state.grades.push({
+      id: uid(), childId: yair.id, date, grade,
+      subjects: { fr: YAIR_GRADE_SUBJECTS[subjectHe] || subjectHe, he: subjectHe },
+      seedKey, createdAt: now,
+    });
+    created++;
+  }
+  state.seeds[SEED_YAIR_GRADES_KEY] = { at: now, childId: yair.id, count: YAIR_GRADES.length, created };
+  console.log(`[seed] notes de Yair : ${created} note(s) ajoutée(s), ${YAIR_GRADES.length} au total.`);
+  return true;
+}
+function gradeForUser(grade, lang) {
+  const subjects = grade.subjects || { fr: grade.subject || '', he: grade.subject || '' };
+  return { id: grade.id, childId: grade.childId, date: grade.date, grade: grade.grade,
+    subject: subjects[normLang(lang)] || subjects.he || subjects.fr, subjects };
+}
+
 /* Seed ponctuel approuvé par יונתן le 2026-12-26 19:52 : rendez-vous
    médecin de Yair le 2027-01-03 18:10, pour Yonathan, Yair et Deborah,
    rappels 2 jours et 1 jour avant (20:00 Asia/Jerusalem). Idempotent :
@@ -3415,6 +3476,17 @@ async function api(req, res, url) {
     await saveDb(); return sendJson(res, 200, { ok: true });
   }
 
+  /* --- Notes : zone repliable dans Contrôles, aucun onglet.
+     Visible seulement par l'enfant lui-même ou les admins. --- */
+  if (p === '/api/grades' && method === 'GET') {
+    if (seedYairGrades(db)) await saveDb();
+    const visible = (db.grades || []).filter((g) => canSeeGrade(g, me));
+    const grades = [...visible]
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.grade - a.grade)
+      .map((g) => gradeForUser(g, lang));
+    return sendJson(res, 200, { grades });
+  }
+
   /* --- Contrôles / מבחנים + devoirs importants : admins voient tout,
      chaque enfant ne voit que les siens ; l'enfant peut ajouter le sien,
      admin ou créateur modifie/supprime. --- */
@@ -3710,4 +3782,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
+module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };

@@ -247,7 +247,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('mauvais mot de passe refusé',
       (await req('/api/login', { method: 'POST', body: { username: 'yair', password: 'faux' } })).status === 401);
 
-    const due = Date.now() + 86400000;
+    const dueDate = new Date(Date.now() + 2 * 86400000); dueDate.setUTCHours(12, 0, 0, 0);
+    const due = dueDate.getTime(); // échéance à midi UTC : veille 20 h et matin 7 h (Israël) restent avant, à toute heure de lancement
     const task = await req('/api/tasks', {
       method: 'POST', token: adminToken,
       body: {
@@ -2011,6 +2012,31 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const adminSees = await req('/api/exams', { token: adminToken });
     check('contrôles visibilité : admin/parent voit tout le monde',
       adminSees.json.exams.length === 2);
+    /* Notes de Yair (יונתן 2026-12-27 23:54) : 27 notes seedées,
+       visibles par Yair lui-même et les admins seulement, jamais Ella. */
+    const adminGrades = await req('/api/grades', { token: adminToken });
+    check('notes : admin voit les 27 notes de Yair, plus récente d’abord',
+      adminGrades.json.grades.length === 27
+      && adminGrades.json.grades.every((g) => g.childId === yairId)
+      && adminGrades.json.grades[0].date === '2026-12-20' && adminGrades.json.grades[0].grade === 65
+      && adminGrades.json.grades.at(-1).date === '2026-09-16',
+      JSON.stringify(adminGrades.json.grades.slice(0, 2)));
+    const yairGrades = await req('/api/grades', { token: yairToken });
+    check('notes : Yair voit ses 27 notes, matière en hébreu',
+      yairGrades.json.grades.length === 27
+      && yairGrades.json.grades.some((g) => g.subject === 'אנגלית' && g.date === '2026-11-24' && g.grade === 70));
+    const ellaGrades = await req('/api/grades', { token: ellaShopToken });
+    check('notes : Ella ne voit aucune note de Yair', ellaGrades.json.grades.length === 0);
+    const adminGradesAgain = await req('/api/grades', { token: adminToken });
+    check('notes : seed idempotent, toujours 27 sans doublon',
+      adminGradesAgain.json.grades.length === 27
+      && new Set(adminGradesAgain.json.grades.map((g) => g.id)).size === 27);
+    check('app.js : notes en collapse dans Contrôles, aucun onglet notes, FR/HE',
+      appJs.text.includes('gradesHtml()') && appJs.text.includes('data-grades-toggle')
+      && appJs.text.includes('data-grade-subject')
+      && appJs.text.includes("gradesMine: 'Mes notes'") && appJs.text.includes("gradesMine: 'הציונים שלי'")
+      && !appJs.text.includes('data-tab="notes"') && stylesCss.text.includes('.grades-card{')
+      && stylesCss.text.includes('html[data-theme="dark"] .grades-card{'));
     /* Visibilité (יונתן 2026-12-26 19:59, clarifié 20:00) : admins
        (Yonathan + Deborah mise admin) voient tout ; Ella/Yair seulement
        ce qui les concerne + tâches à plusieurs pas encore prises.

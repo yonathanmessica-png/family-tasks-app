@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-135';
+const APP_VERSION = '2026-12-27-136';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -83,6 +83,7 @@ const STR = {
     examPastTitle: 'Déjà passés', examInDays: 'dans {n} jours', examInOneDay: 'dans 1 jour',
 examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant', examRemD5: '5 jours avant', examRemD4: '4 jours avant', examRemD3: '3 jours avant', examRemD2: '2 jours avant', examRemVeille: '1 jour avant (veille 20h)',
     examUpcomingBadge: '{n} dans les 7 jours',
+    gradesMine: 'Mes notes', gradesOf: 'Notes de {name}', gradesSummary: '{n} notes · {m} matières', gradesCount: '{n} notes',
     shopPlaceholder: 'Qu’est-ce qui manque à la maison ? Ex. lait, œufs, pain…',
     shopQty: 'Quantité (optionnel)', shopQtyEx: 'Ex. 2, 1 kg, 4 boîtes',
     shopStore: 'Magasin', storeCarrefour: 'Carrefour', storeRami: 'Rami Levy', storeOther: 'Autre',
@@ -263,6 +264,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     examPastTitle: 'כבר עברו', examInDays: 'בעוד {n} ימים', examInOneDay: 'בעוד יום אחד',
 examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6 ימים לפני', examRemD5: '5 ימים לפני', examRemD4: '4 ימים לפני', examRemD3: '3 ימים לפני', examRemD2: 'יומיים לפני', examRemVeille: 'יום אחד לפני (ערב לפני 20:00)',
     examUpcomingBadge: '{n} ב-7 הימים הקרובים',
+    gradesMine: 'הציונים שלי', gradesOf: 'ציונים של {name}', gradesSummary: '{n} ציונים · {m} מקצועות', gradesCount: '{n} ציונים',
     shopPlaceholder: 'מה חסר בבית? לדוגמה חלב, ביצים, לחם…',
     shopQty: 'כמות (לא חובה)', shopQtyEx: 'לדוגמה 2, קילו אחד, 4 קופסאות',
     shopStore: 'חנות', storeCarrefour: 'קרפור', storeRami: 'רמי לוי', storeOther: 'אחר',
@@ -450,7 +452,7 @@ function bindLangToggle(rerender) {
 }
 
 let token = localStorage.getItem('famille-token') || '';
-let me = null, users = [], tasks = [], shopping = [], exams = [], locations = [], inviteCode = null;
+let me = null, users = [], tasks = [], shopping = [], exams = [], grades = [], locations = [], inviteCode = null;
 let editingExam = null;
 let addMode = 'task'; // יונתן 2026-12-27 22:04 : le + du milieu ajoute tout (משימה / מבחן / עבודת בית להגשה)
 let tab = new URLSearchParams(location.search).get('tab') === 'localisation' ? 'localisation' : 'taches', message = null, editingTask = null;
@@ -840,6 +842,7 @@ async function loadAll() {
     tasks = (await api('/api/tasks')).tasks;
     shopping = (await api('/api/shopping')).items || [];
     exams = (await api('/api/exams')).exams || [];
+    grades = (await api('/api/grades').catch(() => ({ grades: [] }))).grades || [];
     locations = (await api('/api/locations').catch(() => ({ locations: [] }))).locations || [];
     loadAll.retriedWithoutToken = false;
     render();
@@ -1142,7 +1145,7 @@ function render() {
   document.querySelectorAll('nav.tabs button').forEach((b) =>
     b.addEventListener('click', async () => { tab = b.dataset.tab; if (tab !== 'ajouter') { editingTask = null; editingExam = null; } else if (!editingTask && !editingExam) addMode = 'task'; setMsg(null); render(); window.scrollTo(0, 0);
       if (tab === 'courses') { try { shopping = (await api('/api/shopping')).items || []; render(); translatePendingShoppingFromPhone(); } catch (_) {} }
-      if (tab === 'controles') { try { exams = (await api('/api/exams')).exams || []; render(); translatePendingExamsFromPhone(); } catch (_) {} }
+      if (tab === 'controles') { try { exams = (await api('/api/exams')).exams || []; grades = (await api('/api/grades').catch(() => ({ grades: [] }))).grades || []; render(); translatePendingExamsFromPhone(); } catch (_) {} }
       if (tab === 'localisation') { try { locations = (await api('/api/locations')).locations || []; render(); } catch (_) {} } }));
   document.querySelector('[data-brand-home]')?.addEventListener('click', () => {
     taskFilterUserId = null; examFilterUserId = null; setMsg(null); render(); window.scrollTo(0, 0);
@@ -1906,6 +1909,54 @@ function examSectionHtml(label, list) {
   return `<h3 class="task-section-head">${esc(label)}<span class="badge">${list.length}</span></h3>`
     + list.map(examCardHtml).join('');
 }
+
+/* Notes (יונתן 2026-12-27 23:53/23:54) : pas d'onglet, zone
+   repliable dans Contrôles, accordéon par matière, notes de la plus
+   récente à la plus ancienne. Le serveur ne renvoie que les notes
+   de l'enfant lui-même ou, pour les admins, celles de la famille. */
+let gradesOpen = false;
+let gradeSubjectOpen = null;
+function gradesHtml() {
+  const visible = examFilterUserId ? grades.filter((g) => g.childId === examFilterUserId) : grades;
+  if (!visible.length) return '';
+  const byChild = new Map();
+  for (const g of visible) {
+    if (!byChild.has(g.childId)) byChild.set(g.childId, []);
+    byChild.get(g.childId).push(g);
+  }
+  return [...byChild.entries()].map(([childId, list]) => {
+    const child = userById(childId);
+    const subjects = new Map();
+    for (const g of [...list].sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.grade - a.grade)) {
+      if (!subjects.has(g.subject)) subjects.set(g.subject, []);
+      subjects.get(g.subject).push(g);
+    }
+    const title = childId === me.id ? t('gradesMine') : t('gradesOf', { name: child ? displayName(child) : '' });
+    const open = gradesOpen === childId;
+    return `<section class="grades-card">
+      <button type="button" class="grades-toggle" data-grades-toggle="${childId}" aria-expanded="${open}">
+        <span class="grades-title">${child ? avatar(child, true) : ''}${esc(title)}</span>
+        <span class="grades-summary">${esc(t('gradesSummary', { n: list.length, m: subjects.size }))}</span>
+        <span class="task-past-chevron ${open ? 'open' : ''}" aria-hidden="true">⌄</span>
+      </button>
+      ${open ? `<div class="grades-subjects">${[...subjects.entries()].map(([subject, rows]) => {
+        const key = childId + '|' + subject;
+        const subjectOpen = gradeSubjectOpen === key;
+        return `<div class="grades-subject">
+          <button type="button" class="grades-subject-toggle" data-grade-subject="${esc(key)}" aria-expanded="${subjectOpen}">
+            <span dir="auto">${bidiText(subject)}</span>
+            <span class="grades-count">${esc(t('gradesCount', { n: rows.length }))}</span>
+            <span class="task-past-chevron ${subjectOpen ? 'open' : ''}" aria-hidden="true">⌄</span>
+          </button>
+          ${subjectOpen ? `<div class="grades-rows">${rows.map((g) => {
+            const when = new Date(g.date + 'T12:00:00').toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' });
+            return `<div class="grades-row"><span>${esc(when)}</span><strong>${esc(String(g.grade))}</strong></div>`;
+          }).join('')}</div>` : ''}
+        </div>`;
+      }).join('')}</div>` : ''}
+    </section>`;
+  }).join('');
+}
 function renderExams() {
   const el = document.getElementById('tab-content');
   if (!isAdmin()) examFilterUserId = null;
@@ -1922,6 +1973,7 @@ function renderExams() {
   el.innerHTML = `
     ${isAdmin() ? avatarFilterHtml('exams', examFilterPeople, examFilterUserId, examCountFor) : ''}
     ${isAdmin() ? avatarFilterSummaryHtml('exams', examFilterUserId, upcoming.length) : ''}
+    ${gradesHtml()}
     ${upcoming.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('examEmptyTitle')}</span></div>` : ''}
     ${examSectionHtml(t('today'), sec.today)}
     ${examSectionHtml(t('tomorrow'), sec.tomorrow)}
@@ -1934,6 +1986,14 @@ function renderExams() {
       ${examPastOpen ? sec.pastDone.map(examCardHtml).join('') : ''}` : ''}
 `;
   bindAvatarFilter(el, 'exams', renderExams);
+  el.querySelectorAll('[data-grades-toggle]').forEach((b) => b.addEventListener('click', () => {
+    gradesOpen = gradesOpen === b.dataset.gradesToggle ? false : b.dataset.gradesToggle;
+    renderExams();
+  }));
+  el.querySelectorAll('[data-grade-subject]').forEach((b) => b.addEventListener('click', () => {
+    gradeSubjectOpen = gradeSubjectOpen === b.dataset.gradeSubject ? null : b.dataset.gradeSubject;
+    renderExams();
+  }));
   const examToggle = el.querySelector('[data-exam-past-toggle]');
   if (examToggle) examToggle.addEventListener('click', () => { examPastOpen = !examPastOpen; renderExams(); });
   el.querySelectorAll('[data-exam-done]').forEach((b) => b.addEventListener('click', async () => {
