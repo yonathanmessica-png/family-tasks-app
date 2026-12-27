@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-126';
+const APP_VERSION = '2026-12-27-127';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -55,7 +55,7 @@ const STR = {
     tabExams: 'Contrôles', examsTitle: 'Contrôles et devoirs importants',
     tabLocation: 'Position', locationTitle: 'Position',
     locNames: '{a} et {b}',
-    locWhere: 'Où es-tu ?', locAsking: 'Demande envoyée…', locAsked: 'Demande envoyée à {name}. Dès qu’il/elle appuie sur « Partager ma position », tu la verras ici.',
+    locWhereM: 'Où es-tu ?', locWhereF: 'Où es-tu ?', locWhere: 'Où es-tu ?', locAsking: 'Demande envoyée…', locAsked: 'Demande envoyée à {name}. Dès qu’il/elle appuie sur « Partager ma position », tu la verras ici.',
     locNoDevice: '⚠️ {name} n’a pas d’appareil abonné aux notifications : appelle-le/la ou dis-lui d’ouvrir HomeFlow, onglet Position.',
     locNever: 'Aucune position partagée pour le moment.', locNotToday: 'Pas encore partagé aujourd’hui',
     locJustNow: 'À l’instant', locMinutesAgo: 'Il y a {n} min', locHoursAgo: 'Il y a {n} h', locDaysAgo: 'Il y a {n} j',
@@ -151,7 +151,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     familyTitle: 'La famille', you: '(toi)', remove: 'Retirer',
     addMemberTitle: 'Ajouter un membre',
     firstName: 'Prénom', memberUsernameEx: 'Ex. yair', memberPasswordPlaceholder: 'Simple à retenir pour lui/elle',
-    role: 'Rôle', roleNormal: 'Normal (enfant)', roleAdmin: '★ Admin (parent)',
+    role: 'Rôle', gender: 'Genre', genderMale: 'Garçon', genderFemale: 'Fille', genderChanged: 'Genre mis à jour.', roleNormal: 'Normal (enfant)', roleAdmin: '★ Admin (parent)',
     addMember: 'Ajouter le membre', inviteFree: 'Ou inscription libre avec le code famille :',
     onlyAdminsMembers: 'Seuls les admins peuvent ajouter des membres ou changer les rôles.',
     myLanguage: 'Ma langue',
@@ -234,16 +234,18 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     tabExams: 'מבחנים', examsTitle: 'מבחנים / עבודת בית להגשה',
     tabLocation: 'מיקום', locationTitle: 'מיקום',
     locNames: '{a} ו{b}',
-    locWhere: 'איפה אתה/את?', locAsking: 'שולח בקשה…', locAsked: 'הבקשה נשלחה ל{name}. ברגע שהוא/היא ילחץ/תלחץ על « שתף את המיקום שלי », תראה אותו כאן.',
-    locNoDevice: '⚠️ ל{name} אין מכשיר מנוי להתראות: התקשר/י אליו/אליה או בקש/י לפתוח את HomeFlow, לשונית מיקום.',
+    locWhereM: 'איפה אתה?', locWhereF: 'איפה את?', locWhere: 'איפה אתה/את?', locAsking: 'שולח בקשה…', locAsked: 'הבקשה נשלחה ל{name}.',
+    locNoDevice: '⚠️ ל{name} אין מכשיר מנוי להתראות.',
+    locRequestFrom: '{name} שואל איפה אתה.',
+    locRequestFromFather: 'אבא שואל איפה אתה.',
+    locRequestFromMother: 'אמא שואלת איפה אתה.',
+    
     locNever: 'עוד לא שותף מיקום.', locNotToday: 'עוד לא שותף היום',
     locJustNow: 'עכשיו', locMinutesAgo: 'לפני {n} דק׳', locHoursAgo: 'לפני {n} שע׳', locDaysAgo: 'לפני {n} ימים',
     locSharedAt: 'שותף ב{when}', locAccuracy: 'דיוק: כ-{n} מטר', locPrecisionShort: 'דיוק {n} מטר',
     locOpenMap: 'Google Maps', locWaze: 'לנסוע עם Waze', locMoovit: 'לנסוע עם Moovit',
     locWaiting: 'מחכה לתשובה…',
-    locRequestFrom: '{name} שואל/ת איפה אתה/את.',
-    locRequestFromFather: 'אבא שואל איפה אתה/את.',
-    locRequestFromMother: 'אמא שואלת איפה אתה/את.',
+    
     locShareBtn: 'שתף את המיקום שלי', locSharing: 'מאתר מיקום…',
     locSharedOk: 'המיקום שותף. המשפחה שלך יכולה לראות אותו ב-HomeFlow.',
     locMyLast: 'המיקום האחרון ששיתפת: {when}',
@@ -276,7 +278,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     shopClearChecked: 'רוקן את מה שנקנה', shopConfirmClear: 'לרוקן את כל המוצרים שכבר נקנו?',
     shopCleared: 'המוצרים שנקנו הוסרו מהרשימה.', shopDeleted: 'המוצר הוסר מהרשימה.',
     shopConfirmDelete: 'להסיר את המוצר הזה מהרשימה?', shopToBuy: '{n} לקנות',
-    claimBtn: 'אני מטפל/ת בזה', claimedBy: '{name} מטפל/ת בזה', claimRelease: 'אני כבר לא מטפל/ת בזה', claimAssign: 'להעביר אל…', claimNobody: 'אף אחד', claimYou: 'אתה מטפל/ת בזה',
+    claimBtn: 'אני מטפל בזה', claimedBy: '{name} מטפל בזה', claimRelease: 'אני כבר לא מטפל בזה', claimAssign: 'להעביר אל…', claimNobody: 'אף אחד', claimYou: 'אתה מטפל בזה',
     calPrev: 'שבוע קודם', calNext: 'שבוע הבא', calThisWeek: 'השבוע', calEmptyDay: 'אין כלום', calDetail: 'פרטי המשימה', calViewMonth: 'חודש', calViewWeek: 'שבוע', calViewList: 'רשימה', calPrevMonth: 'חודש קודם', calNextMonth: 'חודש הבא', calThisMonth: 'החודש', calListEmpty: 'אין משימות קרובות.', calLegendTask: 'משימה', calLegendExam: 'מבחן', calLegendShop: 'קניות', calShopToBuy: '{n} לקנות', calExamTomorrow: 'מבחן מחר', calHomeworkTomorrow: 'עבודת בית להגשה מחר',
     today: 'היום', tomorrow: 'מחר', overdue: 'באיחור', secLater: 'בהמשך', secPastDone: 'עברו ובוצעו', secExamPastDone: 'עברו ובוצעו', tapToChoose: 'לחץ כדי לשנות',
     secWhat: 'המשימה', secWho: 'עבור מי?', secWhen: 'מתי, ובאיזה קצב?', secReminders: 'התזכורות',
@@ -330,7 +332,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     familyTitle: 'המשפחה', you: '(אתה)', remove: 'הסר',
     addMemberTitle: 'הוסף חבר',
     firstName: 'שם', memberUsernameEx: 'לדוגמה yair', memberPasswordPlaceholder: 'קל לזכור עבורו/ה',
-    role: 'תפקיד', roleNormal: 'רגיל (ילד)', roleAdmin: '★ מנהל (הורה)',
+    role: 'תפקיד', gender: 'מין', genderMale: 'זכר', genderFemale: 'נקבה', genderChanged: 'המין עודכן.', roleNormal: 'רגיל (ילד)', roleAdmin: '★ מנהל (הורה)',
     addMember: 'הוסף את החבר', inviteFree: 'או הרשמה חופשית עם קוד המשפחה:',
     onlyAdminsMembers: 'רק מנהלים יכולים להוסיף חברים או לשנות תפקידים.',
     myLanguage: 'השפה שלי',
@@ -428,6 +430,13 @@ function languageSelectHtml(id, selected) {
     <select id="${id}">
       <option value="fr" ${selected === 'fr' ? 'selected' : ''}>Français</option>
       <option value="he" ${selected === 'he' ? 'selected' : ''}>עברית</option>
+    </select>`;
+}
+function genderSelectHtml(id, selected = 'm') {
+  return `<label for="${id}">${t('gender')}</label>
+    <select id="${id}">
+      <option value="m" ${selected === 'm' ? 'selected' : ''}>${t('genderMale')}</option>
+      <option value="f" ${selected === 'f' ? 'selected' : ''}>${t('genderFemale')}</option>
     </select>`;
 }
 function langToggleHtml() {
@@ -537,6 +546,18 @@ function isNamedUser(u, latin, hebrew) {
 const isFatherUser = (u) => isNamedUser(u, ['yonathan','yonatan','jonathan'], ['יונתן']);
 const isMotherUser = (u) => isNamedUser(u, ['deborah'], ['דבורה']);
 const isChildViewer = () => isNamedUser(me, ['yair','ella','liroy'], ['יאיר','אלה','לירוי']);
+/* Genre hébreu (יונתן 2026-12-27 21:44) : garçons מטפל, filles מטפלת. */
+function defaultGender(u) {
+  if (isNamedUser(u, ['yonathan','yonatan','jonathan','papa','yair','liroy'], ['יונתן','אבא','יאיר','לירוי'])) return 'm';
+  if (isNamedUser(u, ['deborah','maman','ella'], ['דבורה','אמא','אלה'])) return 'f';
+  return null;
+}
+function genderOf(u) { return u?.gender === 'm' || u?.gender === 'f' ? u.gender : defaultGender(u); }
+const heVerb = (u, m, f) => genderOf(u) === 'f' ? f : genderOf(u) === 'm' ? m : `${m}/${f.slice(m.length)}`;
+function claimBtnText() { return lang === 'he' ? `אני ${heVerb(me, 'מטפל', 'מטפלת')} בזה` : t('claimBtn'); }
+function claimedByText(u) { return lang === 'he' ? `${displayName(u)} ${heVerb(u, 'מטפל', 'מטפלת')} בזה` : t('claimedBy', { name: displayName(u) }); }
+function claimYouText() { return lang === 'he' ? `${genderOf(me) === 'f' ? 'את' : genderOf(me) === 'm' ? 'אתה' : 'אתה/את'} ${heVerb(me, 'מטפל', 'מטפלת')} בזה` : t('claimYou'); }
+function claimReleaseText() { return lang === 'he' ? `אני כבר לא ${heVerb(me, 'מטפל', 'מטפלת')} בזה` : t('claimRelease'); }
 function realDisplayName(u) { if (!u) return ''; const k = KNOWN_NAMES[normKey(u.name)] || KNOWN_NAMES[normKey(u.nameFr)]; return (lang==='he' ? (u.nameHe || k?.[1]) : (u.nameFr || k?.[0])) || u.name; }
 function displayName(u) {
   if (!u) return '';
@@ -663,6 +684,7 @@ async function renderAuth() {
           <label for="f-password">${t('password')}</label>
           ${passwordFieldHtml('f-password', 'new-password', t('passwordMin'))}
           ${languageSelectHtml('f-language', lang)}
+          ${genderSelectHtml('f-gender', 'm')}
           <div class="spacer"></div>
           <button class="btn" type="submit" id="auth-submit">${t('createAccount')}</button>
         </form>
@@ -699,7 +721,7 @@ async function renderAuth() {
         ${register ? `<label for="f-invite">${t('inviteCode')}</label>
           <input type="text" id="f-invite" autocapitalize="characters" autocorrect="off" placeholder="${esc(t('invitePlaceholder'))}" dir="ltr">
           <p class="field-error" id="f-invite-err"></p>
-          ${languageSelectHtml('f-language', lang)}` : ''}
+          ${languageSelectHtml('f-language', lang)}${genderSelectHtml('f-gender', 'm')}` : ''}
         <div class="spacer"></div>
         <button class="btn" type="submit" id="auth-submit">${register ? t('createAccount') : t('login')}</button>
       </form>
@@ -738,7 +760,7 @@ async function submitAuth(register, firstAdmin) {
   try {
     const data = await api(register ? '/api/register' : '/api/login', {
       method: 'POST',
-      body: register ? { name, username, password, inviteCode, language: chosenLang } : { username, password, language: lang },
+      body: register ? { name, username, password, inviteCode, language: chosenLang, gender: document.getElementById('f-gender')?.value || 'm' } : { username, password, language: lang },
     });
     token = data.token; localStorage.setItem('famille-token', token);
     setLang(data.user.language || chosenLang);
@@ -1155,15 +1177,15 @@ function taskCardHtml(task, occurrenceDueAt) {
         <span class="pill ${overdue ? 'overdue' : 'when'}">${icon('cal')}${esc(recur && dueAt === task.dueAt ? t('nextOccurrence', { when: dayLabel(dueAt) }) : dayLabel(dueAt))}${overdue ? ' · ' + esc(t('overdue')) : ''}</span>
         ${recur ? `<span class="pill recur">${esc(recur)}</span>` : ''}
         ${reminders ? `<span class="pill">${icon('bell')}${esc(reminders)}</span>` : ''}
-        ${multi && claimer ? `<span class="pill claim-pill">${avatar(claimer, true)}${esc(claimer.id === me.id ? t('claimYou') : t('claimedBy', { name: displayName(claimer) }))}</span>` : ''}
+        ${multi && claimer ? `<span class="pill claim-pill">${avatar(claimer, true)}${esc(claimer.id === me.id ? claimYouText() : claimedByText(claimer))}</span>` : ''}
         ${task.done && task.doneBy ? `<span class="pill">${icon('check')}${esc(t('doneBy', { name: displayName(userById(task.doneBy)) }))}</span>` : ''}
       </div>
     </div>
     <div class="task-actions task-card-actions">
       ${showDone ? `<button class="action-btn done-btn${primaryWide ? ' action-wide' : ''}" data-done="${task.id}">${task.done ? '' : icon('check')}${esc(task.done ? t('notDoneBtn') : t('doneBtn'))}</button>` : ''}
-      ${canClaim && !claimer ? `<button class="action-btn claim-btn${claimWide ? ' action-wide' : ''}" data-claim="${task.id}">🙋 ${esc(t('claimBtn'))}</button>` : ''}
-      ${canClaim && claimer && claimer.id === me.id ? `<button class="action-btn claim-btn on${claimWide ? ' action-wide' : ''}" data-claim="${task.id}">✓ ${esc(t('claimBtn'))}</button>` : ''}
-      ${canClaim && claimer && claimer.id !== me.id ? `<button class="action-btn claim-btn muted${claimWide ? ' action-wide' : ''}" disabled>${avatar(claimer, true)}${esc(t('claimedBy', { name: displayName(claimer) }))}</button>` : ''}
+      ${canClaim && !claimer ? `<button class="action-btn claim-btn${claimWide ? ' action-wide' : ''}" data-claim="${task.id}">🙋 ${esc(claimBtnText())}</button>` : ''}
+      ${canClaim && claimer && claimer.id === me.id ? `<button class="action-btn claim-btn on${claimWide ? ' action-wide' : ''}" data-claim="${task.id}">✓ ${esc(claimBtnText())}</button>` : ''}
+      ${canClaim && claimer && claimer.id !== me.id ? `<button class="action-btn claim-btn muted${claimWide ? ' action-wide' : ''}" disabled>${avatar(claimer, true)}${esc(claimedByText(claimer))}</button>` : ''}
       ${canAssign ? `<select class="claim-assign" data-claim-assign="${task.id}" aria-label="${esc(t('claimAssign'))}">
         <option value="">${esc(t('claimAssign'))}</option>
         <option value="none">${esc(t('claimNobody'))}</option>
@@ -1173,7 +1195,7 @@ function taskCardHtml(task, occurrenceDueAt) {
         ${canEdit ? `<button class="action-btn" data-edit="${task.id}">${icon('pencil')}${esc(t('edit'))}</button>` : ''}
         ${canDelete ? `<button class="action-btn danger" data-delete="${task.id}">${icon('trash')}${esc(t('delete'))}</button>` : ''}
       </div>` : ''}
-      ${canRelease ? `<button class="action-btn action-wide" data-claim-release="${task.id}">${esc(t('claimRelease'))}</button>` : ''}
+      ${canRelease ? `<button class="action-btn action-wide" data-claim-release="${task.id}">${esc(claimReleaseText())}</button>` : ''}
     </div>
   </div>`;
 }
@@ -2057,9 +2079,22 @@ function locMiniMap(children) {
   </div>`;
 }
 function locRequestFromText(requester) {
-  if (isFatherUser(requester)) return t('locRequestFromFather');
-  if (isMotherUser(requester)) return t('locRequestFromMother');
-  return t('locRequestFrom', { name: displayName(requester) });
+  if (lang !== 'he') return t('locRequestFrom', { name: displayName(requester) });
+  const you = genderOf(me) === 'f' ? 'את' : genderOf(me) === 'm' ? 'אתה' : 'אתה/את';
+  return `${displayName(requester)} ${heVerb(requester, 'שואל', 'שואלת')} איפה ${you}.`;
+}
+function locWhereText(u) { return lang === 'he' ? (genderOf(u) === 'f' ? t('locWhereF') : genderOf(u) === 'm' ? t('locWhereM') : t('locWhere')) : t('locWhere'); }
+function locAskedText(target) {
+  if (lang !== 'he') return t('locAsked', { name: displayName(target) });
+  const pronoun = genderOf(target) === 'f' ? 'היא תלחץ' : genderOf(target) === 'm' ? 'הוא ילחץ' : 'הוא/היא ילחץ/תלחץ';
+  return `הבקשה נשלחה ל${displayName(target)}. ברגע ש${pronoun} על « שתף את המיקום שלי », תראה את המיקום כאן.`;
+}
+function locNoDeviceText(target) {
+  if (lang !== 'he') return t('locNoDevice', { name: displayName(target) });
+  const call = genderOf(me) === 'f' ? 'התקשרי' : genderOf(me) === 'm' ? 'התקשר' : 'התקשר/י';
+  const ask = genderOf(me) === 'f' ? 'בקשי' : genderOf(me) === 'm' ? 'בקש' : 'בקש/י';
+  const to = genderOf(target) === 'f' ? 'אליה' : genderOf(target) === 'm' ? 'אליו' : 'אליו/אליה';
+  return `⚠️ ל${displayName(target)} אין מכשיר מנוי להתראות: ${call} ${to} או ${ask} לפתוח את HomeFlow, לשונית מיקום.`;
 }
 /* Boutons d'itinéraire selon qui regarde (יונתן 2026-12-27 19:08) :
    un parent va vers n'importe quel membre en voiture avec Waze, un
@@ -2108,7 +2143,7 @@ function renderLocation() {
           <div class="meta">${pos ? esc(locFreshness(pos)) : t('locNotToday')}
           ${waiting ? `<br>${t('locWaiting')}` : ''}</div>
         </div></div>
-        <button class="loc-where-btn" data-loc-request="${u.id}">${t('locWhere')}</button>
+        <button class="loc-where-btn" data-loc-request="${u.id}">${esc(locWhereText(u))}</button>
         ${locNavButtons(u, pos)}
       </div>`;
     }).join('');
@@ -2118,7 +2153,7 @@ function renderLocation() {
     try {
       const r = await api('/api/locations/request', { method: 'POST', body: { userId: target.id } });
       locations = (await api('/api/locations')).locations || [];
-      setMsg(r.devices ? 'ok' : 'warn', r.devices ? t('locAsked', { name: displayName(target) }) : t('locNoDevice', { name: displayName(target) }));
+      setMsg(r.devices ? 'ok' : 'warn', r.devices ? locAskedText(target) : locNoDeviceText(target));
     } catch (err) { setMsg('err', err.message); }
     render();
   }));
@@ -2423,6 +2458,11 @@ function memberControls(u) {
         <button data-member-lang="${u.id}:he" class="${u.language === 'he' ? 'on' : ''}">עברית</button>
         <button data-member-lang="${u.id}:fr" class="${u.language !== 'he' ? 'on' : ''}">Français</button>
       </div></div>
+    <div class="member-seg-row"><span class="member-seg-label">${esc(t('gender'))}</span>
+      <div class="seg seg-wide" aria-label="${esc(t('gender'))}">
+        <button data-member-gender="${u.id}:m" class="${genderOf(u) === 'm' ? 'on' : ''}">${t('genderMale')}</button>
+        <button data-member-gender="${u.id}:f" class="${genderOf(u) === 'f' ? 'on' : ''}">${t('genderFemale')}</button>
+      </div></div>
     <div class="member-seg-row"><span class="member-seg-label">${esc(t('role'))}</span>
       <div class="seg seg-wide" aria-label="${esc(t('role'))}">
         <button data-role="${u.id}:admin" class="${u.role === 'admin' ? 'on' : ''}">${t('admin')}</button>
@@ -2461,6 +2501,13 @@ function selfSettingsHtml() {
         <button type="button" data-my-lang="he" class="${lang === 'he' ? 'on' : ''}">עברית</button>
       </div>
     </div>
+    <div class="card">
+      <h3 style="margin-top:0">${t('gender')}</h3>
+      <div class="seg-auth lang-toggle">
+        <button type="button" data-my-gender="m" class="${genderOf(me) === 'm' ? 'on' : ''}">${t('genderMale')}</button>
+        <button type="button" data-my-gender="f" class="${genderOf(me) === 'f' ? 'on' : ''}">${t('genderFemale')}</button>
+      </div>
+    </div>
     <div class="card visual-card">
       <h3 style="margin-top:0">${t('visualTitle')}</h3>
       ${visualSegHtml('textSize', t('visualTextSize'), [['xsmall', t('visualXsmall')], ['small', t('visualSmall')], ['normal', t('visualNormal')], ['large', t('visualLarge')], ['xlarge', t('visualXlarge')]])}
@@ -2487,6 +2534,12 @@ function bindSelfSettings(el) {
     } catch (err) {
       me.visual = previous; applyVisualSettings(previous); setMsg('err', err.message); render();
     }
+  }));
+  el.querySelectorAll('[data-my-gender]').forEach((b) => b.addEventListener('click', async () => {
+    try {
+      const data = await api('/api/users/' + me.id, { method: 'PATCH', body: { gender: b.dataset.myGender } });
+      me = data.user; await refresh(); setMsg('ok', t('genderChanged')); render();
+    } catch (err) { setMsg('err', err.message); render(); }
   }));
   el.querySelectorAll('[data-my-lang]').forEach((b) => b.addEventListener('click', async () => {
     try {
@@ -2546,6 +2599,7 @@ function renderFamily() {
       <label for="m-role">${t('role')}</label>
       <select id="m-role"><option value="normal">${t('roleNormal')}</option><option value="admin">${t('roleAdmin')}</option></select>
       ${languageSelectHtml('m-language', 'fr')}
+      ${genderSelectHtml('m-gender', 'm')}
       <div class="spacer"></div>
       <button class="btn" id="add-member">${t('addMember')}</button>
       ${inviteCode ? `<p class="small-note" style="margin-top:16px;text-align:center">${t('inviteFree')} <code dir="ltr">${esc(inviteCode)}</code></p>` : ''}
@@ -2563,6 +2617,13 @@ function renderFamily() {
     if (target && target.role !== role && !confirm(t('confirmRoleChange', { name: realDisplayName(target) }))) return;
     try { await api('/api/users/' + id, { method: 'PATCH', body: { role } }); await refresh(); render(); }
     catch (err) { setMsg('err', err.message); render(); }
+  }));
+  el.querySelectorAll('[data-member-gender]').forEach((b) => b.addEventListener('click', async () => {
+    const [id, gender] = b.dataset.memberGender.split(':');
+    try {
+      await api('/api/users/' + id, { method: 'PATCH', body: { gender } });
+      await refresh(); setMsg('ok', t('genderChanged')); render();
+    } catch (err) { setMsg('err', err.message); render(); }
   }));
   el.querySelectorAll('[data-member-lang]').forEach((b) => b.addEventListener('click', async () => {
     const [id, language] = b.dataset.memberLang.split(':');
@@ -2596,7 +2657,7 @@ function renderFamily() {
     try {
       await api('/api/users', {
         method: 'POST',
-        body: { name, username, password, role: document.getElementById('m-role').value, language: document.getElementById('m-language').value },
+        body: { name, username, password, role: document.getElementById('m-role').value, language: document.getElementById('m-language').value, gender: document.getElementById('m-gender').value },
       });
       await refresh(); setMsg('ok', t('memberAdded', { name, username })); render();
     } catch (err) {

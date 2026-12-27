@@ -162,6 +162,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && ordered2.find((u) => u.name === 'Yair').nameHe === 'יאיר'
       && ordered2.find((u) => u.name === 'Ella').nameHe === 'אלה'
       && appJs.text.includes('יונתן') && appJs.text.includes('displayName'));
+    check('genre défauts famille : Papa/Yair זכר, Maman/Ella/Deborah נקבה',
+      ordered2.find((u) => u.name === 'Papa').gender === 'm'
+      && ordered2.find((u) => u.name === 'Yair').gender === 'm'
+      && ordered2.find((u) => u.name === 'Maman').gender === 'f'
+      && ordered2.find((u) => u.name === 'Ella').gender === 'f'
+      && deborah.json.user.gender === 'f'
+      && appJs.text.includes("genderMale: 'זכר'") && appJs.text.includes("genderFemale: 'נקבה'")
+      && appJs.text.includes('data-member-gender') && appJs.text.includes('data-my-gender')
+      && appJs.text.includes("genderSelectHtml('m-gender'") && appJs.text.includes("genderSelectHtml('f-gender'"));
+    const genderPatch = await req('/api/users/' + ellaId, { method: 'PATCH', token: adminToken, body: { gender: 'm' } });
+    const genderRestore = await req('/api/users/' + ellaId, { method: 'PATCH', token: adminToken, body: { gender: 'f' } });
+    check('genre paramètres : admin peut changer puis restaurer, traductions basées dessus',
+      genderPatch.json.user.gender === 'm' && genderRestore.json.user.gender === 'f');
     await req('/api/users/' + deborah.json.user.id, { method: 'DELETE', token: adminToken });
 
     const login = await req('/api/login', { method: 'POST', body: { username: 'yair', password: 'secret2' } });
@@ -442,9 +455,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('localisation famille : demande signée Papa/Maman ou Ella/Yair selon le sens, jamais Yonathan/Deborah pour les enfants',
       appJs.text.includes("locRequestFromFather: 'Papa te demande où tu es.'")
       && appJs.text.includes("locRequestFromMother: 'Maman te demande où tu es.'")
-      && appJs.text.includes("locRequestFromFather: 'אבא שואל איפה אתה/את.'")
-      && appJs.text.includes("locRequestFromMother: 'אמא שואלת איפה אתה/את.'")
-      && serverJsPush.includes('locRequestBody(displayName(me, l, recipient), me)')
+      && appJs.text.includes("heVerb(requester, 'שואל', 'שואלת')")
+      && appJs.text.includes("genderOf(me) === 'f' ? 'את'")
+      && serverJsPush.includes('locRequestBody(displayName(me, l, recipient), me, recipient)')
       && serverJsPush.includes('canRequestLocation')
       && serverJsPush.includes('u.id !== me.id && isLocationFamily(u)'));
     check('localisation famille : Waze pour un parent vers tout membre, Moovit pour un enfant vers tout membre, Google Maps toujours',
@@ -1004,7 +1017,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       papaClaimPush?.context === 'je-m-en-occupe' && papaClaimPush?.payloadLang === 'fr'
       && /Yair s’en occupe/.test(papaClaimPush?.payloadBody || '')
       && mamanClaimPush?.context === 'je-m-en-occupe' && mamanClaimPush?.payloadLang === 'he'
-      && /יאיר מטפל\/ת בזה|Yair מטפל\/ת בזה/.test(mamanClaimPush?.payloadBody || ''),
+      && /יאיר מטפל בזה/.test(mamanClaimPush?.payloadBody || ''),
       JSON.stringify([papaClaimPush, mamanClaimPush]));
     const claimDoubleTap = await req('/api/tasks/' + claimId, { method: 'PATCH', token: yairToken, body: { claim: true } });
     await sleep(400);
@@ -1053,7 +1066,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const assignMeDiag = (await req('/api/users', { token: adminToken })).json.users;
     check('assigner à Moi non-destinataire : accepté, Deborah informée que Papa s’en occupe',
       assignedToMe.status === 200 && assignedToMe.json.task.claim?.userId === papaId
-      && /Papa מטפל\/ת בזה/.test(assignMeDiag.find((u) => u.name === 'Maman')?.lastPush?.payloadBody || ''),
+      && /Papa מטפל בזה/.test(assignMeDiag.find((u) => u.name === 'Maman')?.lastPush?.payloadBody || ''),
       JSON.stringify(assignedToMe.json.task?.claim));
     const liroyMember = await req('/api/users', {
       method: 'POST', token: adminToken,
@@ -2237,7 +2250,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       check('météo repli Open-Meteo : pluie oui, sec non', omRain?.rain === true && omDry?.rain === false);
       const serverSrc = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
       check('météo : textes FR/HE parapluie + dédoublonnage par date',
-        serverSrc.includes('Prends un parapluie') && serverSrc.includes('קח/י מטרייה')
+        serverSrc.includes('Prends un parapluie') && serverSrc.includes('קחי') && serverSrc.includes('מטרייה')
         && serverSrc.includes('db.weatherAlerts[dateKey]') && serverSrc.includes('weather-umbrella-'));
     }
 

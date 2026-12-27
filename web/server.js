@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-27-126';
+const APP_VERSION = '2026-12-27-127';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -191,6 +191,15 @@ function isNamedUser(u, latin, hebrew) {
 const isFatherUser = (u) => isNamedUser(u, ['yonathan','yonatan','jonathan'], ['יונתן']);
 const isMotherUser = (u) => isNamedUser(u, ['deborah'], ['דבורה']);
 const isChildViewer = (u) => isNamedUser(u, ['yair','ella','liroy'], ['יאיר','אלה','לירוי']);
+/* Genre hébreu (יונתן 2026-12-27 21:44) : garçons מטפל, filles מטפלת. */
+function defaultGender(u) {
+  if (isNamedUser(u, ['yonathan','yonatan','jonathan','papa','yair','liroy'], ['יונתן','אבא','יאיר','לירוי'])) return 'm';
+  if (isNamedUser(u, ['deborah','maman','ella'], ['דבורה','אמא','אלה'])) return 'f';
+  return null;
+}
+const normGender = (g) => g === 'm' || g === 'f' ? g : null;
+function genderOf(u) { return normGender(u?.gender) || defaultGender(u); }
+const heVerb = (u, m, f) => genderOf(u) === 'f' ? f : genderOf(u) === 'm' ? m : `${m}/${f.slice(m.length)}`;
 /* Noms selon le destinataire/spectateur (יונתן 2026-12-26 21:21 + 21:24) :
    chacun voit אני / Moi à la place de son propre nom ; Ella/Yair
    voient אבא/אמא (Papa/Maman en français) pour leurs parents dans
@@ -243,6 +252,7 @@ function migrateUserOrderAndColors() {
       u.sortOrder = k === null ? 100 + i : k;
     }
     const kn = knownNames(u); if (kn) { u.nameFr ||= kn.fr; u.nameHe ||= kn.he; }
+    if (!normGender(u.gender)) u.gender = defaultGender(u);
     const kc = knownColor(u);
     if (kc) u.color = kc;
     else if (!u.color) u.color = COLORS[i % COLORS.length];
@@ -273,7 +283,7 @@ const tokenHash = (t) => crypto.createHash('sha256').update(t).digest('hex');
 function publicUser(u, includeVisual = false) {
   const out = { id: u.id, name: u.name, nameFr: u.nameFr || knownNames(u)?.fr || u.name, nameHe: u.nameHe || knownNames(u)?.he || u.name, username: u.username, role: u.role,
     sortOrder: Number.isInteger(u.sortOrder) ? u.sortOrder : 999,
-    color: u.color || knownColor(u) || COLORS[0], language: normLang(u.language), photo: u.photo || null };
+    color: u.color || knownColor(u) || COLORS[0], language: normLang(u.language), gender: genderOf(u), photo: u.photo || null };
   /* Réglages visuels : exposés seulement au membre lui-même. */
   if (includeVisual) out.visual = normVisual(u.visual);
   return out;
@@ -415,7 +425,7 @@ const STR = {
     locRequestBody: (name) => `${name} te demande où tu es. Ouvre HomeFlow et appuie sur « Partager ma position ».`,
     locSharedBody: (name) => `${name} a partagé sa position. Ouvre HomeFlow pour la voir sur la carte.`,
     weatherTitle: 'HomeFlow — Pluie aujourd’hui',
-    weatherBody: 'Il va pleuvoir aujourd’hui à Tel Aviv. Prends un parapluie !',
+    weatherBody: () => 'Il va pleuvoir aujourd’hui à Tel Aviv. Prends un parapluie !',
     lateHomeworkTitle: 'HomeFlow — Devoir urgent pas encore fait',
     lateHomeworkBody: (name, subject, when) => `${name} n’a pas encore coché fait son devoir urgent de ${subject} pour ${when}.`,
     lateHomeworkWhen: (days) => days === 0 ? 'aujourd’hui' : 'demain',
@@ -436,7 +446,7 @@ const STR = {
     cantClaimTask: 'רק הנמענים יכולים להגיד « אני מטפל בזה ».', claimSingleTask: 'למשימה הזו יש נמען אחד בלבד, אין צורך לקחת אותה.',
     alreadyClaimed: 'המשימה הזו כבר נלקחה על ידי {name}.', cantReleaseClaim: 'רק מי שמטפל בזה (או מנהל) יכול לשחרר אותה.',
     adminReassignClaim: 'רק מנהלים יכולים להעביר את המשימה הזו למישהו אחר.', claimTitle: 'HomeFlow',
-    claimBody: (name, title) => `${title} — ${name} מטפל/ת בזה.`,
+    claimBody: (name, title, claimer) => `${title} — ${name} ${heVerb(claimer, 'מטפל', 'מטפלת')} בזה.`,
     assignedBody: (title) => `הועבר אליך: ${title}`,
     pushIncomplete: 'המנוי להתראות לא שלם (חסר endpoint או מפתחות). נסה שוב « הפעל התראות ».',
     notFound: 'לא נמצא.', serverError: 'שגיאת שרת.',
@@ -445,7 +455,7 @@ const STR = {
     testBody: 'מעולה, ההתראות עובדות במכשיר הזה.',
     shoppingFields: 'כתוב מה חסר בבית.', shoppingNotFound: 'המוצר לא נמצא.',
     shoppingAddedTitle: 'HomeFlow — קניות',
-    shoppingAddedBody: (name, item, store) => `${name} הוסיף/ה: ${item} — ${store}`,
+    shoppingAddedBody: (name, item, store, actor) => `${name} ${heVerb(actor, 'הוסיף', 'הוסיפה')}: ${item} — ${store}`,
     storeNames: { carrefour: 'קרפור', rami: 'רמי לוי', other: 'חנות אחרת' },
     cantDeleteShopping: 'רק מי שהוסיף את המוצר הזה (או מנהל) יכול למחוק אותו.',
     examFields: 'צריך סוג, ילד, מקצוע ויום.', examNotFound: 'המבחן לא נמצא.',
@@ -454,7 +464,7 @@ const STR = {
     examForChildOnly: 'מבחן הוא לילד (יאיר, אלה או לירוי), אף פעם לא להורה.',
     examTitle: 'HomeFlow — מבחנים',
     examTypeNames: { exam: 'מבחן', homework: 'עבודת בית להגשה' },
-    examReminderBody: (type, subject, name, when, days) => `${type} ב${subject} עבור ${name} — ${when}${days}. התחל/י ללמוד!`,
+    examReminderBody: (type, subject, name, when, days, child) => `${type} ב${subject} עבור ${name} — ${when}${days}. ${genderOf(child) === 'f' ? 'התחילי' : genderOf(child) === 'm' ? 'התחל' : 'התחל/י'} ללמוד!`,
     examInDays: (n) => n === 0 ? ' (היום)' : n === 1 ? ' (מחר)' : ` (בעוד ${n} ימים)`,
     adminClearShopping: 'רק מנהלים יכולים לרוקן את המוצרים שנקנו.',
     photoInvalid: 'תמונה לא תקינה או כבדה מדי. בחר תמונה אחרת.',
@@ -463,12 +473,12 @@ const STR = {
     locTargetOnly: 'אפשר לבקש מיקום מחבר אחר במשפחה: אבא, אמא, יאיר או אלה.',
     locInvalid: 'מיקום לא תקין. נסה שוב בחוץ או ליד חלון.',
     locTitle: 'HomeFlow — מיקום',
-    locRequestBody: (name, requester) => `${name} ${isFatherUser(requester) ? 'שואל' : isMotherUser(requester) ? 'שואלת' : 'שואל/ת'} איפה אתה/את. פתח/י את HomeFlow ולחץ/י על « שתף את המיקום שלי ».`,
-    locSharedBody: (name) => `${name} שיתף/ה את המיקום. פתח/י את HomeFlow כדי לראות אותו על המפה.`,
+    locRequestBody: (name, requester, recipient) => `${name} ${heVerb(requester, 'שואל', 'שואלת')} איפה ${genderOf(recipient) === 'f' ? 'את' : genderOf(recipient) === 'm' ? 'אתה' : 'אתה/את'}. ${genderOf(recipient) === 'f' ? 'פתחי' : genderOf(recipient) === 'm' ? 'פתח' : 'פתח/י'} את HomeFlow ו${genderOf(recipient) === 'f' ? 'לחצי' : genderOf(recipient) === 'm' ? 'לחץ' : 'לחץ/י'} על « שתף את המיקום שלי ».`,
+    locSharedBody: (name, actor, recipient) => `${name} ${heVerb(actor, 'שיתף', 'שיתפה')} את המיקום. ${genderOf(recipient) === 'f' ? 'פתחי' : genderOf(recipient) === 'm' ? 'פתח' : 'פתח/י'} את HomeFlow כדי לראות אותו על המפה.`,
     weatherTitle: 'HomeFlow — גשם היום',
-    weatherBody: 'היום צפוי גשם בתל אביב. קח/י מטרייה!',
+    weatherBody: (recipient) => `היום צפוי גשם בתל אביב. ${genderOf(recipient) === 'f' ? 'קחי' : genderOf(recipient) === 'm' ? 'קח' : 'קח/י'} מטרייה!`,
     lateHomeworkTitle: 'HomeFlow — עבודת בית דחופה עוד לא בוצעה',
-    lateHomeworkBody: (name, subject, when) => `${name} עוד לא סימן/ה שבוצעה עבודת הבית הדחופה ב${subject} ל${when}.`,
+    lateHomeworkBody: (name, subject, when, child) => `${name} עוד לא ${heVerb(child, 'סימן', 'סימנה')} שבוצעה עבודת הבית הדחופה ב${subject} ל${when}.`,
     lateHomeworkWhen: (days) => days === 0 ? 'היום' : 'מחר',
     forNames: (names) => `עבור ${names || 'המשפחה'}`,
     doneBy: (name) => `בוצע על ידי ${name}`,
@@ -2172,7 +2182,7 @@ function examPayload(exam, reminder) {
     const subject = (exam.subjects && exam.subjects[l]) || exam.subject;
     return { title: t(l, 'examTitle'),
       body: STR[l].examReminderBody(STR[l].examTypeNames[exam.type] || exam.type, subject,
-        displayName(child, l, recipient), when, STR[l].examInDays(reminder.days)),
+        displayName(child, l, recipient), when, STR[l].examInDays(reminder.days), child),
       url: '/', tag: 'exam-' + exam.id + '-' + reminder.kind };
   };
 }
@@ -2274,7 +2284,7 @@ async function checkWeatherAlert(now = Date.now()) {
     const targets = weatherRecipients(db.users).map((u) => u.id);
     const result = await pushToUsers(targets, (recipient) => {
       const l = normLang(recipient?.language);
-      return { title: t(l, 'weatherTitle'), body: t(l, 'weatherBody'),
+      return { title: t(l, 'weatherTitle'), body: STR[l].weatherBody(recipient),
         url: '/', tag: 'weather-umbrella-' + dateKey };
     }, 'meteo-parapluie');
     const attempts = (state.attempts || 0) + 1;
@@ -2353,7 +2363,7 @@ async function checkHomeworkLateAlert(now = Date.now()) {
         const child = db.users.find((u) => u.id === exam.childId);
         const subject = (exam.subjects && exam.subjects[l]) || exam.subject;
         return { title: t(l, 'lateHomeworkTitle'),
-          body: STR[l].lateHomeworkBody(displayName(child, l, recipient), subject, STR[l].lateHomeworkWhen(days)),
+          body: STR[l].lateHomeworkBody(displayName(child, l, recipient), subject, STR[l].lateHomeworkWhen(days), child),
           url: '/', tag: 'homework-late-' + exam.id + '-' + dateKey };
       }, 'alerte-retard-devoir');
       const attempts = (state.attempts || 0) + 1;
@@ -2492,7 +2502,7 @@ async function api(req, res, url) {
     const { salt, hash } = hashPassword(password);
     const user = {
       id: uid(), name, username, salt, passwordHash: hash,
-      role: first ? 'admin' : 'normal', language: normLang(body.language),
+      role: first ? 'admin' : 'normal', language: normLang(body.language), gender: normGender(body.gender) || defaultGender({ name, username }),
       ...newUserOrderAndColor(name), nameFr: knownNames({name})?.fr || name, nameHe: knownNames({name})?.he || name,
       createdAt: Date.now(),
     };
@@ -2673,7 +2683,7 @@ async function api(req, res, url) {
     const { salt, hash } = hashPassword(password);
     const user = {
       id: uid(), name, username, salt, passwordHash: hash,
-      role: body.role === 'admin' ? 'admin' : 'normal', language: normLang(body.language),
+      role: body.role === 'admin' ? 'admin' : 'normal', language: normLang(body.language), gender: normGender(body.gender) || defaultGender({ name, username }),
       ...newUserOrderAndColor(name), nameFr: knownNames({name})?.fr || name, nameHe: knownNames({name})?.he || name, createdAt: Date.now(),
     };
     db.users.push(user); await saveDb();
@@ -2685,6 +2695,7 @@ async function api(req, res, url) {
     if (!target) return errJson(res, 404, lang, 'memberNotFound');
     const wantsRole = body.role === 'admin' || body.role === 'normal';
     const wantsLanguage = body.language === 'fr' || body.language === 'he';
+    const wantsGender = body.gender === 'm' || body.gender === 'f';
     const wantsOrder = Number.isInteger(body.sortOrder);
     const wantsNames = typeof body.nameFr === 'string' || typeof body.nameHe === 'string';
     const wantsPhoto = 'photo' in body;
@@ -2692,10 +2703,11 @@ async function api(req, res, url) {
     /* Rôle : admins seulement. Langue : admin pour les autres, chacun pour soi. */
     if ((wantsRole || wantsOrder || wantsNames) && !isAdmin(me)) return errJson(res, 403, lang, 'adminRoles');
     if (wantsLanguage && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
+    if (wantsGender && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
     if (wantsPhoto && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'cantPhoto');
     /* Confort visuel : strictement personnel, même un admin ne règle pas celui d'un autre. */
     if (wantsVisual && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
-    if (!wantsRole && !wantsLanguage && !wantsOrder && !wantsNames && !wantsPhoto && !wantsVisual && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
+    if (!wantsRole && !wantsLanguage && !wantsGender && !wantsOrder && !wantsNames && !wantsPhoto && !wantsVisual && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
     if (wantsRole) {
       if (target.id === me.id && target.role === 'admin' && body.role === 'normal') {
         return errJson(res, 400, lang, 'cantDemoteSelf');
@@ -2707,6 +2719,7 @@ async function api(req, res, url) {
       target.role = body.role;
     }
     if (wantsLanguage) target.language = normLang(body.language);
+    if (wantsGender) target.gender = body.gender;
     if (wantsOrder) target.sortOrder = body.sortOrder;
     if (typeof body.nameFr === 'string' && body.nameFr.trim()) target.nameFr = body.nameFr.trim().slice(0,40);
     if (typeof body.nameHe === 'string' && body.nameHe.trim()) target.nameHe = body.nameHe.trim().slice(0,40);
@@ -2947,7 +2960,7 @@ async function api(req, res, url) {
             return { title: t(l, 'claimTitle'), body: STR[l].assignedBody(shown),
               url: '/', tag: 'claim-' + task.id + '-' + task.dueAt };
           }
-          return { title: t(l, 'claimTitle'), body: STR[l].claimBody(displayName(claimer, l, recipient), shown),
+          return { title: t(l, 'claimTitle'), body: STR[l].claimBody(displayName(claimer, l, recipient), shown, claimer),
             url: '/', tag: 'claim-' + task.id + '-' + task.dueAt };
         }, completedOccurrenceDueAt ? 'tache-faite' : 'je-m-en-occupe').catch((e) => console.error(e));
       };
@@ -3107,7 +3120,7 @@ async function api(req, res, url) {
         const shown = (item.names && item.names[l]) || item.name;
         const label = item.quantity ? `${shown} (${translateShoppingQuantity(item.quantity, l)})` : shown;
         return { title: t(l, 'shoppingAddedTitle'),
-          body: STR[l].shoppingAddedBody(displayName(me, l, recipient), label, STR[l].storeNames[item.store] || item.store),
+          body: STR[l].shoppingAddedBody(displayName(me, l, recipient), label, STR[l].storeNames[item.store] || item.store, me),
           url: '/', tag: 'courses-' + item.id };
       }, 'courses-ajout').catch((e) => console.error('courses push', e.message));
     }
@@ -3335,7 +3348,7 @@ async function api(req, res, url) {
     const result = await pushToUsers([target.id], (recipient) => {
       const l = normLang(recipient?.language);
       return { title: t(l, 'locTitle'),
-        body: STR[l].locRequestBody(displayName(me, l, recipient), me),
+        body: STR[l].locRequestBody(displayName(me, l, recipient), me, recipient),
         url: '/?tab=localisation', tag: 'location-request-' + target.id };
     }, 'localisation-demande').catch((e) => ({ sent: 0, devices: 0, error: e.message }));
     return sendJson(res, 200, { ok: true, request, pushed: result.sent || 0, devices: result.devices || 0 });
@@ -3361,7 +3374,7 @@ async function api(req, res, url) {
       .map((u) => u.id);
     pushToUsers(recipientIds, (recipient) => {
       const l = normLang(recipient?.language);
-      return { title: t(l, 'locTitle'), body: STR[l].locSharedBody(displayName(me, l, recipient)),
+      return { title: t(l, 'locTitle'), body: STR[l].locSharedBody(displayName(me, l, recipient), me, recipient),
         url: '/?tab=localisation', tag: 'location-shared-' + me.id };
     }, 'localisation-partagee').catch((e) => console.error('location push', e.message));
     return sendJson(res, 200, { ok: true, position });
