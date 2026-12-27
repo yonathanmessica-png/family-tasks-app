@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-27-112';
+const APP_VERSION = '2026-12-27-113';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -1888,7 +1888,7 @@ function automationAuthorized(req) {
   const key = String(req.headers['x-homeflow-automation-key'] || '');
   if (!key) return false;
   const digest = crypto.createHash('sha256').update(key).digest();
-  const expected = Buffer.from(AUTOMATION_KEY_SHA256, 'hex');
+  const expected = Buffer.from(process.env.HOMEFLOW_AUTOMATION_KEY_SHA256 || AUTOMATION_KEY_SHA256, 'hex');
   return digest.length === expected.length && crypto.timingSafeEqual(digest, expected);
 }
 function normalizedSubjectKey(subject) {
@@ -2538,6 +2538,60 @@ async function api(req, res, url) {
     }
     if (created.length) await saveDb();
     return sendJson(res, 200, { ok: true, created, skipped, rejected });
+  }
+
+
+  /* Completion ponctuelle demandee par un admin via Muse (ex. Ella a
+     recupere Liroy aujourd'hui) : cle automation requise, occurrence
+     exacte + enfant + titre, idempotent. Recurrente : avance a la
+     suivante, claim remis a zero. Admins notifies une seule fois. */
+  if (p === '/api/automation/tasks/complete' && method === 'POST') {
+    if (!automationAuthorized(req)) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+    const child = findExamChild(db.users, body.child);
+    const dueAt = Number(body.dueAt);
+    const needles = (Array.isArray(body.titleIncludes) ? body.titleIncludes : [body.titleIncludes])
+      .map((v) => String(v || '').trim()).filter(Boolean).slice(0, 5);
+    if (!child || !Number.isFinite(dueAt) || dueAt > Date.now() || !needles.length) {
+      return sendJson(res, 400, { ok: false, error: 'invalid' });
+    }
+    const titleMatches = (task) => [task.title, task.titles?.fr, task.titles?.he]
+      .filter(Boolean).some((title) => needles.some((needle) => title.includes(needle)));
+    const already = db.tasks.find((task) => titleMatches(task)
+      && (task.lastAutomationCompletionDueAt === dueAt
+        || (task.lastOccurrenceDueAt === dueAt && task.dueAt !== dueAt)
+        || (task.done && task.dueAt === dueAt && task.doneBy === child.id)));
+    if (already) {
+      return sendJson(res, 200, { ok: true, status: 'already-completed',
+        completedOccurrenceDueAt: dueAt, nextDueAt: already.recurrence ? already.dueAt : null });
+    }
+    const task = db.tasks.find((candidate) => candidate.dueAt === dueAt && !candidate.done
+      && titleMatches(candidate)
+      && ((candidate.assigneeIds || []).includes(child.id) || candidate.claim?.userId === child.id));
+    if (!task) return sendJson(res, 404, { ok: false, error: 'task-not-found' });
+    if (task.claim?.occurrenceDueAt === dueAt && task.claim.userId !== child.id) {
+      return sendJson(res, 409, { ok: false, error: 'claimed-by-other' });
+    }
+    task.done = true;
+    task.doneBy = child.id;
+    task.doneAt = Date.now();
+    task.lastAutomationCompletionDueAt = dueAt;
+    if (task.recurrence) advanceRecurringTask(task, Date.now(), { completed: true });
+    await saveDb();
+    const admins = db.users.filter((u) => isAdmin(u)).map((u) => u.id);
+    const push = await pushToUsers(admins, (recipient) => {
+      const l = normLang(recipient?.language);
+      const shown = (task.titles && task.titles[l]) || task.title;
+      return { title: t(l, 'doneTitle'),
+        body: `${shown} — ${STR[l].doneBy(displayName(child, l, recipient))}`,
+        url: '/', tag: 'task-' + task.id + '-' + dueAt };
+    }, 'tache-faite').catch((e) => { console.error(e); return null; });
+    await saveDb();
+    return sendJson(res, 200, { ok: true, status: 'completed',
+      completedOccurrenceDueAt: dueAt,
+      nextDueAt: task.recurrence ? task.dueAt : null,
+      notifiedAdmins: admins.length,
+      pushSent: push?.sent || 0,
+      pushDevices: push?.devices || 0 });
   }
 
   const me = authUser(req);

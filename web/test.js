@@ -5,6 +5,7 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const crypto = require('crypto');
 
 const PORT = 18099;
 const BASE = `http://localhost:${PORT}`;
@@ -13,7 +14,7 @@ const translateMockFile = path.join(dataDir, 'translate-mock.txt');
 fs.writeFileSync(translateMockFile, 'ok');
 const server = spawn('node', ['server.js'], {
   cwd: __dirname,
-  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, FAMILY_TRANSLATE_MOCK: '1', FAMILY_TRANSLATE_MOCK_FILE: translateMockFile, FAMILY_PRODUCT_SEARCH_MOCK: 'off', DATABASE_URL: '', TZ: 'UTC', REMINDER_CHECK_MS: '500' },
+  env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, FAMILY_TRANSLATE_MOCK: '1', FAMILY_TRANSLATE_MOCK_FILE: translateMockFile, FAMILY_PRODUCT_SEARCH_MOCK: 'off', DATABASE_URL: '', HOMEFLOW_AUTOMATION_KEY_SHA256: crypto.createHash('sha256').update('test-automation-key').digest('hex'), TZ: 'UTC', REMINDER_CHECK_MS: '500' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let failures = 0;
@@ -21,10 +22,10 @@ const check = (name, cond, extra = '') => {
   console.log(`${cond ? '✅' : '❌'} ${name}${extra ? ' — ' + extra : ''}`);
   if (!cond) failures++;
 };
-async function req(p, { method = 'GET', token, body, cookie } = {}) {
+async function req(p, { method = 'GET', token, body, cookie, headers = {} } = {}) {
   const res = await fetch(BASE + p, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(cookie ? { Cookie: cookie } : {}) },
+    headers: { 'Content-Type': 'application/json', ...headers, ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(cookie ? { Cookie: cookie } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await res.text();
@@ -689,7 +690,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       }));
       const migServer = spawn('node', ['server.js'], {
         cwd: __dirname,
-        env: { ...process.env, PORT: String(PORT + 1), DATA_DIR: migDir, FAMILY_TRANSLATE_MOCK: '1', DATABASE_URL: '', TZ: 'UTC' },
+        env: { ...process.env, PORT: String(PORT + 1), DATA_DIR: migDir, FAMILY_TRANSLATE_MOCK: '1', DATABASE_URL: '', HOMEFLOW_AUTOMATION_KEY_SHA256: crypto.createHash('sha256').update('test-automation-key').digest('hex'), TZ: 'UTC' },
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       try {
@@ -996,6 +997,32 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         && pastClaimed.json.completedOccurrenceDueAt === pastMulti.json.task.dueAt
         && papaDonePush?.context === 'tache-faite' && /fait par Ella/.test(papaDonePush?.payloadBody || ''),
         JSON.stringify([pastClaimed.json.task, papaDonePush]));
+    }
+    {
+      const autoDue = Date.now() - 3600000;
+      const autoTask = await req('/api/tasks', {
+        method: 'POST', token: adminToken,
+        body: { title: 'Recuperer Liroy automation', dueAt: autoDue,
+          assigneeIds: [yairId, ellaId], reminderSpecs: [], recurrence: { type: 'daily' } },
+      });
+      const autoHeaders = { 'x-homeflow-automation-key': 'test-automation-key' };
+      const autoBody = { child: 'ella', dueAt: autoTask.json.task.dueAt, titleIncludes: ['Liroy'] };
+      const autoDone = await req('/api/automation/tasks/complete', { method: 'POST', headers: autoHeaders, body: autoBody });
+      await sleep(300);
+      const autoDiag = (await req('/api/users', { token: adminToken })).json.users;
+      const autoPushAt = autoDiag.find((u) => u.name === 'Papa')?.lastPush?.at;
+      const autoAgain = await req('/api/automation/tasks/complete', { method: 'POST', headers: autoHeaders, body: autoBody });
+      await sleep(300);
+      const autoDiag2 = (await req('/api/users', { token: adminToken })).json.users;
+      check('automation completion : occurrence Ella faite, recurrente avancee, admins notifies une fois',
+        autoDone.status === 200 && autoDone.json.status === 'completed'
+        && autoDone.json.completedOccurrenceDueAt === autoTask.json.task.dueAt
+        && autoDone.json.nextDueAt > autoTask.json.task.dueAt
+        && autoAgain.json.status === 'already-completed'
+        && autoDiag2.find((u) => u.name === 'Papa')?.lastPush?.at === autoPushAt,
+        JSON.stringify([autoDone.json, autoAgain.json]));
+      const autoDenied = await req('/api/automation/tasks/complete', { method: 'POST', body: autoBody });
+      check('automation completion : cle requise', autoDenied.status === 401);
     }
     check('app.js : bouton je m’en occupe + calendrier, sans dictée vocale',
       (appJs.text.match(/claimBtn:/g) || []).length === 2
