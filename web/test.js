@@ -2049,6 +2049,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && stylesCss.text.includes('html[data-theme="dark"] .grades-row strong.grade-good{color:#30d158}')
       && stylesCss.text.includes('html[data-theme="dark"] .grades-row strong.grade-mid{color:#ff9f0a}')
       && stylesCss.text.includes('html[data-theme="dark"] .grades-row strong.grade-low{color:#ff453a}'));
+    check('notes flèches : ▲ vert progression, ▼ rouge régression vs note précédente même matière, = gris, plus ancienne sans flèche, FR/HE clair/sombre',
+      appJs.text.includes('function gradeTrend(grade, previousGrade)')
+      && appJs.text.includes("if (previousGrade == null) return null;")
+      && appJs.text.includes("symbol: '▲'") && appJs.text.includes("symbol: '▼'")
+      && appJs.text.includes("symbol: '='")
+      && appJs.text.includes('gradeTrend(g.grade, rows[i + 1] ? rows[i + 1].grade : null)')
+      && appJs.text.includes("gradeUp: 'Progression par rapport à la note précédente'")
+      && appJs.text.includes("gradeDown: 'Régression par rapport à la note précédente'")
+      && appJs.text.includes("gradeUp: 'שיפור לעומת הציון הקודם'")
+      && appJs.text.includes("gradeDown: 'ירידה לעומת הציון הקודם'")
+      && stylesCss.text.includes('.grade-trend-up{color:#12805c}')
+      && stylesCss.text.includes('.grade-trend-down{color:#d92d20}')
+      && stylesCss.text.includes('html[data-theme="dark"] .grade-trend-up{color:#30d158}')
+      && stylesCss.text.includes('html[data-theme="dark"] .grade-trend-down{color:#ff453a}'));
     /* Visibilité (יונתן 2026-12-26 19:59, clarifié 20:00) : admins
        (Yonathan + Deborah mise admin) voient tout ; Ella/Yair seulement
        ce qui les concerne + tâches à plusieurs pas encore prises.

@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-28-137';
+const APP_VERSION = '2026-12-28-138';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -83,7 +83,7 @@ const STR = {
     examPastTitle: 'Déjà passés', examInDays: 'dans {n} jours', examInOneDay: 'dans 1 jour',
 examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant', examRemD5: '5 jours avant', examRemD4: '4 jours avant', examRemD3: '3 jours avant', examRemD2: '2 jours avant', examRemVeille: '1 jour avant (veille 20h)',
     examUpcomingBadge: '{n} dans les 7 jours',
-    gradesMine: 'Mes notes', gradesOf: 'Notes de {name}', gradesSummary: '{n} notes · {m} matières', gradesCount: '{n} notes',
+    gradesMine: 'Mes notes', gradesOf: 'Notes de {name}', gradesSummary: '{n} notes · {m} matières', gradesCount: '{n} notes', gradeUp: 'Progression par rapport à la note précédente', gradeDown: 'Régression par rapport à la note précédente', gradeSame: 'Même note que la précédente',
     shopPlaceholder: 'Qu’est-ce qui manque à la maison ? Ex. lait, œufs, pain…',
     shopQty: 'Quantité (optionnel)', shopQtyEx: 'Ex. 2, 1 kg, 4 boîtes',
     shopStore: 'Magasin', storeCarrefour: 'Carrefour', storeRami: 'Rami Levy', storeOther: 'Autre',
@@ -264,7 +264,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     examPastTitle: 'כבר עברו', examInDays: 'בעוד {n} ימים', examInOneDay: 'בעוד יום אחד',
 examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6 ימים לפני', examRemD5: '5 ימים לפני', examRemD4: '4 ימים לפני', examRemD3: '3 ימים לפני', examRemD2: 'יומיים לפני', examRemVeille: 'יום אחד לפני (ערב לפני 20:00)',
     examUpcomingBadge: '{n} ב-7 הימים הקרובים',
-    gradesMine: 'הציונים שלי', gradesOf: 'ציונים של {name}', gradesSummary: '{n} ציונים · {m} מקצועות', gradesCount: '{n} ציונים',
+    gradesMine: 'הציונים שלי', gradesOf: 'ציונים של {name}', gradesSummary: '{n} ציונים · {m} מקצועות', gradesCount: '{n} ציונים', gradeUp: 'שיפור לעומת הציון הקודם', gradeDown: 'ירידה לעומת הציון הקודם', gradeSame: 'אותו ציון כמו הקודם',
     shopPlaceholder: 'מה חסר בבית? לדוגמה חלב, ביצים, לחם…',
     shopQty: 'כמות (לא חובה)', shopQtyEx: 'לדוגמה 2, קילו אחד, 4 קופסאות',
     shopStore: 'חנות', storeCarrefour: 'קרפור', storeRami: 'רמי לוי', storeOther: 'אחר',
@@ -1924,6 +1924,17 @@ function gradeTone(grade) {
   if (n >= 60) return 'grade-mid';
   return 'grade-low';
 }
+/* Flèches de tendance (יונתן 2026-12-28 01:06) : comparaison avec
+   la note précédente dans la même matière. Les lignes sont triées de
+   la plus récente à la plus ancienne, donc la note précédente est la
+   ligne suivante. La plus ancienne n'a pas de flèche. */
+function gradeTrend(grade, previousGrade) {
+  if (previousGrade == null) return null;
+  const n = Number(grade), prev = Number(previousGrade);
+  if (n > prev) return { cls: 'grade-trend-up', symbol: '▲', label: 'gradeUp' };
+  if (n < prev) return { cls: 'grade-trend-down', symbol: '▼', label: 'gradeDown' };
+  return { cls: 'grade-trend-same', symbol: '=', label: 'gradeSame' };
+}
 function gradesHtml() {
   const visible = examFilterUserId ? grades.filter((g) => g.childId === examFilterUserId) : grades;
   if (!visible.length) return '';
@@ -1956,9 +1967,11 @@ function gradesHtml() {
             <span class="grades-count">${esc(t('gradesCount', { n: rows.length }))}</span>
             <span class="task-past-chevron ${subjectOpen ? 'open' : ''}" aria-hidden="true">⌄</span>
           </button>
-          ${subjectOpen ? `<div class="grades-rows">${rows.map((g) => {
+          ${subjectOpen ? `<div class="grades-rows">${rows.map((g, i) => {
             const when = new Date(g.date + 'T12:00:00').toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' });
-            return `<div class="grades-row"><span>${esc(when)}</span><strong class="${gradeTone(g.grade)}">${esc(String(g.grade))}</strong></div>`;
+            const trend = gradeTrend(g.grade, rows[i + 1] ? rows[i + 1].grade : null);
+            const arrow = trend ? `<span class="grade-trend ${trend.cls}" role="img" aria-label="${esc(t(trend.label))}" title="${esc(t(trend.label))}">${trend.symbol}</span>` : '<span class="grade-trend grade-trend-none" aria-hidden="true"></span>';
+            return `<div class="grades-row"><span>${esc(when)}</span><span class="grade-value"><strong class="${gradeTone(g.grade)}">${esc(String(g.grade))}</strong>${arrow}</span></div>`;
           }).join('')}</div>` : ''}
         </div>`;
       }).join('')}</div>` : ''}
