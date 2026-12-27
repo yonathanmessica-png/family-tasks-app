@@ -968,6 +968,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         atReset === true && pickup.dueAt === tue1630 && pickup.claim === null && pickup.done === false,
         JSON.stringify({ dueAt: new Date(pickup.dueAt).toISOString(), claim: pickup.claim }));
     }
+    check('tâche à plusieurs pas prise : בוצע caché, אני מטפל/ת בזה seul ; prise ou solo : בוצע là',
+      appJs.text.includes('const showDone = canDone && !(multi && !claimer && !task.done)')
+      && appJs.text.includes('${showDone ? `<button class="action-btn done-btn')
+      && appJs.text.includes("claim-btn${claimWide ? ' action-wide' : ''}"));
     check('app.js : bouton je m’en occupe + calendrier, sans dictée vocale',
       (appJs.text.match(/claimBtn:/g) || []).length === 2
       && (appJs.text.match(/tabCalendar:/g) || []).length === 2
