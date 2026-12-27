@@ -457,12 +457,24 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && stylesNav.text.includes('.loc-nav-actions{display:grid;grid-template-columns:1fr 1fr')
       && appJs.text.includes("icon('waze')") && appJs.text.includes("icon('moovit')") && appJs.text.includes("icon('gmap')")
       && stylesNav.text.includes('.loc-nav-btn.waze,.loc-nav-btn.moovit,.loc-nav-btn.gmap{background:#eef5fc;color:var(--accent-dark)}')
-      && stylesNav.text.includes('html[data-theme="dark"] .loc-nav-btn.waze,html[data-theme="dark"] .loc-nav-btn.moovit,html[data-theme="dark"] .loc-nav-btn.gmap{background:#1d2b3a;color:#9fd0ff}')
-      && stylesNav.text.includes('html[data-theme="dark"] .loc-where-btn{background:#c9f2e4;color:#087f6b}')
+      && stylesNav.text.includes('html[data-theme="dark"] .loc-nav-btn.waze,html[data-theme="dark"] .loc-nav-btn.moovit,html[data-theme="dark"] .loc-nav-btn.gmap{background:#2c2c2e;border:1px solid #3a3a3c;color:#f5f5f7}')
+      && stylesNav.text.includes('html[data-theme="dark"] .loc-where-btn{background:#2c2c2e;border:1px solid #3a3a3c;color:#0a84ff}')
       && stylesNav.text.includes('.loc-nav-btn img.loc-app-icon{border-radius:9px;object-fit:cover')
       && appJs.text.includes('icons.appfigures.com/5934566/512')
       && appJs.text.includes('is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/14/a0/59/14a05957-55ef-72cf-16ef-896305b15fb4/Placeholder.mill/400x400bb.webp')
       && appJs.text.includes('www.gstatic.com/images/branding/productlogos/maps_2025/v1/web-96dp/logo_maps_2025_color_2x_web_96dp.png'));
+    check('localisation sombre A + visages sur carte clair et sombre, icônes intactes',
+      appJs.text.includes('<span class="loc-pin-dot">${avatar(u)}</span>')
+      && stylesNav.text.includes('.loc-pin-dot .avatar{width:38px;height:38px')
+      && stylesNav.text.includes('border:3px solid var(--pin)')
+      && stylesNav.text.includes('html[data-theme="dark"] .loc-card{background:#1c1c1e;border-color:#2c2c2e')
+      && stylesNav.text.includes('html[data-theme="dark"] #loc-share{background:#0a84ff;color:#fff}')
+      && stylesNav.text.includes('html[data-theme="dark"] .loc-pin-label{background:#000;color:#fff')
+      && stylesNav.text.includes('.loc-nav-btn.waze,.loc-nav-btn.moovit,.loc-nav-btn.gmap{background:#eef5fc;color:var(--accent-dark)}')
+      && stylesNav.text.includes('.loc-nav-btn img.loc-app-icon{border-radius:9px;object-fit:cover')
+      && appJs.text.includes('icons.appfigures.com/5934566/512')
+      && appJs.text.includes('is1-ssl.mzstatic.com')
+      && appJs.text.includes('www.gstatic.com/images/branding/productlogos/maps_2025'));
     check('styles : icône de titre Position petite, jamais géante',
       stylesNav.text.includes('h2>svg{width:22px;height:22px;flex:0 0 auto'));
     check('app.js : proposition 6 Position, mini-carte Ella/Yair + fraîcheur/précision FR/HE',

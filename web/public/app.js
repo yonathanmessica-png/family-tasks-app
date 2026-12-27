@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-120';
+const APP_VERSION = '2026-12-27-121';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -1950,13 +1950,12 @@ function locMiniMap(children) {
     const dx = Math.round(((pos.lng + 180) / 360) * world - cx);
     const dy = Math.round(mercY(pos.lat) * world - cy);
     const name = displayName(u);
-    const initial = name.trim().charAt(0).toUpperCase();
     const mapUrl = `https://www.google.com/maps/search/?api=1&query=${pos.lat},${pos.lng}`;
     return `<a class="loc-pin" href="${mapUrl}" target="_blank" rel="noopener"
       style="left:calc(50% + ${dx}px);top:calc(50% + ${dy}px);--pin:${locColor(u)}"
       aria-label="${esc(name)} · ${esc(t('locOpenMap'))}">
       <span class="loc-pin-label">${esc(name)}</span>
-      <span class="loc-pin-dot">${esc(initial)}</span></a>`;
+      <span class="loc-pin-dot">${avatar(u)}</span></a>`;
   }).join('');
   const embedUrl = `https://maps.google.com/maps?ll=${centerLat},${centerLng}&z=${zoom}&output=embed&hl=${lang === 'he' ? 'he' : 'fr'}`;
   return `<div class="loc-minimap" role="img" aria-label="${esc(t('locationTitle'))}">
