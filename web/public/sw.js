@@ -1,5 +1,5 @@
 /* Service worker — cache app shell + réception Web Push. */
-const CACHE = 'homeflow-v90';
+const CACHE = 'homeflow-v91';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest',
   '/icons/icon-192.png?v=5', '/icons/icon-512.png?v=5'];
 
@@ -76,6 +76,18 @@ self.addEventListener('pushsubscriptionchange', (e) => {
           applicationServerKey: e.oldSubscription.options.applicationServerKey,
         });
       } catch (_) { /* l'appli réparera au prochain « Activer » */ }
+    }
+    /* Appli fermée aussi : on ré-enregistre directement le nouvel
+       abonnement sur le serveur avec le cookie de session, sinon
+       l'enfant ne reçoit plus rien jusqu'à la prochaine ouverture. */
+    if (sub) {
+      try {
+        await fetch('/api/push/subscribe', {
+          method: 'POST', credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subscription: sub.toJSON() }),
+        });
+      } catch (_) { /* l'appli resynchronisera à l'ouverture */ }
     }
     const list = await clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of list) {

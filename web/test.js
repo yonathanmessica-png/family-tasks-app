@@ -21,15 +21,15 @@ const check = (name, cond, extra = '') => {
   console.log(`${cond ? '✅' : '❌'} ${name}${extra ? ' — ' + extra : ''}`);
   if (!cond) failures++;
 };
-async function req(p, { method = 'GET', token, body } = {}) {
+async function req(p, { method = 'GET', token, body, cookie } = {}) {
   const res = await fetch(BASE + p, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(cookie ? { Cookie: cookie } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await res.text();
   let json = null; try { json = JSON.parse(text); } catch (_) {}
-  return { status: res.status, json, text, type: res.headers.get('content-type') };
+  return { status: res.status, json, text, type: res.headers.get('content-type'), headers: res.headers };
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -320,12 +320,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJsPush.includes('Statut serveur'));
     check('push : synchro silencieuse ne désabonne jamais + pas de synchro forcée au statut (régression 21h09)',
       appJsPush.includes('!keyMatches(sub, publicKey) && !quiet')
-      && !appJsPush.includes('syncPushSubscription({ force: true })')
+      && appJsPush.includes("syncPushSubscription({ force: true })")
       && !appJsPush.includes('await withTimeout(reg.update()'));
     const serverJsPush = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
     check('push serveur : suppression abonnement seulement 404/410, jamais 400/401/403',
       serverJsPush.includes('[404, 410].includes(code)')
       && !serverJsPush.includes('[400, 401, 403, 404, 410]'));
+    /* Enfants jamais déconnectés (יונתן 2026-12-27 17:28) : cookie
+       seul restaure un token, ancien Bearer périmé ne masque pas le
+       cookie valide, cookie prolongé à chaque ouverture, SW
+       ré-enregistre l'abonnement même appli fermée. */
+    const cookieOnly = await req('/api/me', { cookie: 'famille-token=' + yairToken });
+    const staleBearer = await req('/api/me', { token: 'ancien-token-perime', cookie: 'famille-token=' + yairToken });
+    const swJs = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
+    check('session enfant : cookie restaure token + Bearer périmé ignoré + cookie prolongé + push appli fermée',
+      cookieOnly.status === 200 && !!cookieOnly.json.token && cookieOnly.json.user.id === yairId
+      && staleBearer.status === 200 && staleBearer.json.user.id === yairId
+      && (cookieOnly.headers.get('set-cookie') || '').includes('Max-Age=')
+      && appJsPush.includes("credentials: 'same-origin'")
+      && appJsPush.includes('retriedWithoutToken')
+      && swJs.includes("fetch('/api/push/subscribe'") && swJs.includes("credentials: 'include'"));
     const badSub = await req('/api/push/subscribe', {
       method: 'POST', token: yairToken, body: { subscription: { endpoint: 'https://example.invalid/x' } },
     });
@@ -1003,8 +1017,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
        Carrefour garde l'ancien ordre (boissons d'abord). */
     const { PRODUCT_CATALOG: RAMI_CATALOG, ramiCategoryForCatalogEntry, ramiCategoryForItem, RAMI_CATEGORIES } = require('./server');
     const catalogCats = RAMI_CATALOG.map((e) => ramiCategoryForCatalogEntry(e));
-    check('courses Rami : les 340 produits du catalogue sont classés dans un rayon Rami',
-      RAMI_CATALOG.length === 340 && catalogCats.every((c) => RAMI_CATEGORIES.includes(c)),
+    check('courses Rami : les 341 produits du catalogue sont classés dans un rayon Rami',
+      RAMI_CATALOG.length === 341 && catalogCats.every((c) => RAMI_CATEGORIES.includes(c)),
       JSON.stringify(catalogCats.reduce((a, c) => ({ ...a, [c]: (a[c] || 0) + 1 }), {})));
     check('courses Rami : classement FR/HE (sauce tomate, huile, gâteau, glace, œufs...)',
       ramiCategoryForItem({ name: 'sauce tomate' }) === 'canned'
@@ -1098,11 +1112,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       { name: 'xyzqq', imageUrl: 'data:image/png;base64,AAAA' }] };
     check('courses photos : backfill anciens articles + data: rejeté',
       backfillShoppingPhotos(legacy) === 2 && /^https:/.test(legacy.shopping[0].imageUrl)
-      && legacy.shopping[1].imageUrl.includes('71WNIz-B0LL')
+      && legacy.shopping[1].imageUrl.includes('7290002040064') && !legacy.shopping[1].imageUrl.includes('cafe-pascal')
       && legacy.shopping[2].imageUrl === null && validProductImageUrl('data:image/png;base64,AAAA') === null
       && !!dictionaryProductPhoto({ name: 'Milky différentes saveurs' })
       && dictionaryProductPhoto({ name: 'תותים' }).includes('Three_Strawberries_on_White')
-      && dictionaryProductPhoto({ name: 'לחם המבורגר' }).includes('hamburgerbrodje-sesam')
+      && dictionaryProductPhoto({ name: 'לחם המבורגר' }).includes('7290017947921')
       && !dictionaryProductPhoto({ name: 'תותים' }).includes('Strawberries.jpg/1280px')
       && dictionaryProductPhoto({ name: 'couscous' }) === dictionaryProductPhoto({ name: 'קוסקוס' })
       && productSearchQueries({ name: 'couscous', names: { fr: 'couscous', he: 'קוסקוס' } })[0] === 'קוסקוס'
@@ -1145,8 +1159,41 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     };
     const ketchupShop = await req('/api/shopping', { method: 'POST', token: ellaShopToken,
       body: { name: 'קטשופ', store: 'rami' } });
-    check('courses photos fond blanc : ketchup packshot blanc, fond rivière/table rejeté pixel par pixel',
-      ketchupShop.json.item.imageUrl.includes('871/570/040/7760')
+    const { isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore } = require('./server');
+    const legacyForeign = { shopping: [
+      { name: 'couscous', names: { fr: 'Couscous', he: 'קוסקוס' }, imageUrl: 'https://www.cafe-pascal.fr/media-af5d-x/71WNIz-B0LL.jpg' },
+      { name: 'קטשופ', names: { fr: 'Ketchup', he: 'קטשופ' }, imageUrl: 'https://images.openfoodfacts.org/images/products/871/570/040/7760/front_en.141.400.jpg', photoLookupAt: Date.now() },
+      { name: 'מיונז', names: { fr: 'Mayonnaise', he: 'מיונז' }, imageUrl: 'https://images.openfoodfacts.org/images/products/729/011/460/0941/front_en.15.400.jpg' },
+      { name: 'בננה', names: { fr: 'Banane', he: 'בננה' }, imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1c/Bananas_white_background.jpg/960px-Bananas_white_background.jpg' }] };
+    backfillShoppingPhotos(legacyForeign);
+    check('courses photos Israël uniquement : couscous israélien 729, ketchup étranger effacé, mayo 729 + banane conservés',
+      legacyForeign.shopping[0].imageUrl.includes('7290002040064')
+      && legacyForeign.shopping[1].imageUrl === null && legacyForeign.shopping[1].photoLookupAt === 0
+      && legacyForeign.shopping[2].imageUrl.includes('729/011/460/0941')
+      && legacyForeign.shopping[3].imageUrl.includes('Bananas_white_background')
+      && isIsraeliProductCandidate({ code: '7290002040064', countries_tags: ['en:israel'] })
+      && isIsraeliProductCandidate({ code: '7290008753111', countries_tags: ['en:france'] })
+      && isIsraeliProductCandidate({ code: '3175681854475', countries_tags: ['en:israel'] })
+      && !isIsraeliProductCandidate({ code: '8715700407760', countries_tags: ['en:netherlands'] })
+      && !isIsraeliProductCandidate({ code: '3023291122005', countries_tags: ['en:france'] })
+      && isForeignProductPhotoUrl('https://images.openfoodfacts.org/images/products/317/568/185/4475/front_fr.36.400.jpg')
+      && !isForeignProductPhotoUrl('https://images.openfoodfacts.org/images/products/729/000/028/4316/front_he.16.400.jpg')
+      && dictionaryProductPhoto({ name: 'chips' }).includes('7290008753111')
+      && dictionaryProductPhoto({ name: 'yaourt' }).includes('7290110558284')
+      && !dictionaryProductPhoto({ name: 'confiture' })
+      && !dictionaryProductPhoto({ name: 'papier toilette' })
+      && !dictionaryProductPhoto({ name: 'mascara' }));
+    check('courses Carrefour : marque Carrefour Israël d’abord, Petits Écoliers -> biscuit chocolat Carrefour, Rami reste israélien',
+      productSearchQueries({ name: 'petits écoliers', store: 'carrefour' })[0] === 'petit beurre tablette chocolat carrefour'
+      && productSearchQueries({ name: 'couscous', store: 'carrefour' })[0] === 'carrefour couscous'
+      && productSearchQueries({ name: 'couscous', store: 'rami' })[0] === 'קוסקוס'
+      && catalogProduct({ name: 'petits écoliers' })[1] === 'פטיט אקולייר'
+      && isCarrefourBrandCandidate({ brands: 'Carrefour', product_name: 'Petit beurre tablette chocolat' })
+      && isProductCandidateForStore({ code: '3560070950317', brands: 'Carrefour', countries_tags: ['en:france'] }, 'carrefour')
+      && !isProductCandidateForStore({ code: '3560070950317', brands: 'Carrefour', countries_tags: ['en:france'] }, 'rami')
+      && !isProductCandidateForStore({ code: '8715700407760', brands: 'Heinz', countries_tags: ['en:netherlands'] }, 'carrefour'));
+    check('courses photos fond blanc : ketchup sans photo étrangère (recherche Israël), fond rivière/table rejeté pixel par pixel',
+      !ketchupShop.json.item.imageUrl
       && dictionaryProductPhoto({ name: 'ketchup' }) === dictionaryProductPhoto({ name: 'קטשופ' })
       && isWhiteBackgroundPhotoBuffer(synthJpeg([255, 255, 255], [200, 30, 30])) === true
       && isWhiteBackgroundPhotoBuffer(synthJpeg([90, 140, 160], [200, 30, 30])) === false
@@ -1154,7 +1201,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && isWhiteBackgroundPhotoBuffer(Buffer.from('pas une image')) === false,
       ketchupShop.json.item.imageUrl);
     await req('/api/shopping/' + ketchupShop.json.item.id, { method: 'DELETE', token: adminToken });
-    check('courses photos : catalogue supermarché FR/HE 300-500 produits (340) + fenouil/coton/maquillage/pâtes',
+    check('courses photos : catalogue supermarché FR/HE 300-500 produits (341) + fenouil/coton/maquillage/pâtes',
       PRODUCT_CATALOG.length >= 300 && PRODUCT_CATALOG.length <= 500
       && catalogProduct({ name: 'fenouil' })[1] === 'שומר'
       && catalogProduct({ name: 'שומר' })[0] === 'fenouil'

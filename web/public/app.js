@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-105';
+const APP_VERSION = '2026-12-27-107';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -453,6 +453,7 @@ async function api(path, opts = {}) {
   const timer = controller ? setTimeout(() => controller.abort(), opts.timeoutMs) : null;
   try {
     res = await fetch(path, {
+      credentials: 'same-origin', // cookie de session toujours envoyé
       method: opts.method || 'GET',
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
       body: opts.body ? JSON.stringify(opts.body) : undefined,
@@ -795,7 +796,9 @@ async function syncPushSubscription({ force = false } = {}) {
 }
 async function loadAll() {
   try {
-    me = (await api('/api/me')).user;
+    const meData = await api('/api/me');
+    if (meData.token) { token = meData.token; localStorage.setItem('famille-token', token); }
+    me = meData.user;
     applyVisualSettings(me.visual);
     setLang(me.language || 'fr');
     const u = await api('/api/users', { timeoutMs: 15000 }); users = sortFamily(u.users); inviteCode = u.inviteCode;
@@ -803,6 +806,7 @@ async function loadAll() {
     shopping = (await api('/api/shopping')).items || [];
     exams = (await api('/api/exams')).exams || [];
     locations = (await api('/api/locations').catch(() => ({ locations: [] }))).locations || [];
+    loadAll.retriedWithoutToken = false;
     render();
     syncPushSubscription();
   } catch (err) {
@@ -810,7 +814,12 @@ async function loadAll() {
        être injoignable quelques secondes : surtout ne pas effacer la
        session (cause des déconnexions iPhone après chaque push).
        On ne déconnecte que sur un vrai 401, sinon on réessaie. */
-    if (err.status === 401) { token = ''; localStorage.removeItem('famille-token'); me = null; applyVisualSettings(VISUAL_DEFAULTS); renderAuth(); }
+    if (err.status === 401 && token && !loadAll.retriedWithoutToken) {
+      // Token local périmé mais cookie peut-être valide : un essai
+      // sans token avant de déconnecter l'enfant.
+      loadAll.retriedWithoutToken = true; token = ''; localStorage.removeItem('famille-token');
+      setTimeout(loadAll, 300);
+    } else if (err.status === 401) { loadAll.retriedWithoutToken = false; token = ''; localStorage.removeItem('famille-token'); me = null; applyVisualSettings(VISUAL_DEFAULTS); renderAuth(); }
     else setTimeout(loadAll, 4000);
   }
 }
@@ -2834,7 +2843,10 @@ async function checkForUpdate() {
   } catch (_) { /* hors ligne : on garde la version actuelle */ }
 }
 checkForUpdate();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) { checkForUpdate(); syncPushSubscription({ force: true }); }
+});
+window.addEventListener('online', () => syncPushSubscription({ force: true }));
 if ('serviceWorker' in navigator) {
   let reloadingForSw = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
