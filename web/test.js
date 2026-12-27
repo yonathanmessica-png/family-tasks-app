@@ -457,7 +457,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && stylesNav.text.includes('.loc-nav-actions{display:grid;grid-template-columns:1fr 1fr')
       && appJs.text.includes("icon('waze')") && appJs.text.includes("icon('moovit')") && appJs.text.includes("icon('gmap')")
       && stylesNav.text.includes('.loc-nav-btn img.loc-app-icon{border-radius:9px;object-fit:cover')
-      && appJs.text.includes('play-lh.googleusercontent.com/HPRPjum7l9JF_5CIQud2IE-YWSs7KZiBqz9Uuv8KJnWL5_URGa_xbh6gk76NY2NlM80=w512')
+      && appJs.text.includes('icons.appfigures.com/5934566/512')
       && appJs.text.includes('is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/14/a0/59/14a05957-55ef-72cf-16ef-896305b15fb4/Placeholder.mill/400x400bb.webp')
       && appJs.text.includes('www.gstatic.com/images/branding/productlogos/maps_2025/v1/web-96dp/logo_maps_2025_color_2x_web_96dp.png'));
     check('styles : icône de titre Position petite, jamais géante',
