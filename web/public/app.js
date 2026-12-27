@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-125';
+const APP_VERSION = '2026-12-27-126';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -1249,6 +1249,9 @@ function taskSectionHtml(key, label, list) {
 }
 function renderTasks() {
   const el = document.getElementById('tab-content');
+  /* Filtre avatar : admins seulement (Yonathan/Deborah voient tout).
+     Les enfants ne voient que leurs affaires, aucun filtre chez eux. */
+  if (!isAdmin()) taskFilterUserId = null;
   if (taskFilterUserId && !userById(taskFilterUserId)) taskFilterUserId = null;
   /* Un parent assigné via « Assigner à… » n'est pas forcément
      destinataire : le filtre avatar doit quand même retrouver la
@@ -1263,8 +1266,8 @@ function renderTasks() {
   const sec = taskSections(visible);
   const taskCountFor = (id) => tasks.filter((task) => !task.done && (!id || taskMatchesPerson(task, id))).length;
   el.innerHTML = `
-    ${avatarFilterHtml('tasks', [me, ...sortFamily(users).filter((u) => u.id !== me.id)].filter(Boolean), taskFilterUserId, taskCountFor)}
-    ${avatarFilterSummaryHtml('tasks', taskFilterUserId, todo)}
+    ${isAdmin() ? avatarFilterHtml('tasks', [me, ...sortFamily(users).filter((u) => u.id !== me.id)].filter(Boolean), taskFilterUserId, taskCountFor) : ''}
+    ${isAdmin() ? avatarFilterSummaryHtml('tasks', taskFilterUserId, todo) : ''}
     ${visible.length === 0 || todo === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('emptyTitle')}</span></div>` : ''}
     ${taskSectionHtml('overdue', t('overdue'), sec.overdue)}
     ${taskSectionHtml('today', t('today'), sec.today)}
@@ -1818,6 +1821,7 @@ function examSectionHtml(label, list) {
 function renderExams() {
   const el = document.getElementById('tab-content');
   const editing = editingExam;
+  if (!isAdmin()) examFilterUserId = null;
   if (examFilterUserId && !userById(examFilterUserId)) examFilterUserId = null;
   const visibleExams = examFilterUserId ? exams.filter((exam) => exam.childId === examFilterUserId) : exams;
   const sec = examSections(visibleExams);
@@ -1828,8 +1832,8 @@ function renderExams() {
   const selectedChild = (editing && childOptions.some((u) => u.id === editing.childId)) ? editing.childId : null;
   const todayStr = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   el.innerHTML = `
-    ${avatarFilterHtml('exams', examFilterPeople, examFilterUserId, examCountFor)}
-    ${avatarFilterSummaryHtml('exams', examFilterUserId, upcoming.length)}
+    ${isAdmin() ? avatarFilterHtml('exams', examFilterPeople, examFilterUserId, examCountFor) : ''}
+    ${isAdmin() ? avatarFilterSummaryHtml('exams', examFilterUserId, upcoming.length) : ''}
     ${upcoming.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('examEmptyTitle')}</span></div>` : ''}
     ${examSectionHtml(t('today'), sec.today)}
     ${examSectionHtml(t('tomorrow'), sec.tomorrow)}
