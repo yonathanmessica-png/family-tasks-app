@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-104';
+const APP_VERSION = '2026-12-27-105';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -86,7 +86,8 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     shopStore: 'Magasin', storeCarrefour: 'Carrefour', storeRami: 'Rami Levy', storeOther: 'Autre',
     shopCategory: 'Rayon', catAuto: 'Automatique',
     catDrinks: 'Boissons', catProduce: 'Fruits et légumes', catSnacks: 'Apéro / snacks',
-    catDry: 'Thon, pâtes et sec', catMeat: 'Viande', catHousehold: 'Maison', catOther: 'Autre', catDairy: 'Lait et fromage',
+    catBread: 'Pain', catCanned: 'Conserves et sauces', catFrozen: 'Congelé', catEggs: 'Œufs',
+    catDry: 'Sec : riz, pâtes, couscous', catMeat: 'Viande et charcuterie', catHousehold: 'Maison', catOther: 'Autre', catDairy: 'Fromage, lait et yaourts',
     shopEmptyTitle: 'Rien ne manque, bravo !',
     shopAddedBy: 'Ajouté par {name}', shopBoughtBy: 'Acheté par {name}',
     shopAdded: 'Ajouté à la liste de courses.', shopErrName: 'Écris ce qui manque à la maison.',
@@ -261,7 +262,8 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     shopStore: 'חנות', storeCarrefour: 'קרפור', storeRami: 'רמי לוי', storeOther: 'אחר',
     shopCategory: 'מחלקה', catAuto: 'אוטומטי',
     catDrinks: 'שתייה', catProduce: 'פירות וירקות', catSnacks: 'חטיפים',
-    catDry: 'טונה, פסטה ויבש', catMeat: 'בשר', catHousehold: 'בית', catOther: 'אחר', catDairy: 'חלב וגבינה',
+    catBread: 'לחם', catCanned: 'שימורים ורטבים', catFrozen: 'קפואים', catEggs: 'ביצים',
+    catDry: 'יבש: אורז, פסטה, קוסקוס', catMeat: 'בשר ונקניקים', catHousehold: 'בית', catOther: 'אחר', catDairy: 'גבינה, חלב ויוגורט',
     shopEmptyTitle: 'לא חסר כלום, כל הכבוד!',
     shopAddedBy: 'נוסף על ידי {name}', shopBoughtBy: 'נקנה על ידי {name}',
     shopAdded: 'נוסף לרשימת הקניות.', shopErrName: 'כתוב מה חסר בבית.',
@@ -1506,13 +1508,21 @@ function renderCalendar() {
 
 /* ---------------- Liste de courses ----------------
    Tout le monde ajoute ce qui manque ; listes séparées Carrefour /
-   Rami Levy / Autre ; rayons dans l'ordre demandé (boissons,
-   fruits/légumes, apéro, sec, viande, maison, autre, lait/fromage
-   en dernier). Au magasin on coche ce qui est acheté. */
+   Rami Levy / Autre. Rami Levy suit le nouvel ordre de יונתן
+   (2026-12-27) : fruits/légumes, pain, conserves/sauces, sec,
+   boissons/snacks/maison/autre, congelé, viande/charcuterie,
+   fromage/lait/yaourts, œufs tout à la fin. Carrefour et Autre
+   gardent l'ancien ordre. Au magasin on coche ce qui est acheté. */
 const SHOP_STORES = ['carrefour', 'rami', 'other'];
 const SHOP_CATS = ['drinks', 'produce', 'snacks', 'dry', 'meat', 'household', 'other', 'dairy'];
+const RAMI_SHOP_CATS = ['produce', 'bread', 'canned', 'dry', 'drinks', 'snacks', 'household', 'other', 'frozen', 'meat', 'dairy', 'eggs'];
+const SHOP_ALL_CATS = [...new Set([...RAMI_SHOP_CATS, ...SHOP_CATS])];
 const SHOP_STORE_KEYS = { carrefour: 'storeCarrefour', rami: 'storeRami', other: 'storeOther' };
-const SHOP_CAT_KEYS = { drinks: 'catDrinks', produce: 'catProduce', snacks: 'catSnacks', dry: 'catDry', meat: 'catMeat', household: 'catHousehold', other: 'catOther', dairy: 'catDairy' };
+const SHOP_CAT_KEYS = { drinks: 'catDrinks', produce: 'catProduce', snacks: 'catSnacks', bread: 'catBread', canned: 'catCanned', frozen: 'catFrozen', eggs: 'catEggs', dry: 'catDry', meat: 'catMeat', household: 'catHousehold', other: 'catOther', dairy: 'catDairy' };
+function shopCatsForStore(store) { return store === 'rami' ? RAMI_SHOP_CATS : SHOP_CATS; }
+function shopItemCategory(item) {
+  return item.store === 'rami' ? (item.ramiCategory || item.category || 'other') : (item.category || 'other');
+}
 function shopItemHtml(item) {
   const adder = userById(item.addedBy);
   const buyer = item.boughtBy ? userById(item.boughtBy) : null;
@@ -1538,8 +1548,8 @@ function renderShopping() {
       const items = shopping.filter((i) => i.store === store);
       if (!items.length) return '';
       return `<h3 class="shop-store-title">${esc(t(SHOP_STORE_KEYS[store]))}</h3>` +
-        SHOP_CATS.map((cat) => {
-          const catItems = items.filter((i) => i.category === cat);
+        shopCatsForStore(store).map((cat) => {
+          const catItems = items.filter((i) => shopItemCategory(i) === cat);
           if (!catItems.length) return '';
           const ordered = [...catItems].sort((a, b) => (a.bought - b.bought) || (a.createdAt - b.createdAt));
           return `<div class="card shop-group"><div class="shop-cat-title">${esc(t(SHOP_CAT_KEYS[cat]))}</div>${ordered.map(shopItemHtml).join('')}</div>`;
@@ -1559,7 +1569,7 @@ function renderShopping() {
       </div>
       <label for="shop-cat">${t('shopCategory')}</label>
       <select id="shop-cat"><option value="">${esc(t('catAuto'))}</option>
-        ${SHOP_CATS.map((c) => `<option value="${c}">${esc(t(SHOP_CAT_KEYS[c]))}</option>`).join('')}</select>
+        ${SHOP_ALL_CATS.map((c) => `<option value="${c}">${esc(t(SHOP_CAT_KEYS[c]))}</option>`).join('')}</select>
       <div class="spacer"></div>
       <button type="button" class="btn" id="shop-add">${icon('cart')}${esc(t('shopAdd'))}</button>
     </div>

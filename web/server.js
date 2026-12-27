@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-27-104';
+const APP_VERSION = '2026-12-27-105';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -669,11 +669,18 @@ function taskForUser(task, lang) {
 /* ---------------- Liste de courses ----------------
    Onglet Courses pour tout le monde : chacun ajoute ce qui manque,
    יונתן vérifie au magasin. Listes séparées Carrefour / Rami Levy /
-   Autre. Ordre Rami Levy demandé par יונתן : boissons, fruits et
-   légumes, apéro/snacks, thon/pâtes/sec, viande, maison, autre,
-   et lait/fromage EN DERNIER. */
+   Autre. NOUVEL ordre Rami Levy demandé par יונתן le 2026-12-27
+   17:17 IST (remplace l'ancien boissons d'abord) : fruits et
+   légumes, pain, conserves et sauces (sauce tomate, ketchup,
+   mayonnaise...), sec (riz, huile, vinaigre, gâteau, pâtes,
+   couscous...), congelé, viande et charcuterie, fromage / lait /
+   yaourts, et les œufs TOUT À LA FIN. Boissons, snacks, maison et
+   autre (non cités) passent entre le sec et le congelé, pour que
+   les œufs restent vraiment derniers. Cet ordre ne vaut QUE pour
+   Rami Levy : Carrefour et Autre gardent l'ancien ordre/rayons. */
 const SHOP_STORES = ['carrefour', 'rami', 'other'];
 const SHOP_CATEGORIES = ['drinks', 'produce', 'snacks', 'dry', 'meat', 'household', 'other', 'dairy'];
+const RAMI_CATEGORIES = ['produce', 'bread', 'canned', 'dry', 'drinks', 'snacks', 'household', 'other', 'frozen', 'meat', 'dairy', 'eggs'];
 const SHOP_KEYWORDS = [
   ['dairy', /milky|מילקי|lait|fromage|cottage|yaourt|yogourt|beurre|crème|creme|גבינה|חלב|קוטג|יוגורט|חמאה|שמנת/],
   ['drinks', /coca|cola|eau|jus|soda|savane|boisson|café|cafe|thé|the\b|vin|bière|biere|מים|מיץ|קולה|קפה|תה|יין|בירה|שתייה|משקה/],
@@ -689,6 +696,104 @@ function shopCategory(name, requested) {
   const raw = String(name || '').toLowerCase();
   for (const [cat, re] of SHOP_KEYWORDS) if (re.test(n) || re.test(raw)) return cat;
   return 'other';
+}
+/* Rayon Rami Levy de chaque produit du catalogue (340 produits,
+   classés un par un par blocs du catalogue + exceptions nommées).
+   Le catalogue est groupé : 0-60 fruits/légumes, 61-90 frais,
+   91-114 viande/poisson, 115-191 sec/conserves/pain, 192-205
+   boissons, 206-223 snacks, 224-235 congelé, 236-299 maison/
+   hygiène/bébé/animaux, 300-339 ajouts. Les exceptions ci-dessous
+   priment sur les blocs (glace = congelé, œufs = derniers, thon =
+   conserve, tahini/ketchup/mayo = sauces, gâteau = sec...). */
+const RAMI_CATALOG_EXCEPTIONS = {
+  glace: 'frozen', 'œufs': 'eggs', tahini: 'canned', thon: 'canned',
+  harissa: 'canned', 'sardines en boîte': 'canned', maquereau: 'canned',
+  'anchois en boîte': 'canned', salsa: 'canned', 'olives vertes': 'canned',
+  'olives noires': 'canned', cornichons: 'canned', 'câpres': 'canned',
+  'lait concentré': 'canned', 'crème de coco': 'canned', 'lait de coco': 'canned',
+  pancakes: 'frozen', gaufres: 'frozen', guacamole: 'dairy',
+};
+function ramiCategoryForCatalogEntry(entry) {
+  if (!entry) return null;
+  if (RAMI_CATALOG_EXCEPTIONS[entry[0]]) return RAMI_CATALOG_EXCEPTIONS[entry[0]];
+  const i = PRODUCT_CATALOG.indexOf(entry);
+  if (i < 0) return null;
+  if (i <= 60) return 'produce';
+  if (i <= 90) return 'dairy';
+  if (i <= 114) return 'meat';
+  if (i <= 140) return 'dry';
+  if (i <= 145) return 'canned';
+  if (i <= 174) return 'dry';
+  if (i <= 179) return 'canned';
+  if (i <= 188) return 'bread';
+  if (i <= 191) return 'dry';
+  if (i <= 205) return 'drinks';
+  if (i <= 223) return 'snacks';
+  if (i <= 235) return 'frozen';
+  if (i <= 299) return 'household';
+  if (i <= 311) return 'produce';
+  if (i === 314 || i === 315) return 'meat';
+  if (i <= 318) return 'dairy';
+  return 'dry';
+}
+/* Hors catalogue : mots-clés FR/HE, dans un ordre qui évite les faux
+   amis (lait démaquillant = maison, sauce tomate = conserve,
+   poisson pané = congelé, pain hamburger = pain, gâteau = sec). */
+const RAMI_KEYWORDS = [
+  ['eggs', /œuf|oeuf|ביצ/],
+  ['frozen', /surgel|congel|קפוא|גלידה|glace/],
+  ['household', /demaquillant|creme solaire|creme visage|creme hydratante|creme pour les mains|lait infantile|couche|papier|savon|lessive|shampoing|dentifrice|maquillage|mascara|coton|lingette|nettoyant|javel|desinfectant|eponge|rasoir|tampon|serviette hygienique|protege-slip|croquette|litiere|pile|ampoule|bougie|allumette|briquet|נייר|סבון|כביסה|שמפו|משחת שיניים|איפור|מסקרה|צמר גפן|מגבונ|חיתול|ניקוי|אקונומיקה|ספוג|חיתולים|תמל|אוכל לכלב|אוכל לחתול|חול חתולים|סוללות|נורות|נרות|גפרורים|מצית/],
+  ['bread', /pain|baguette|pita|tortilla|croissant|brioche|לחם|בגט|פיתה|טורטיה|קרואסון|בריוש/],
+  ['canned', /conserve|en boite|sauce|ketchup|mayonnaise|moutarde|tahini|salsa|concentr|concass|שימורים|רוטב|קטשופ|מיונז|חרדל|טחינה|רסק/],
+  ['drinks', /coca|cola|jus|soda|boisson|limonade|קולה|מיץ|שתייה|משקה/],
+  ['dry', /huile|vinaigre|gateau|biscuit|cracker|riz|pate|couscous|semoule|boulgour|quinoa|lentille|pois chiche|haricot|farine|sucre|sel|cereale|cafe|the\b|tisane|cacao|miel|confiture|nutella|chocolat|שמן|חומץ|עוגה|עוגי|קרקר|אורז|פסטה|קוסקוס|סולת|בורגול|קינואה|עדשים|שעועית|קמח|סוכר|מלח|דגני|קפה|תה|קקאו|דבש|ריבה|נוטלה|שוקולד/],
+  ['canned', /thon|sardine|anchois|maquereau|olive|cornichon|capre|טונה|סרדינ|אנשובי|מקרל|זית|מלפפונים חמוצים|צלפים/],
+  ['produce', /pomme|banane|orange|clementine|fraise|tomate|concombre|poivron|oignon|patate|carotte|salade|menthe|citron|avocat|raisin|poire|peche|melon|pasteque|fenouil|legume|fruit|תפוח|בננה|תפוז|קלמנטינה|תות|עגבני|מלפפון|פלפל|בצל|גזר|חסה|נענע|לימון|אבוקדו|ענב|אגס|אפרסק|מלון|אבטיח|שומר|ירק|פרי|פירות/],
+  ['meat', /poulet|viande|boeuf|steak|escalope|dinde|agneau|sauciss|saucisson|salami|pastrami|jambon|poisson|saumon|dorade|crevette|calamar|charcuterie|עוף|בשר|סטייק|שניצל|הודו|כבש|נקניק|סלמי|פסטרמה|שינקן|דג|סלמון|דניס|שרימפס|קלמרי/],
+  ['dairy', /milky|lait|fromage|cottage|yaourt|yogourt|beurre|creme|houmous|labneh|tofu|מילקי|גבינה|חלב|קוטג|יוגורט|חמאה|שמנת|חומוס|לאבנה|טופו/],
+  ['drinks', /coca|cola|eau|jus|soda|boisson|vin|biere|limonade|sirop|מים|מיץ|קולה|יין|בירה|שתייה|משקה/],
+  ['dry', /epice|poivre|paprika|curcuma|cumin|תבלין|פלפל שחור|פפריקה|כורכום|כמון/],
+  ['snacks', /chips|cacahu|peanut|noix|amande|bonbon|popcorn|apero|bamba|bissli|חטיף|בוטנ|אגוז|שקד|ממתק|פופקורן|במבה|ביסלי/],
+];
+function ramiCategoryForItem(item) {
+  if (item && RAMI_CATEGORIES.includes(item.ramiCategory)) return item.ramiCategory;
+  /* Modificateurs forts avant le catalogue : « sauce tomate » est
+     une conserve/sauce, pas un légume ; « poulet surgelé » est au
+     congelé ; « pain au chocolat » au pain. */
+  const rawText = [item?.name, item?.names?.fr, item?.names?.he].filter(Boolean).join(' ').toLowerCase();
+  const normText = rawText.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (/surgel|congel|קפוא/.test(normText) || /קפוא/.test(rawText)) return 'frozen';
+  if (/conserve|en boite|sauce|ketchup|mayonnaise|שימורים|רוטב|קטשופ|מיונז/.test(normText) || /שימורים|רוטב|קטשופ|מיונז/.test(rawText)) return 'canned';
+  if (/\bpain\b|baguette|לחם|בגט/.test(normText) || /לחם|בגט/.test(rawText)) return 'bread';
+  const entry = catalogProduct(item || {});
+  const fromCatalog = ramiCategoryForCatalogEntry(entry);
+  if (fromCatalog) return fromCatalog;
+  const text = [item?.name, item?.names?.fr, item?.names?.he].filter(Boolean).join(' ');
+  const n = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const raw = text.toLowerCase();
+  for (const [cat, re] of RAMI_KEYWORDS) if (re.test(n) || re.test(raw)) return cat;
+  return 'other';
+}
+/* Rayon effectif d'un article selon son magasin : Rami Levy suit le
+   nouvel ordre de יונתן, les autres magasins l'ancien. */
+function shopEffectiveCategory(item) {
+  return item?.store === 'rami' ? ramiCategoryForItem(item) : (item?.category || 'other');
+}
+function shopCategoryRank(item) {
+  const order = item?.store === 'rami' ? RAMI_CATEGORIES : SHOP_CATEGORIES;
+  const rank = order.indexOf(shopEffectiveCategory(item));
+  return rank < 0 ? order.length : rank;
+}
+/* Choix manuel de rayon (formulaire) : accepte les rayons Rami
+   (pain/conserves/congelé/œufs) et les traduit en rayon historique
+   pour Carrefour/Autre, sans changer leur ordre. */
+const RAMI_TO_LEGACY_CATEGORY = { bread: 'dry', canned: 'dry', frozen: 'other', eggs: 'dairy' };
+function requestedShopCategories(requested, item) {
+  if (RAMI_CATEGORIES.includes(requested)) {
+    return { category: RAMI_TO_LEGACY_CATEGORY[requested] || requested, ramiCategory: requested };
+  }
+  if (SHOP_CATEGORIES.includes(requested)) return { category: requested, ramiCategory: requested };
+  return { category: shopCategory(item?.name, requested), ramiCategory: ramiCategoryForItem(item || {}) };
 }
 /* Photos produits (יונתן 2026-12-26 22:40, maquette petites vignettes
    validée ; 22:44 fond blanc TOUJOURS, fraises catastrophiques remplacées ;
@@ -1250,7 +1355,7 @@ function translateShoppingQuantity(quantity, lang) {
 }
 function shoppingForUser(item, lang) {
   const names = item.names || { fr: item.name, he: item.name };
-  return { ...item, name: names[normLang(lang)] || item.name, nameOriginal: item.name, names,
+  return { ...item, ramiCategory: ramiCategoryForItem(item), name: names[normLang(lang)] || item.name, nameOriginal: item.name, names,
     quantity: translateShoppingQuantity(item.quantity, lang), quantityOriginal: item.quantity || '',
     imageUrl: validProductImageUrl(item.imageUrl) };
 }
@@ -1258,7 +1363,7 @@ function sortShopping(items) {
   return [...items].sort((a, b) =>
     (SHOP_STORES.indexOf(a.store) - SHOP_STORES.indexOf(b.store)) ||
     ((a.bought ? 1 : 0) - (b.bought ? 1 : 0)) ||
-    (SHOP_CATEGORIES.indexOf(a.category) - SHOP_CATEGORIES.indexOf(b.category)) ||
+    (shopCategoryRank(a) - shopCategoryRank(b)) ||
     (a.createdAt - b.createdAt));
 }
 
@@ -2686,11 +2791,12 @@ async function api(req, res, url) {
     const localized = catalogNames
       ? { titles: { fr: catalogNames.fr, he: catalogNames.he }, pending: [] }
       : await localizedTitles(name, nameLang);
+    const categories = requestedShopCategories(body.category, { name, names: localized.titles });
     const item = {
       id: uid(), name, nameLang, names: localized.titles,
       translationPending: localized.pending,
       quantity: String(body.quantity || '').trim().slice(0, 40),
-      store, category: shopCategory(name, body.category),
+      store, category: categories.category, ramiCategory: categories.ramiCategory,
       addedBy: me.id, createdAt: Date.now(),
       bought: false, boughtBy: null, boughtAt: null,
       imageUrl: null, photoLookupAt: Date.now(),
@@ -2751,7 +2857,13 @@ async function api(req, res, url) {
     }
     if (typeof body.quantity === 'string' && (isAdmin(me) || item.addedBy === me.id)) item.quantity = body.quantity.trim().slice(0, 40);
     if (SHOP_STORES.includes(body.store) && (isAdmin(me) || item.addedBy === me.id)) item.store = body.store;
-    if (SHOP_CATEGORIES.includes(body.category) && (isAdmin(me) || item.addedBy === me.id)) item.category = body.category;
+    if ((SHOP_CATEGORIES.includes(body.category) || RAMI_CATEGORIES.includes(body.category))
+      && (isAdmin(me) || item.addedBy === me.id)) {
+      const categories = requestedShopCategories(body.category, item);
+      item.category = categories.category;
+      item.ramiCategory = categories.ramiCategory;
+    }
+    if (item.store === 'rami' && !RAMI_CATEGORIES.includes(item.ramiCategory)) item.ramiCategory = ramiCategoryForItem(item);
     await saveDb();
     return sendJson(res, 200, { item: shoppingForUser(item, lang) });
   }
@@ -3052,4 +3164,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage };
+module.exports = { isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage };

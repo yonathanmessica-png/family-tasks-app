@@ -997,6 +997,51 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('courses : admin vide les achetés', clearByAdmin.status === 200 && clearByAdmin.json.removed === 1);
     const delShopOwn = await req('/api/shopping/' + shop1.json.item.id, { method: 'DELETE', token: ellaShopToken });
     check('courses : celle qui a ajouté peut supprimer', delShopOwn.status === 200);
+    /* Nouvel ordre Rami Levy (יונתן, 2026-12-27 17:17) : fruits/
+       légumes, pain, conserves/sauces, sec, congelé, viande/
+       charcuterie, fromage/lait/yaourts, œufs tout à la fin.
+       Carrefour garde l'ancien ordre (boissons d'abord). */
+    const { PRODUCT_CATALOG: RAMI_CATALOG, ramiCategoryForCatalogEntry, ramiCategoryForItem, RAMI_CATEGORIES } = require('./server');
+    const catalogCats = RAMI_CATALOG.map((e) => ramiCategoryForCatalogEntry(e));
+    check('courses Rami : les 340 produits du catalogue sont classés dans un rayon Rami',
+      RAMI_CATALOG.length === 340 && catalogCats.every((c) => RAMI_CATEGORIES.includes(c)),
+      JSON.stringify(catalogCats.reduce((a, c) => ({ ...a, [c]: (a[c] || 0) + 1 }), {})));
+    check('courses Rami : classement FR/HE (sauce tomate, huile, gâteau, glace, œufs...)',
+      ramiCategoryForItem({ name: 'sauce tomate' }) === 'canned'
+      && ramiCategoryForItem({ name: 'רוטב עגבניות' }) === 'canned'
+      && ramiCategoryForItem({ name: "huile d'olive" }) === 'dry'
+      && ramiCategoryForItem({ name: 'gâteau' }) === 'dry'
+      && ramiCategoryForItem({ name: 'glace' }) === 'frozen'
+      && ramiCategoryForItem({ name: 'ביצים' }) === 'eggs'
+      && ramiCategoryForItem({ name: 'thon' }) === 'canned'
+      && ramiCategoryForItem({ name: 'lait démaquillant' }) === 'household');
+    check('app.js : ordre Rami Levy exact + libellés rayons FR/HE',
+      appJs.text.includes("RAMI_SHOP_CATS = ['produce', 'bread', 'canned', 'dry', 'drinks', 'snacks', 'household', 'other', 'frozen', 'meat', 'dairy', 'eggs']")
+      && appJs.text.includes("catCanned: 'Conserves et sauces'") && appJs.text.includes("catCanned: 'שימורים ורטבים'")
+      && appJs.text.includes("catEggs: 'Œufs'") && appJs.text.includes("catEggs: 'ביצים'")
+      && appJs.text.includes('shopCatsForStore(store)') && appJs.text.includes('shopItemCategory(i)'));
+    const ramiNames = ['œufs', 'lait', 'poulet', 'frites surgelées', 'couscous', 'ketchup', 'pain', 'tomate', 'coca'];
+    const ramiIds = [];
+    for (const name of ramiNames) {
+      const r = await req('/api/shopping', { method: 'POST', token: adminToken, body: { name, store: 'rami' } });
+      ramiIds.push(r.json.item.id);
+    }
+    const ramiList = await req('/api/shopping', { token: adminToken });
+    const ramiOrder = ramiList.json.items.filter((i) => i.store === 'rami').map((i) => i.ramiCategory);
+    check('courses Rami : tri fruits/légumes -> pain -> conserves -> sec -> boissons -> congelé -> viande -> lait -> œufs',
+      JSON.stringify(ramiOrder) === JSON.stringify(['produce', 'bread', 'canned', 'dry', 'drinks', 'frozen', 'meat', 'dairy', 'eggs']),
+      ramiOrder.join(','));
+    for (const id of ramiIds) await req('/api/shopping/' + id, { method: 'DELETE', token: adminToken });
+    const carIds = [];
+    for (const name of ['tomate', 'coca']) {
+      const r = await req('/api/shopping', { method: 'POST', token: adminToken, body: { name, store: 'carrefour' } });
+      carIds.push(r.json.item.id);
+    }
+    const carList = await req('/api/shopping', { token: adminToken });
+    const carOrder = carList.json.items.filter((i) => i.store === 'carrefour').map((i) => i.category);
+    check('courses Carrefour : ancien ordre inchangé (boissons, fruits/légumes, lait)',
+      JSON.stringify(carOrder) === JSON.stringify(['drinks', 'produce', 'dairy']), carOrder.join(','));
+    for (const id of carIds) await req('/api/shopping/' + id, { method: 'DELETE', token: adminToken });
     /* Quantités traduites FR <-> HE (יונתן, 2026-12-26 23:38) :
        « 1 boite » ne doit jamais s'afficher en français en hébreu. */
     const { translateShoppingQuantity } = require('./server');
