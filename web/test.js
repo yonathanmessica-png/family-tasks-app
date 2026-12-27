@@ -1816,6 +1816,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes("tab = 'controles';")
       && appJs.text.includes("examAddTitle: 'Ajouter un contrôle'")
       && appJs.text.includes("examAddTitle: 'הוספת מבחן'"));
+    check('app.js : icône tâches sur bouton Ajouter la tâche comme icône book contrôle',
+      appJs.text.includes('id="add-btn">${icon(\'tasks\')}${esc(editing ? t(\'saveChanges\') : t(\'addTask\'))}')
+      && appJs.text.includes('id="exam-submit">${icon(\'book\')}'));
     check('styles : toggle + trois positions même taille vert/orange/violet clair+sombre',
       stylesNav.text.includes('.add-mode-toggle button{flex:1 1 0')
       && stylesNav.text.includes('.add-mode-toggle button.add-mode-task.on{background:#00a651}')

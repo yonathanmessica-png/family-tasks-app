@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-133';
+const APP_VERSION = '2026-12-27-134';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -2351,7 +2351,7 @@ function renderAdd() {
           .map(([kind, key]) => `<button type="button" class="chip ${(editing ? (editing.reminderSpecs || []) : ['m15']).includes(kind) ? 'on' : ''}" data-reminder="${kind}">${t(key)}</button>`).join('')}
       </div>
     </div>
-    <div class="sticky-submit"><button class="btn" id="add-btn">${editing ? t('saveChanges') : t('addTask')}</button>
+    <div class="sticky-submit"><button class="btn" id="add-btn">${icon('tasks')}${esc(editing ? t('saveChanges') : t('addTask'))}</button>
     ${editing ? `<div style="height:10px"></div><button class="btn ghost" id="cancel-edit">${t('cancel')}</button>` : ''}</div>`;
   const selected = new Set(showTaskAssigneeField ? (editing ? editing.assigneeIds : []) : [me.id]);
   let allFamily = showTaskAssigneeField && !!editing && users.length > 0 && editing.assigneeIds.length === users.length;
