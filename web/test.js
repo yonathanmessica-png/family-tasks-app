@@ -2037,9 +2037,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes("gradesMine: 'Mes notes'") && appJs.text.includes("gradesMine: 'הציונים שלי'")
       && !appJs.text.includes('data-tab="notes"') && stylesCss.text.includes('.grades-card{')
       && stylesCss.text.includes('html[data-theme="dark"] .grades-card{'));
-    check('notes couleurs : >80 vert, 60-80 orange (80 inclus), <60 rouge, clair et sombre',
+    check('notes couleurs : >=80 vert (80 vert), 60-79 orange, <60 rouge, clair et sombre',
       appJs.text.includes('function gradeTone(grade)')
-      && appJs.text.includes('if (n > 80) return \'grade-good\';')
+      && appJs.text.includes('if (n >= 80) return \'grade-good\';')
+      && !appJs.text.includes('if (n > 80) return \'grade-good\';')
       && appJs.text.includes('if (n >= 60) return \'grade-mid\';')
       && appJs.text.includes("return 'grade-low';")
       && appJs.text.includes('class="${gradeTone(g.grade)}"')
@@ -2063,6 +2064,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && stylesCss.text.includes('.grade-trend-down{color:#d92d20}')
       && stylesCss.text.includes('html[data-theme="dark"] .grade-trend-up{color:#30d158}')
       && stylesCss.text.includes('html[data-theme="dark"] .grade-trend-down{color:#ff453a}'));
+    check('notes moyenne matière : au milieu entre matière et nombre, code couleur >=80/60-79/<60, FR/HE clair/sombre',
+      appJs.text.includes('function gradeAverage(rows)')
+      && appJs.text.includes('function gradeAverageText(rows)')
+      && appJs.text.includes("gradesAverage: 'Moy. {n}'")
+      && appJs.text.includes("gradesAverage: 'ממוצע {n}'")
+      && appJs.text.includes('class="grades-average ${gradeTone(average)}"')
+      && appJs.text.indexOf('class="grades-subject-name"') < appJs.text.indexOf('class="grades-average')
+      && appJs.text.indexOf('class="grades-average') < appJs.text.indexOf('class="grades-count"')
+      && stylesCss.text.includes('.grades-subject-toggle{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto')
+      && stylesCss.text.includes('.grades-average.grade-good{color:#12805c')
+      && stylesCss.text.includes('.grades-average.grade-mid{color:#b45309')
+      && stylesCss.text.includes('.grades-average.grade-low{color:#d92d20')
+      && stylesCss.text.includes('html[data-theme="dark"] .grades-average.grade-good{color:#30d158')
+      && stylesCss.text.includes('html[data-theme="dark"] .grades-average.grade-mid{color:#ff9f0a')
+      && stylesCss.text.includes('html[data-theme="dark"] .grades-average.grade-low{color:#ff453a'));
     /* Visibilité (יונתן 2026-12-26 19:59, clarifié 20:00) : admins
        (Yonathan + Deborah mise admin) voient tout ; Ella/Yair seulement
        ce qui les concerne + tâches à plusieurs pas encore prises.

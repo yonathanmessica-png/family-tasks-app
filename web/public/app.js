@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-28-138';
+const APP_VERSION = '2026-12-28-139';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -83,7 +83,7 @@ const STR = {
     examPastTitle: 'Déjà passés', examInDays: 'dans {n} jours', examInOneDay: 'dans 1 jour',
 examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant', examRemD5: '5 jours avant', examRemD4: '4 jours avant', examRemD3: '3 jours avant', examRemD2: '2 jours avant', examRemVeille: '1 jour avant (veille 20h)',
     examUpcomingBadge: '{n} dans les 7 jours',
-    gradesMine: 'Mes notes', gradesOf: 'Notes de {name}', gradesSummary: '{n} notes · {m} matières', gradesCount: '{n} notes', gradeUp: 'Progression par rapport à la note précédente', gradeDown: 'Régression par rapport à la note précédente', gradeSame: 'Même note que la précédente',
+    gradesMine: 'Mes notes', gradesOf: 'Notes de {name}', gradesSummary: '{n} notes · {m} matières', gradesCount: '{n} notes', gradesAverage: 'Moy. {n}', gradeUp: 'Progression par rapport à la note précédente', gradeDown: 'Régression par rapport à la note précédente', gradeSame: 'Même note que la précédente',
     shopPlaceholder: 'Qu’est-ce qui manque à la maison ? Ex. lait, œufs, pain…',
     shopQty: 'Quantité (optionnel)', shopQtyEx: 'Ex. 2, 1 kg, 4 boîtes',
     shopStore: 'Magasin', storeCarrefour: 'Carrefour', storeRami: 'Rami Levy', storeOther: 'Autre',
@@ -264,7 +264,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     examPastTitle: 'כבר עברו', examInDays: 'בעוד {n} ימים', examInOneDay: 'בעוד יום אחד',
 examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6 ימים לפני', examRemD5: '5 ימים לפני', examRemD4: '4 ימים לפני', examRemD3: '3 ימים לפני', examRemD2: 'יומיים לפני', examRemVeille: 'יום אחד לפני (ערב לפני 20:00)',
     examUpcomingBadge: '{n} ב-7 הימים הקרובים',
-    gradesMine: 'הציונים שלי', gradesOf: 'ציונים של {name}', gradesSummary: '{n} ציונים · {m} מקצועות', gradesCount: '{n} ציונים', gradeUp: 'שיפור לעומת הציון הקודם', gradeDown: 'ירידה לעומת הציון הקודם', gradeSame: 'אותו ציון כמו הקודם',
+    gradesMine: 'הציונים שלי', gradesOf: 'ציונים של {name}', gradesSummary: '{n} ציונים · {m} מקצועות', gradesCount: '{n} ציונים', gradesAverage: 'ממוצע {n}', gradeUp: 'שיפור לעומת הציון הקודם', gradeDown: 'ירידה לעומת הציון הקודם', gradeSame: 'אותו ציון כמו הקודם',
     shopPlaceholder: 'מה חסר בבית? לדוגמה חלב, ביצים, לחם…',
     shopQty: 'כמות (לא חובה)', shopQtyEx: 'לדוגמה 2, קילו אחד, 4 קופסאות',
     shopStore: 'חנות', storeCarrefour: 'קרפור', storeRami: 'רמי לוי', storeOther: 'אחר',
@@ -1916,11 +1916,11 @@ function examSectionHtml(label, list) {
    de l'enfant lui-même ou, pour les admins, celles de la famille. */
 let gradesOpen = false;
 let gradeSubjectOpen = null;
-/* Couleurs des notes (יונתן 2026-12-28 01:04) : vert au-dessus de
-   80, orange de 60 à 80 inclus, rouge en dessous de 60. */
+/* Couleurs des notes (יונתן 2026-12-28 01:09) : vert dès 80,
+   orange de 60 à 79, rouge en dessous de 60. */
 function gradeTone(grade) {
   const n = Number(grade);
-  if (n > 80) return 'grade-good';
+  if (n >= 80) return 'grade-good';
   if (n >= 60) return 'grade-mid';
   return 'grade-low';
 }
@@ -1928,6 +1928,16 @@ function gradeTone(grade) {
    la note précédente dans la même matière. Les lignes sont triées de
    la plus récente à la plus ancienne, donc la note précédente est la
    ligne suivante. La plus ancienne n'a pas de flèche. */
+/* Moyenne par matière (יונתן 2026-12-28 01:10) : affichée au milieu,
+   entre le nom de la matière et le nombre de notes, avec le même code
+   couleur que les notes (>=80 vert, 60-79 orange, <60 rouge). */
+function gradeAverage(rows) {
+  if (!rows.length) return 0;
+  return rows.reduce((sum, g) => sum + Number(g.grade || 0), 0) / rows.length;
+}
+function gradeAverageText(rows) {
+  return gradeAverage(rows).toLocaleString(locale(), { maximumFractionDigits: 1 });
+}
 function gradeTrend(grade, previousGrade) {
   if (previousGrade == null) return null;
   const n = Number(grade), prev = Number(previousGrade);
@@ -1961,9 +1971,11 @@ function gradesHtml() {
       ${open ? `<div class="grades-subjects">${[...subjects.entries()].map(([subject, rows]) => {
         const key = childId + '|' + subject;
         const subjectOpen = gradeSubjectOpen === key;
+        const average = gradeAverage(rows);
         return `<div class="grades-subject">
           <button type="button" class="grades-subject-toggle" data-grade-subject="${esc(key)}" aria-expanded="${subjectOpen}">
-            <span dir="auto">${bidiText(subject)}</span>
+            <span class="grades-subject-name" dir="auto">${bidiText(subject)}</span>
+            <span class="grades-average ${gradeTone(average)}">${esc(t('gradesAverage', { n: gradeAverageText(rows) }))}</span>
             <span class="grades-count">${esc(t('gradesCount', { n: rows.length }))}</span>
             <span class="task-past-chevron ${subjectOpen ? 'open' : ''}" aria-hidden="true">⌄</span>
           </button>

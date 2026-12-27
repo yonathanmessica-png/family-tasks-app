@@ -788,7 +788,7 @@ html[data-theme="dark"] .grades-subjects,html[data-theme="dark"] .grades-subject
 html[data-theme="dark"] .grades-row{border-color:#2c2c2e}
 html[data-theme="dark"] .grades-row{color:#d8d8de}
 html[data-theme="dark"] .grades-row strong{color:#ffb74d}
-/* Couleurs des notes : >80 vert, 60-80 orange, <60 rouge. */
+/* Couleurs des notes : >=80 vert, 60-79 orange, <60 rouge. */
 .grades-row strong.grade-good{color:#12805c}
 .grades-row strong.grade-mid{color:#d97706}
 .grades-row strong.grade-low{color:#d92d20}
@@ -807,3 +807,15 @@ html[data-theme="dark"] .grades-row strong.grade-low{color:#ff453a}
 html[data-theme="dark"] .grade-trend-up{color:#30d158}
 html[data-theme="dark"] .grade-trend-down{color:#ff453a}
 html[data-theme="dark"] .grade-trend-same{color:#a8a8b3}
+
+/* Moyenne par matière, au milieu entre matière et nombre de notes. */
+.grades-subject-toggle{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center}
+.grades-subject-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grades-average{justify-self:center;white-space:nowrap;font-size:13.5px;font-weight:900;line-height:1;
+  padding:6px 9px;border-radius:999px;border:1px solid currentColor}
+.grades-average.grade-good{color:#12805c;background:#e7f6ef}
+.grades-average.grade-mid{color:#b45309;background:#fff4e5}
+.grades-average.grade-low{color:#d92d20;background:#fff0ef}
+html[data-theme="dark"] .grades-average.grade-good{color:#30d158;background:rgba(48,209,88,.14)}
+html[data-theme="dark"] .grades-average.grade-mid{color:#ff9f0a;background:rgba(255,159,10,.14)}
+html[data-theme="dark"] .grades-average.grade-low{color:#ff453a;background:rgba(255,69,58,.14)}
