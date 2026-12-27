@@ -559,7 +559,7 @@ html[data-theme="dark"] .cal-exam-banner{background:#45300d;border-color:#d98a16
 html[data-theme="dark"] .cal-exam-banner-text strong{color:#ffd27a}
 html[data-theme="dark"] .loc-where-btn{background:#145c4c;color:#c9f7e8}
 html[data-theme="dark"] .loc-where-btn:active{background:#1b735f}
-html[data-theme="dark"] .loc-nav-btn.gmap{background:#1d2b3a;color:#9fd0ff}
+html[data-theme="dark"] .loc-nav-btn.waze,html[data-theme="dark"] .loc-nav-btn.moovit,html[data-theme="dark"] .loc-nav-btn.gmap{background:#1d2b3a;color:#9fd0ff}
 html[data-theme="dark"] code{background:#26262c;color:var(--ink)}
 html[data-theme="dark"] input::placeholder{color:#9a9aa5}
 @media (max-width:380px){.visual-seg-row .seg button{font-size:13px;padding-inline:4px}.visual-seg-textSize .seg button{font-size:11.5px;padding-inline:2px}}
