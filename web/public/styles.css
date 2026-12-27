@@ -572,3 +572,56 @@ html[data-theme="dark"] .loc-nav-btn.waze,html[data-theme="dark"] .loc-nav-btn.m
 html[data-theme="dark"] code{background:#26262c;color:var(--ink)}
 html[data-theme="dark"] input::placeholder{color:#9a9aa5}
 @media (max-width:380px){.visual-seg-row .seg button{font-size:13px;padding-inline:4px}.visual-seg-textSize .seg button{font-size:11.5px;padding-inline:2px}}
+
+/* Tâches + Contrôles sombres A validés par יונתן le 2026-12-27 20:41 :
+   même esprit que Localisation Noir Find My, uniquement mode sombre,
+   clair inchangé. Tâches bleu vif, Contrôles orange vif, claim vert. */
+html[data-theme="dark"] .screen-taches h2 .badge,
+html[data-theme="dark"] .screen-taches .task-section-head .badge{background:#0a2a4a;color:#64b5f6}
+html[data-theme="dark"] .screen-controles h2 .badge,
+html[data-theme="dark"] .screen-controles .task-section-head .badge{background:#3d2703;color:#ffb74d}
+html[data-theme="dark"] .task-section-head.overdue .badge.danger{background:#4a211f;color:#ffb4ab}
+html[data-theme="dark"] .card.task{background:#1c1c1e;border-color:#2c2c2e;box-shadow:0 1px 2px rgba(0,0,0,.35),0 8px 22px rgba(0,0,0,.28)}
+html[data-theme="dark"] .card.task:not(.exam-card){border-inline-start:4px solid #0a84ff}
+html[data-theme="dark"] .card.task:not(.exam-card):has(.claim-btn){border-inline-start-color:#30d158}
+html[data-theme="dark"] .card.task.exam-card{border-inline-start:4px solid #ff9f0a}
+html[data-theme="dark"] .card.task.exam-card.exam-soon{border-color:#ff9f0a;box-shadow:0 0 0 1.5px #ff9f0a,0 8px 22px rgba(0,0,0,.28)}
+html[data-theme="dark"] .task .pill{background:#2c2c2e;border-color:#3a3a3c;color:#d8d8de}
+html[data-theme="dark"] .task .pill svg{color:#a8a8b3}
+html[data-theme="dark"] .task:not(.exam-card) .pill.when{background:#0a2a4a;border-color:#144a7a;color:#64b5f6}
+html[data-theme="dark"] .task:not(.exam-card) .pill.when svg{color:#64b5f6}
+html[data-theme="dark"] .exam-card .pill.when{background:#3d2703;border-color:#6b4503;color:#ffb74d}
+html[data-theme="dark"] .exam-card .pill.when svg{color:#ffb74d}
+html[data-theme="dark"] .exam-card .pill.countdown-soon{background:#ff9f0a;border-color:#ff9f0a;color:#1c1200;font-weight:800}
+html[data-theme="dark"] .task .pill.overdue{background:#4a211f;border-color:#7a352f;color:#ffb4ab}
+html[data-theme="dark"] .task .pill.overdue svg{color:#ff8a80}
+html[data-theme="dark"] .task .avatar{box-shadow:0 0 0 2px var(--avatar-ring,#0a84ff)}
+html[data-theme="dark"] .task .avatar-stack .avatar{box-shadow:0 0 0 2px var(--avatar-ring,#0a84ff)}
+html[data-theme="dark"] .task-actions{border-top-color:#2c2c2e}
+html[data-theme="dark"] .task .action-btn{background:#2c2c2e;border:1px solid #3a3a3c;color:#f5f5f7}
+html[data-theme="dark"] .task .action-btn:active{background:#3a3a3c}
+html[data-theme="dark"] .task .action-btn.danger{color:#ff6961}
+html[data-theme="dark"] .task:not(.exam-card):not(.done) .action-btn.done-btn{background:#0a84ff;border-color:#0a84ff;color:#fff}
+html[data-theme="dark"] .task:not(.exam-card):not(.done) .action-btn.done-btn:active{background:#0071e3}
+html[data-theme="dark"] .exam-card:not(.done) .action-btn.done-btn{background:#ff9f0a;border-color:#ff9f0a;color:#1c1200}
+html[data-theme="dark"] .exam-card:not(.done) .action-btn.done-btn:active{background:#e8890c}
+html[data-theme="dark"] .task .action-btn.claim-btn:not(.muted){background:#30d158;border-color:#30d158;color:#062b12}
+html[data-theme="dark"] .task .action-btn.claim-btn:not(.muted):active{background:#28b84c}
+html[data-theme="dark"] .task .action-btn.claim-btn.muted{background:#2c2c2e;border-color:#3a3a3c;color:#a8a8b3}
+html[data-theme="dark"] .task .claim-assign{background:#2c2c2e;border:1px solid #3a3a3c;color:#f5f5f7}
+html[data-theme="dark"] .recur-badge{background:#123d24;color:#30d158}
+html[data-theme="dark"] .task-past-toggle{background:#1c1c1e;border-color:#2c2c2e;color:#d8d8de}
+/* Barre du bas sombre harmonisée (maquette A) : icônes couleur sur
+   fond foncé teinté, onglet actif en pastille teintée cerclée. */
+html[data-theme="dark"] nav.tabs{background:#000;border-top-color:#2c2c2e}
+html[data-theme="dark"] nav.tabs button{color:#a8a8b3}
+html[data-theme="dark"] nav.tabs button[data-tab="taches"]{--tab-color:#0a84ff;--tab-soft:#0a2a4a}
+html[data-theme="dark"] nav.tabs button[data-tab="calendrier"]{--tab-color:#bf5af2;--tab-soft:#2e1a3d}
+html[data-theme="dark"] nav.tabs button[data-tab="controles"]{--tab-color:#ff9f0a;--tab-soft:#3d2703}
+html[data-theme="dark"] nav.tabs button[data-tab="ajouter"]{--tab-color:#30d158;--tab-soft:#123d24}
+html[data-theme="dark"] nav.tabs button[data-tab="courses"]{--tab-color:#ff375f;--tab-soft:#3d1220}
+html[data-theme="dark"] nav.tabs button[data-tab="localisation"]{--tab-color:#64d2ff;--tab-soft:#12333d}
+html[data-theme="dark"] nav.tabs button[data-tab="profil"]{--tab-color:#aeaeb2;--tab-soft:#2c2c2e}
+html[data-theme="dark"] nav.tabs button.on{color:#fff}
+html[data-theme="dark"] nav.tabs button.on .ico{border-radius:14px;box-shadow:inset 0 0 0 2px var(--tab-color)}
+html[data-theme="dark"] nav.tabs button:active{background:#1c1c1e}

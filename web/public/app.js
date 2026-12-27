@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-121';
+const APP_VERSION = '2026-12-27-122';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -550,8 +550,8 @@ function avatar(u, sm, real, badge) {
   if (!u) return '';
   const shown = real ? realDisplayName(u) : displayName(u);
   const inner = u.photo
-    ? `<span class="avatar ${sm ? 'sm' : ''} has-photo"><img src="${esc(u.photo)}" alt="${esc(shown)}"></span>`
-    : `<span class="avatar ${sm ? 'sm' : ''}" style="background:${esc(u.color)}">${esc(shown.trim().charAt(0).toUpperCase())}</span>`;
+    ? `<span class="avatar ${sm ? 'sm' : ''} has-photo" style="--avatar-ring:${locColor(u)}"><img src="${esc(u.photo)}" alt="${esc(shown)}"></span>`
+    : `<span class="avatar ${sm ? 'sm' : ''}" style="background:${esc(u.color)};--avatar-ring:${locColor(u)}">${esc(shown.trim().charAt(0).toUpperCase())}</span>`;
   return badge ? `<span class="avatar-wrap">${inner}<span class="avatar-badge" aria-hidden="true">${icon('camera')}</span></span>` : inner;
 }
 /* Même petit cercle que les photos des membres, avec l'icône famille. */
@@ -973,7 +973,7 @@ function render() {
         <div><h1>${t('appName')}</h1></div></div>
     </header>
     ${msgHtml()}
-    <main id="tab-content"></main>
+    <main id="tab-content" class="screen-${tab}"></main>
     <nav class="tabs"><div class="inner">
       <button data-tab="taches" class="${tab === 'taches' ? 'on' : ''}"><span class="ico">${icon('tasks')}</span>${t('tabTasks')}</button>
       <button data-tab="calendrier" class="${tab === 'calendrier' ? 'on' : ''}"><span class="ico">${icon('cal')}</span>${t('tabCalendar')}</button>
@@ -1693,7 +1693,7 @@ function examCardHtml(exam) {
       <div class="task-meta">
         <span class="pill">${child ? avatar(child, true) : ''}${esc(child ? displayName(child) : '')}</span>
         <span class="pill when">${icon('cal')}${esc(whenCap)}${exam.time ? ' · ' + esc(exam.time) : ''}</span>
-        <span class="pill ${d <= 2 && d >= 0 ? 'overdue' : ''}">${esc(examCountdown(exam))}</span>
+        <span class="pill countdown ${d <= 2 && d >= 0 ? 'overdue' : ''} ${d <= 1 && d >= 0 ? 'countdown-soon' : ''}">${esc(examCountdown(exam))}</span>
         ${exam.done && exam.doneBy ? `<span class="pill">${icon('check')}${esc(t('doneBy', { name: displayName(userById(exam.doneBy)) }))}</span>` : ''}
         ${(exam.reminderSpecs || []).length ? `<span class="pill">${icon('bell')}${esc((exam.reminderSpecs || []).map((s) => t({ d7: 'examRemD7', d6: 'examRemD6', d5: 'examRemD5', d4: 'examRemD4', d3: 'examRemD3', d2: 'examRemD2', veille: 'examRemVeille' }[s] || 'examReminders')).join(' · '))}</span>` : ''}
       </div>

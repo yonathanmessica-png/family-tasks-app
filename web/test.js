@@ -475,6 +475,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes('icons.appfigures.com/5934566/512')
       && appJs.text.includes('is1-ssl.mzstatic.com')
       && appJs.text.includes('www.gstatic.com/images/branding/productlogos/maps_2025'));
+    check('tâches + contrôles sombres A : bleu/orange/claim vert, barre sombre, clair inchangé',
+      stylesNav.text.includes('html[data-theme="dark"] .card.task{background:#1c1c1e;border-color:#2c2c2e')
+      && stylesNav.text.includes('html[data-theme="dark"] .card.task:not(.exam-card){border-inline-start:4px solid #0a84ff}')
+      && stylesNav.text.includes('html[data-theme="dark"] .card.task.exam-card{border-inline-start:4px solid #ff9f0a}')
+      && stylesNav.text.includes('html[data-theme="dark"] .task:not(.exam-card):not(.done) .action-btn.done-btn{background:#0a84ff')
+      && stylesNav.text.includes('html[data-theme="dark"] .exam-card:not(.done) .action-btn.done-btn{background:#ff9f0a')
+      && stylesNav.text.includes('html[data-theme="dark"] .task .action-btn.claim-btn:not(.muted){background:#30d158')
+      && stylesNav.text.includes('html[data-theme="dark"] nav.tabs{background:#000;border-top-color:#2c2c2e}')
+      && stylesNav.text.includes('html[data-theme="dark"] nav.tabs button[data-tab="controles"]{--tab-color:#ff9f0a;--tab-soft:#3d2703}')
+      && stylesNav.text.includes('.action-btn.done-btn{background:#fff;border-color:var(--line-strong);color:var(--ink);')
+      && stylesNav.text.includes('nav.tabs button[data-tab="taches"]{--tab-color:#0176d3;--tab-soft:#dcecfb}')
+      && appJs.text.includes('class="screen-${tab}"')
+      && appJs.text.includes('--avatar-ring:${locColor(u)}'));
     check('styles : icône de titre Position petite, jamais géante',
       stylesNav.text.includes('h2>svg{width:22px;height:22px;flex:0 0 auto'));
     check('app.js : proposition 6 Position, mini-carte Ella/Yair + fraîcheur/précision FR/HE',
