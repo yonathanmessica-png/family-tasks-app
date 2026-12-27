@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-27-124';
+const APP_VERSION = '2026-12-27-125';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -345,15 +345,17 @@ function canSeeTask(task, u) {
 function canSeeExam(exam, u) {
   return !!u && (isAdmin(u) || exam.childId === u.id);
 }
-/* Contrôles : pour Yair et Ella seulement, jamais les parents.
-   Deborah peut être non-admin : le rôle ne suffit pas, on exclut
-   explicitement Yonathan et Deborah par nom/identifiant. */
+/* Contrôles : pour Yair, Ella et לירוי (ajouté au filtre מבחנים
+   le 2026-12-27 21:38), jamais les parents. Deborah peut être
+   non-admin : le rôle ne suffit pas, on exclut explicitement
+   Yonathan et Deborah par nom/identifiant. L'import automatique
+   des e-mails d'école reste Yair/Ella seulement (findExamChild). */
 function isExamChild(u) {
   if (!u) return false;
   const names = [u.username, u.name, u.nameFr].map(normName);
   if (names.some((n) => ['yonathan','yonatan','jonathan','deborah'].includes(n))) return false;
   if (['יונתן','דבורה'].includes(u.nameHe) || ['יונתן','דבורה'].includes(u.name)) return false;
-  return names.some((n) => ['yair','ella'].includes(n)) || ['יאיר','אלה'].includes(u.nameHe) || ['יאיר','אלה'].includes(u.name);
+  return names.some((n) => ['yair','ella','liroy'].includes(n)) || ['יאיר','אלה','לירוי'].includes(u.nameHe) || ['יאיר','אלה','לירוי'].includes(u.name);
 }
 /* Localisation famille (יונתן 2026-12-27 19:08, élargie 19:19) :
    tout le monde voit où est tout le monde dans le cercle Papa/Maman/
@@ -361,8 +363,8 @@ function isExamChild(u) {
    position de n'importe quel autre membre du cercle. Pas de suivi
    permanent, pas d'historique : seule la dernière position partagée
    par chacun est gardée. לירוי et les autres membres sont hors cercle. */
-const isLocationChild = (u) => isExamChild(u);
-const isLocationParent = (u) => !!u && !isExamChild(u) && isParent(u);
+const isLocationChild = (u) => !!u && (isNamedUser(u, ['yair','ella'], ['יאיר','אלה']));
+const isLocationParent = (u) => !!u && !isLocationChild(u) && isParent(u);
 const isLocationFamily = (u) => isLocationParent(u) || isLocationChild(u);
 const canRequestLocation = (from, to) => !!from && !!to && from.id !== to.id
   && isLocationFamily(from) && isLocationFamily(to);
@@ -384,6 +386,7 @@ const STR = {
     alreadyClaimed: 'Cette tâche est déjà prise par {name}.', cantReleaseClaim: 'Seul celui qui s’en occupe (ou un admin) peut la libérer.',
     adminReassignClaim: 'Seuls les admins peuvent réassigner cette tâche.', claimTitle: 'HomeFlow',
     claimBody: (name, title) => `${title} — ${name} s’en occupe.`,
+    assignedBody: (title) => `On t’a assigné : ${title}`,
     pushIncomplete: 'Abonnement push incomplet (endpoint ou clés manquants). Réessaie « Activer les notifications ».',
     notFound: 'Introuvable.', serverError: 'Erreur serveur.',
     reminderTitle: 'HomeFlow',
@@ -397,7 +400,7 @@ const STR = {
     examFields: 'Type, enfant, matière et jour requis.', examNotFound: 'Contrôle introuvable.',
     cantEditExam: 'Tu ne peux modifier que tes propres contrôles. Demande à un admin pour celui-ci.',
     cantAddExamForOther: 'Tu peux ajouter un contrôle seulement pour toi.',
-    examForChildOnly: 'Un contrôle est pour un enfant (Yair ou Ella), jamais pour un parent.',
+    examForChildOnly: 'Un contrôle est pour un enfant (Yair, Ella ou Liroy), jamais pour un parent.',
     examTitle: 'HomeFlow — Contrôles',
     examTypeNames: { exam: 'Contrôle', homework: 'Devoir important' },
     examReminderBody: (type, subject, name, when, days) => `${type} de ${subject} pour ${name} — ${when}${days}. Commence à réviser !`,
@@ -434,6 +437,7 @@ const STR = {
     alreadyClaimed: 'המשימה הזו כבר נלקחה על ידי {name}.', cantReleaseClaim: 'רק מי שמטפל בזה (או מנהל) יכול לשחרר אותה.',
     adminReassignClaim: 'רק מנהלים יכולים להעביר את המשימה הזו למישהו אחר.', claimTitle: 'HomeFlow',
     claimBody: (name, title) => `${title} — ${name} מטפל/ת בזה.`,
+    assignedBody: (title) => `הועבר אליך: ${title}`,
     pushIncomplete: 'המנוי להתראות לא שלם (חסר endpoint או מפתחות). נסה שוב « הפעל התראות ».',
     notFound: 'לא נמצא.', serverError: 'שגיאת שרת.',
     reminderTitle: 'HomeFlow',
@@ -447,7 +451,7 @@ const STR = {
     examFields: 'צריך סוג, ילד, מקצוע ויום.', examNotFound: 'המבחן לא נמצא.',
     cantEditExam: 'אפשר לערוך רק מבחנים שיצרת. בקש ממנהל לערוך את זה.',
     cantAddExamForOther: 'אפשר להוסיף מבחן רק לעצמך.',
-    examForChildOnly: 'מבחן הוא לילד (יאיר או אלה), אף פעם לא להורה.',
+    examForChildOnly: 'מבחן הוא לילד (יאיר, אלה או לירוי), אף פעם לא להורה.',
     examTitle: 'HomeFlow — מבחנים',
     examTypeNames: { exam: 'מבחן', homework: 'עבודת בית להגשה' },
     examReminderBody: (type, subject, name, when, days) => `${type} ב${subject} עבור ${name} — ${when}${days}. התחל/י ללמוד!`,
@@ -2408,7 +2412,13 @@ async function checkReminders() {
         if (task.translationPending?.length) {
           if (await ensureTaskTranslations(task, { force: true })) changed = true;
         }
-        const result = await pushToUsers(task.assigneeIds,
+        /* Le parent qui s'en occupe via « Assigner à… » peut ne pas
+           être destinataire : il reçoit quand même les rappels de
+           SON occurrence, en plus des destinataires. */
+        const reminderTargets = [...new Set([...task.assigneeIds,
+          ...(task.claim && task.claim.occurrenceDueAt === (r.occurrenceDueAt || task.dueAt)
+            ? [task.claim.userId] : [])])];
+        const result = await pushToUsers(reminderTargets,
           taskPayload(task, 'reminderTitle', r.occurrenceDueAt || task.dueAt), `rappel-${r.kind}`);
         r.attempts = (r.attempts || 0) + 1;
         r.lastAttemptAt = now;
@@ -2886,7 +2896,9 @@ async function api(req, res, url) {
       task.reminders = [];
       ensureOccurrenceReminders(task);
       if (recurrence) advanceRecurringTask(task, Date.now());
-      if (task.claim && (!assigneeIds.includes(task.claim.userId) || task.claim.occurrenceDueAt !== task.dueAt)) task.claim = null;
+      if (task.claim && task.claim.occurrenceDueAt !== task.dueAt) task.claim = null;
+      else if (task.claim && !assigneeIds.includes(task.claim.userId)
+        && !isParent(db.users.find((u) => u.id === task.claim.userId))) task.claim = null;
       task.updatedAt = Date.now();
       task.updatedBy = me.id;
       await saveDb();
@@ -2901,7 +2913,7 @@ async function api(req, res, url) {
        réassignation par un admin. Notification aux autres destinataires
        + créateur, dans la langue de chacun. */
     if ('claim' in body || 'claimUserId' in body) {
-      const notifyClaim = (claimer, includeAdmins = false, completedOccurrenceDueAt = null) => {
+      const notifyClaim = (claimer, includeAdmins = false, completedOccurrenceDueAt = null, assignedBy = null) => {
         /* יונתן 2026-12-27 17:04 : quand Ella/Yair (non-admin) appuie
            sur אני מטפל/ת בזה, les admins Yonathan et Deborah doivent
            recevoir la notification même s'ils ne sont ni destinataires
@@ -2909,9 +2921,18 @@ async function api(req, res, url) {
            créateur ; tag identique = pas de doublon sur le téléphone. */
         const admins = includeAdmins && !isAdmin(claimer)
           ? db.users.filter((u) => isAdmin(u) && u.id !== claimer.id).map((u) => u.id) : [];
-        const targets = [...new Set([...task.assigneeIds.filter((id) => id !== claimer.id),
-          ...(task.createdBy && task.createdBy !== claimer.id ? [task.createdBy] : []),
-          ...admins])];
+        /* Assignation par un admin : la personne assignée (Deborah,
+           Yonathan ou un enfant) est prévenue, les destinataires et
+           le créateur aussi, jamais celui qui vient d'assigner.
+           Prise spontanée : comportement historique, les autres. */
+        const targets = assignedBy
+          ? [...new Set([claimer.id, ...task.assigneeIds,
+              ...(task.createdBy ? [task.createdBy] : []),
+              ...db.users.filter((u) => isAdmin(u)).map((u) => u.id)])]
+              .filter((id) => id !== assignedBy.id)
+          : [...new Set([...task.assigneeIds.filter((id) => id !== claimer.id),
+              ...(task.createdBy && task.createdBy !== claimer.id ? [task.createdBy] : []),
+              ...admins])];
         if (!targets.length) return;
         pushToUsers(targets, (recipient) => {
           const l = normLang(recipient?.language);
@@ -2921,6 +2942,10 @@ async function api(req, res, url) {
           if (completedOccurrenceDueAt) {
             return { title: t(l, 'doneTitle'), body: `${shown} — ${STR[l].doneBy(displayName(claimer, l, recipient))}`,
               url: '/', tag: 'task-' + task.id + '-' + completedOccurrenceDueAt };
+          }
+          if (assignedBy && recipient?.id === claimer.id) {
+            return { title: t(l, 'claimTitle'), body: STR[l].assignedBody(shown),
+              url: '/', tag: 'claim-' + task.id + '-' + task.dueAt };
           }
           return { title: t(l, 'claimTitle'), body: STR[l].claimBody(displayName(claimer, l, recipient), shown),
             url: '/', tag: 'claim-' + task.id + '-' + task.dueAt };
@@ -2932,9 +2957,18 @@ async function api(req, res, url) {
           task.claim = null;
         } else {
           const target = db.users.find((u) => u.id === body.claimUserId);
-          if (!target || !task.assigneeIds.includes(target.id)) return errJson(res, 400, lang, 'cantClaimTask');
+          /* יונתן 2026-12-27 21:36 : Deborah et Moi dans la liste,
+             même si la tâche récurrente n'est destinée qu'à Yair et
+             Ella. Un parent non-destinataire peut donc s'en occuper ;
+             un autre membre non-destinataire reste refusé. */
+          if (!target || (!task.assigneeIds.includes(target.id) && !isParent(target))) {
+            return errJson(res, 400, lang, 'cantClaimTask');
+          }
+          if (task.claim && task.claim.occurrenceDueAt === task.dueAt && task.claim.userId === target.id) {
+            return sendJson(res, 200, { task: taskForUser(task, lang) });
+          }
           task.claim = { userId: target.id, occurrenceDueAt: task.dueAt, at: Date.now(), assignedBy: me.id };
-          await saveDb(); notifyClaim(target);
+          await saveDb(); notifyClaim(target, false, null, me);
           return sendJson(res, 200, { task: taskForUser(task, lang) });
         }
         await saveDb();

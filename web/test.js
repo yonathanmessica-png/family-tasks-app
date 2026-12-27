@@ -502,7 +502,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && stylesNav.text.includes('.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-dark)}')
       && stylesNav.text.includes('nav.tabs button[data-tab="courses"]{--tab-color:#c2185b;--tab-soft:#fbdce8}'));
     check('en-tête compact partout + filtre avatar tâches/contrôles clair et sombre',
-      appJs.text.includes('header class="top compact"')
+      appJs.text.includes('header class="top compact screen-${tab}"')
       && appJs.text.includes('data-brand-home')
       && appJs.text.includes('function screenHeaderInfo()')
       && appJs.text.includes("if (tab === 'calendrier') return { title: t('calendarTitle')")
@@ -1021,6 +1021,56 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('je m’en occupe : admin réassigne à Ella', reassigned.status === 200 && reassigned.json.task.claim?.userId === ellaId);
     const released = await req('/api/tasks/' + claimId, { method: 'PATCH', token: ellaToken, body: { claim: false } });
     check('je m’en occupe : le preneur libère', released.status === 200 && released.json.task.claim === null);
+    /* יונתן 2026-12-27 21:36 : « Assigner à… » propose aussi Deborah
+       et Moi sur une tâche récurrente destinée à Yair et Ella, pour
+       que les parents puissent dire Je m'en occupe. Ici Papa = Moi,
+       Maman = Deborah, aucun des deux n'est destinataire. */
+    const mamanId = viaCode.json.user.id;
+    const papaId = admin.json.user.id;
+    const beforeAssignDiag = (await req('/api/users', { token: adminToken })).json.users;
+    const papaPushBeforeAssign = beforeAssignDiag.find((u) => u.name === 'Papa')?.lastPush?.at;
+    const assignedToDeborah = await req('/api/tasks/' + claimId, { method: 'PATCH', token: adminToken, body: { claimUserId: mamanId } });
+    await sleep(400);
+    const assignDiag = (await req('/api/users', { token: adminToken })).json.users;
+    const mamanAssignedPush = assignDiag.find((u) => u.name === 'Maman')?.lastPush;
+    check('assigner à Deborah non-destinataire : accepté, Deborah prévenue en hébreu, assignant non renotifié',
+      assignedToDeborah.status === 200 && assignedToDeborah.json.task.claim?.userId === mamanId
+      && !assignedToDeborah.json.task.assigneeIds.includes(mamanId)
+      && mamanAssignedPush?.context === 'je-m-en-occupe' && mamanAssignedPush?.payloadLang === 'he'
+      && /הועבר אליך/.test(mamanAssignedPush?.payloadBody || '')
+      && assignDiag.find((u) => u.name === 'Papa')?.lastPush?.at === papaPushBeforeAssign,
+      JSON.stringify([assignedToDeborah.json.task?.claim, mamanAssignedPush]));
+    const assignedToDeborahAgain = await req('/api/tasks/' + claimId, { method: 'PATCH', token: adminToken, body: { claimUserId: mamanId } });
+    await sleep(300);
+    const assignDiagAgain = (await req('/api/users', { token: adminToken })).json.users;
+    check('assigner à Deborah : réassignation identique idempotente, aucune notification en double',
+      assignedToDeborahAgain.status === 200
+      && assignDiagAgain.find((u) => u.name === 'Maman')?.lastPush?.at === mamanAssignedPush?.at);
+    const assignedToMe = await req('/api/tasks/' + claimId, { method: 'PATCH', token: adminToken, body: { claimUserId: papaId } });
+    await sleep(400);
+    const assignMeDiag = (await req('/api/users', { token: adminToken })).json.users;
+    check('assigner à Moi non-destinataire : accepté, Deborah informée que Papa s’en occupe',
+      assignedToMe.status === 200 && assignedToMe.json.task.claim?.userId === papaId
+      && /Papa מטפל\/ת בזה/.test(assignMeDiag.find((u) => u.name === 'Maman')?.lastPush?.payloadBody || ''),
+      JSON.stringify(assignedToMe.json.task?.claim));
+    const liroyMember = await req('/api/users', {
+      method: 'POST', token: adminToken,
+      body: { name: 'Liroy', username: 'liroy-assign-test', password: 'secret6', role: 'normal', language: 'he' },
+    });
+    const assignedToNonParent = await req('/api/tasks/' + claimId, {
+      method: 'PATCH', token: adminToken, body: { claimUserId: liroyMember.json.user.id },
+    });
+    check('assigner : non-parent non-destinataire toujours refusé', assignedToNonParent.status === 400);
+    await req('/api/users/' + liroyMember.json.user.id, { method: 'DELETE', token: adminToken });
+    const releasedByPapa = await req('/api/tasks/' + claimId, { method: 'PATCH', token: adminToken, body: { claim: false } });
+    check('assigner à Moi : libération propre avant la suite des tests',
+      releasedByPapa.status === 200 && releasedByPapa.json.task.claim === null);
+    check('app.js : Assigner à… contient Moi/Deborah + destinataires, noms selon spectateur FR/HE',
+      appJs.text.includes('const assignable = sortFamily(users.filter((u) =>')
+      && appJs.text.includes('task.assigneeIds.includes(u.id) || isLocationParentUser(u)')
+      && appJs.text.includes('${assignable.map((u) => `<option value="${u.id}"')
+      && appJs.text.includes('esc(displayName(u))')
+      && appJs.text.includes('const taskMatchesPerson = (task, id) => {'));
     const singleTask = await req('/api/tasks', {
       method: 'POST', token: adminToken,
       body: { title: 'Solo', dueAt: Date.UTC(2027, 2, 2, 10, 0), assigneeIds: [yairId], reminderSpecs: [] },
@@ -1630,8 +1680,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('contrôles : jamais pour Deborah même non-admin (modification refusée)',
       examPatchDeborah.status === 400 && examPatchDeborah.json.errorKey === 'examForChildOnly');
     await req('/api/users/' + deborah2.json.user.id, { method: 'DELETE', token: adminToken });
-    check('app.js : pour qui contrôles = Yair/Ella seulement, aucun pré-choisi',
-      appJs.text.includes("['yair','ella']") && appJs.text.includes("['yonathan','yonatan','jonathan','deborah']")
+    /* יונתן 2026-12-27 21:38 : לירוי aussi dans le filtre מבחנים. */
+    const liroyExamMember = await req('/api/users', { method: 'POST', token: adminToken,
+      body: { name: 'Liroy', username: 'liroy-exam-test', password: 'secret6', role: 'normal', language: 'he' } });
+    const examForLiroy = await req('/api/exams', { method: 'POST', token: adminToken,
+      body: { type: 'homework', childId: liroyExamMember.json.user.id, subject: 'מתמטיקה', date: '2026-12-30' } });
+    check('contrôles : לירוי accepté dans מבחנים (filtre + pour qui), parents toujours refusés',
+      examForLiroy.status === 201 && examForLiroy.json.exam.childId === liroyExamMember.json.user.id
+      && appJs.text.includes("['yair','ella','liroy']") && appJs.text.includes("['יאיר','אלה','לירוי']"),
+      JSON.stringify(examForLiroy.json));
+    await req('/api/exams/' + examForLiroy.json.exam.id, { method: 'DELETE', token: adminToken });
+    await req('/api/users/' + liroyExamMember.json.user.id, { method: 'DELETE', token: adminToken });
+    check('app.js : pour qui contrôles = Yair/Ella/Liroy, aucun pré-choisi',
+      appJs.text.includes("['yair','ella','liroy']") && appJs.text.includes("['yonathan','yonatan','jonathan','deborah']")
       && appJs.text.includes('examErrChild')
       && !appJs.text.includes("childOptions.find((u) => u.id === me.id)?.id || childOptions[0]?.id"));
     check('app.js : chips matières sans Compétences de langue, Sport, Miftach Halev ni Patrimoine (dictionnaire conservé)',

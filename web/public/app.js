@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-27-124';
+const APP_VERSION = '2026-12-27-125';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -987,7 +987,9 @@ function isExamChildUser(u) {
   const names = [u.username, u.name, u.nameFr].map(normKey);
   if (names.some((n) => ['yonathan','yonatan','jonathan','deborah'].includes(n))) return false;
   if (['יונתן','דבורה'].includes(u.nameHe) || ['יונתן','דבורה'].includes(u.name)) return false;
-  return names.some((n) => ['yair','ella'].includes(n)) || ['יאיר','אלה'].includes(u.nameHe) || ['יאיר','אלה'].includes(u.name);
+  /* יונתן 2026-12-27 21:38 : לירוי aussi dans le filtre מבחנים
+     et dans « Pour qui ? », jamais les parents. */
+  return names.some((n) => ['yair','ella','liroy'].includes(n)) || ['יאיר','אלה','לירוי'].includes(u.nameHe) || ['יאיר','אלה','לירוי'].includes(u.name);
 }
 function avatarFilterHtml(kind, people, selectedId, countFor) {
   const allCount = countFor(null);
@@ -1128,6 +1130,14 @@ function taskCardHtml(task, occurrenceDueAt) {
   const showDone = canDone && !(multi && !task.done);
   const canRelease = canClaim && claimer && (claimer.id === me.id || isAdmin());
   const canAssign = canClaim && isAdmin();
+  /* יונתן 2026-12-27 21:36 : « Assigner à… » doit aussi proposer
+     Deborah et Moi, même si la tâche récurrente n'est destinée qu'à
+     Yair et Ella, pour que les parents puissent dire Je m'en occupe.
+     Ordre famille : Moi/Yonathan, Deborah, puis les destinataires.
+     displayName donne Moi/אני à soi, Deborah/דבורה à l'autre parent,
+     Papa/Maman ou אבא/אמא si un enfant regarde. */
+  const assignable = sortFamily(users.filter((u) =>
+    task.assigneeIds.includes(u.id) || isLocationParentUser(u)));
   const canEdit = isAdmin() || task.createdBy === me.id;
   const canDelete = isAdmin();
   const hasSecondary = canEdit || canDelete;
@@ -1157,7 +1167,7 @@ function taskCardHtml(task, occurrenceDueAt) {
       ${canAssign ? `<select class="claim-assign" data-claim-assign="${task.id}" aria-label="${esc(t('claimAssign'))}">
         <option value="">${esc(t('claimAssign'))}</option>
         <option value="none">${esc(t('claimNobody'))}</option>
-        ${assignees.map((u) => `<option value="${u.id}" ${claimer && claimer.id === u.id ? 'selected' : ''}>${esc(displayName(u))}</option>`).join('')}
+        ${assignable.map((u) => `<option value="${u.id}" ${claimer && claimer.id === u.id ? 'selected' : ''}>${esc(displayName(u))}</option>`).join('')}
       </select>` : ''}
       ${hasSecondary ? `<div class="task-actions-secondary${secondaryWide ? ' action-wide' : ''}">
         ${canEdit ? `<button class="action-btn" data-edit="${task.id}">${icon('pencil')}${esc(t('edit'))}</button>` : ''}
@@ -1240,10 +1250,18 @@ function taskSectionHtml(key, label, list) {
 function renderTasks() {
   const el = document.getElementById('tab-content');
   if (taskFilterUserId && !userById(taskFilterUserId)) taskFilterUserId = null;
-  const visible = taskFilterUserId ? tasks.filter((task) => task.assigneeIds.includes(taskFilterUserId)) : tasks;
+  /* Un parent assigné via « Assigner à… » n'est pas forcément
+     destinataire : le filtre avatar doit quand même retrouver la
+     tâche sous Moi/Deborah tant qu'il s'en occupe. */
+  const taskMatchesPerson = (task, id) => {
+    const claimDueAt = task.claim?.occurrenceDueAt;
+    return task.assigneeIds.includes(id)
+      || (task.claim && task.claim.userId === id && claimDueAt === task.dueAt);
+  };
+  const visible = taskFilterUserId ? tasks.filter((task) => taskMatchesPerson(task, taskFilterUserId)) : tasks;
   const todo = visible.filter((task) => !task.done).length;
   const sec = taskSections(visible);
-  const taskCountFor = (id) => tasks.filter((task) => !task.done && (!id || task.assigneeIds.includes(id))).length;
+  const taskCountFor = (id) => tasks.filter((task) => !task.done && (!id || taskMatchesPerson(task, id))).length;
   el.innerHTML = `
     ${avatarFilterHtml('tasks', [me, ...sortFamily(users).filter((u) => u.id !== me.id)].filter(Boolean), taskFilterUserId, taskCountFor)}
     ${avatarFilterSummaryHtml('tasks', taskFilterUserId, todo)}
@@ -1804,8 +1822,8 @@ function renderExams() {
   const visibleExams = examFilterUserId ? exams.filter((exam) => exam.childId === examFilterUserId) : exams;
   const sec = examSections(visibleExams);
   const upcoming = [...sec.today, ...sec.tomorrow, ...sec.later];
-  const childOptions = users.filter(isExamChildUser).filter((u) => isAdmin() || u.id === me.id);
-  const examFilterPeople = users.filter(isExamChildUser).filter((u) => isAdmin() || u.id === me.id);
+  const childOptions = sortFamily(users.filter(isExamChildUser).filter((u) => isAdmin() || u.id === me.id));
+  const examFilterPeople = sortFamily(users.filter(isExamChildUser).filter((u) => isAdmin() || u.id === me.id));
   const examCountFor = (id) => exams.filter((exam) => !exam.done && examDayDiff(exam) >= 0 && (!id || exam.childId === id)).length;
   const selectedChild = (editing && childOptions.some((u) => u.id === editing.childId)) ? editing.childId : null;
   const todayStr = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
