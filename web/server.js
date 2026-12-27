@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-27-107';
+const APP_VERSION = '2026-12-27-108';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -875,6 +875,27 @@ const PRODUCT_PHOTO_BY_CATALOG = {
   huile: 'https://m.pricez.co.il/ProductPictures/7290005437632.jpg',
   miel: 'https://m.pricez.co.il/ProductPictures/7290002130581.jpg',
   sel: 'https://m.pricez.co.il/ProductPictures/7290000523804.jpg',
+  /* Ketchup disparu (יונתן 2026-12-27 17:35) : la garantie
+     étrangère 871 avait été retirée sans remplacement israélien,
+     et les photos Open Food Facts des ketchups israéliens sont
+     recadrées plein cadre (0 % blanc) -> rejetées. Packshots
+     israéliens fond blanc vérifiés pixel par pixel (97-100 %
+     bords blancs) + visuellement, restaurés pour les garanties
+     retirées : ketchup Osem, confiture, papier toilette Lily,
+     essuie-tout Sano, shampoing ecoLove, gel douche Crema,
+     démaquillant Garnier étiquette hébreu vendu en Israël,
+     crème solaire Dr Fischer Ultrasol. Lessive, disques de
+     coton, mascara, rouge à lèvres : aucun packshot israélien
+     fond blanc vérifié trouvé, recherche Israël uniquement
+     seulement, pas de photo étrangère. */
+  ketchup: 'https://m.pricez.co.il/ProductPictures/7290000072623.jpg',
+  confiture: 'https://m.pricez.co.il/ProductPictures/7290019926320.jpg',
+  'papier toilette': 'https://m.pricez.co.il/ProductPictures/7290000187938.jpg',
+  'essuie-tout': 'https://m.pricez.co.il/ProductPictures/7290004731816.jpg',
+  shampoing: 'https://m.pricez.co.il/ProductPictures/7290015284189.jpg',
+  'gel douche': 'https://m.pricez.co.il/ProductPictures/7290108358087.jpg',
+  'démaquillant': 'https://m.pricez.co.il/ProductPictures/3600541029323.jpg',
+  'crème solaire': 'https://m.pricez.co.il/ProductPictures/7290015848862.jpg',
 };
 const PRODUCT_SEARCH_TERMS = [
   [/חלב|\blait\b|\bmilk\b/, 'milk'], [/ביצים|oeufs|œufs|\beggs?\b/, 'eggs'],
@@ -1297,7 +1318,7 @@ async function findProductPhoto(item) {
   if (!key) return null;
   const cached = db.productPhotoCache[key];
   const ttl = cached?.url ? 30 * 86400000 : 3600000; // échec réseau : réessayer dans 1 h, pas demain
-  if (cached && Date.now() - Number(cached.at || 0) < ttl) return validProductImageUrl(cached.url);
+  if (cached && Date.now() - Number(cached.at || 0) < ttl) return validProductImageUrl(cached.url) || dict;
   const url = (await searchProductPhoto(item).catch(() => null)) || dict;
   db.productPhotoCache[key] = { url: validProductImageUrl(url), at: Date.now() };
   const keys = Object.keys(db.productPhotoCache);
@@ -1314,7 +1335,7 @@ function backfillMissingShoppingPhotosAsync() {
     const dictUrl = dictionaryProductPhoto(item);
     if (dictUrl && item.store !== 'carrefour') continue; // packshot garanti fond blanc, déjà appliqué
     if (validProductImageUrl(item.imageUrl) && item.photoWhiteCheckedUrl === item.imageUrl) continue;
-    if (!validProductImageUrl(item.imageUrl)
+    if (!dictUrl && !validProductImageUrl(item.imageUrl)
         && item.photoLookupAt && Date.now() - item.photoLookupAt < 3600000) continue;
     productPhotoInFlight.add(item.id);
     (async () => {

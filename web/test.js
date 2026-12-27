@@ -1166,9 +1166,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       { name: 'מיונז', names: { fr: 'Mayonnaise', he: 'מיונז' }, imageUrl: 'https://images.openfoodfacts.org/images/products/729/011/460/0941/front_en.15.400.jpg' },
       { name: 'בננה', names: { fr: 'Banane', he: 'בננה' }, imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1c/Bananas_white_background.jpg/960px-Bananas_white_background.jpg' }] };
     backfillShoppingPhotos(legacyForeign);
-    check('courses photos Israël uniquement : couscous israélien 729, ketchup étranger effacé, mayo 729 + banane conservés',
+    check('courses photos Israël uniquement : couscous + ketchup Osem israéliens 729, mayo 729 + banane conservés',
       legacyForeign.shopping[0].imageUrl.includes('7290002040064')
-      && legacyForeign.shopping[1].imageUrl === null && legacyForeign.shopping[1].photoLookupAt === 0
+      && legacyForeign.shopping[1].imageUrl.includes('7290000072623')
       && legacyForeign.shopping[2].imageUrl.includes('729/011/460/0941')
       && legacyForeign.shopping[3].imageUrl.includes('Bananas_white_background')
       && isIsraeliProductCandidate({ code: '7290002040064', countries_tags: ['en:israel'] })
@@ -1180,8 +1180,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && !isForeignProductPhotoUrl('https://images.openfoodfacts.org/images/products/729/000/028/4316/front_he.16.400.jpg')
       && dictionaryProductPhoto({ name: 'chips' }).includes('7290008753111')
       && dictionaryProductPhoto({ name: 'yaourt' }).includes('7290110558284')
-      && !dictionaryProductPhoto({ name: 'confiture' })
-      && !dictionaryProductPhoto({ name: 'papier toilette' })
+      && dictionaryProductPhoto({ name: 'confiture' }).includes('7290019926320')
+      && dictionaryProductPhoto({ name: 'papier toilette' }).includes('7290000187938')
       && !dictionaryProductPhoto({ name: 'mascara' }));
     check('courses Carrefour : marque Carrefour Israël d’abord, Petits Écoliers -> biscuit chocolat Carrefour, Rami reste israélien',
       productSearchQueries({ name: 'petits écoliers', store: 'carrefour' })[0] === 'petit beurre tablette chocolat carrefour'
@@ -1192,8 +1192,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && isProductCandidateForStore({ code: '3560070950317', brands: 'Carrefour', countries_tags: ['en:france'] }, 'carrefour')
       && !isProductCandidateForStore({ code: '3560070950317', brands: 'Carrefour', countries_tags: ['en:france'] }, 'rami')
       && !isProductCandidateForStore({ code: '8715700407760', brands: 'Heinz', countries_tags: ['en:netherlands'] }, 'carrefour'));
-    check('courses photos fond blanc : ketchup sans photo étrangère (recherche Israël), fond rivière/table rejeté pixel par pixel',
-      !ketchupShop.json.item.imageUrl
+    check('courses photos fond blanc : ketchup Osem israélien garanti, fond rivière/table rejeté pixel par pixel',
+      ketchupShop.json.item.imageUrl.includes('7290000072623')
       && dictionaryProductPhoto({ name: 'ketchup' }) === dictionaryProductPhoto({ name: 'קטשופ' })
       && isWhiteBackgroundPhotoBuffer(synthJpeg([255, 255, 255], [200, 30, 30])) === true
       && isWhiteBackgroundPhotoBuffer(synthJpeg([90, 140, 160], [200, 30, 30])) === false
@@ -1201,6 +1201,33 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && isWhiteBackgroundPhotoBuffer(Buffer.from('pas une image')) === false,
       ketchupShop.json.item.imageUrl);
     await req('/api/shopping/' + ketchupShop.json.item.id, { method: 'DELETE', token: adminToken });
+    /* Règle יונתן 2026-12-27 17:35 : à chaque retouche photos,
+       vérifier que toutes les photos s'affichent et que chaque
+       article actuel de la liste a une photo, ou expliquer
+       pourquoi. Articles actuels connus (banane, fraises, pain
+       hamburger, Milky, cottage, couscous, Nutella, coton-tige,
+       ketchup, lait) : tous garantis fond blanc FR/HE. Garanties
+       retirées restaurées en version israélienne ; lessive,
+       disques de coton, mascara, rouge à lèvres : aucun packshot
+       israélien fond blanc vérifié, donc pas de garantie (recherche
+       Israël uniquement, sinon pas de photo plutôt qu'étrangère). */
+    const currentListAudit = { shopping: ['בננה', 'תותים', 'לחם המבורגר',
+      'מילקי בטעמים שונים', 'קוטג׳', 'couscous', 'nutella', 'coton-tige',
+      'ketchup', 'lait'].map((name) => ({ name, store: 'rami', imageUrl: null })) };
+    backfillShoppingPhotos(currentListAudit);
+    check('courses photos audit liste actuelle : chaque article actuel a une photo https après backfill',
+      currentListAudit.shopping.every((i) => /^https:\/\//.test(i.imageUrl || '')),
+      currentListAudit.shopping.map((i) => i.name + '=' + i.imageUrl).join(' | '));
+    check('courses photos garanties restaurées Israël FR=HE, non trouvées expliquées sans garantie étrangère',
+      [['ketchup', 'קטשופ'], ['confiture', 'ריבה'], ['papier toilette', 'נייר טואלט'],
+        ['essuie-tout', 'מגבות נייר'], ['shampoing', 'שמפו'], ['gel douche', 'ג׳ל רחצה'],
+        ['démaquillant', 'מסיר איפור'], ['crème solaire', 'קרם הגנה']]
+        .every(([fr, he]) => /^https:/.test(dictionaryProductPhoto({ name: fr }) || '')
+          && dictionaryProductPhoto({ name: fr }) === dictionaryProductPhoto({ name: he }))
+      && !dictionaryProductPhoto({ name: 'lessive' })
+      && !dictionaryProductPhoto({ name: 'disques de coton' })
+      && !dictionaryProductPhoto({ name: 'mascara' })
+      && !dictionaryProductPhoto({ name: 'rouge à lèvres' }));
     check('courses photos : catalogue supermarché FR/HE 300-500 produits (341) + fenouil/coton/maquillage/pâtes',
       PRODUCT_CATALOG.length >= 300 && PRODUCT_CATALOG.length <= 500
       && catalogProduct({ name: 'fenouil' })[1] === 'שומר'
