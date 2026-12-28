@@ -2310,6 +2310,28 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
             === '2027-01-01T05:30:00.000Z,2027-01-01T06:00:00.000Z',
           JSON.stringify(med.reminders));
       }
+
+      {
+        const { seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY } = require('./server');
+        const hapState = { users: [
+          { id: 'u-yon', username: 'yonathan', name: 'Yonathan', nameFr: 'Yonathan', nameHe: 'יונתן' },
+        ], tasks: [] };
+        const hFirst = seedYonathanHapoalim(hapState, Date.UTC(2026, 11, 28, 19, 30));
+        const hSecond = seedYonathanHapoalim(hapState, Date.UTC(2026, 11, 28, 19, 31));
+        const hap = hapState.tasks[0];
+        check('seed Hapoalim Yonathan : 1 tâche idempotente, Yonathan seul, 4 janv. 12:00 Jérusalem',
+          hFirst === true && hSecond === false && hapState.tasks.length === 1
+          && !!hapState.seeds[SEED_YONATHAN_HAPOALIM_KEY]
+          && hap.assigneeIds.join(',') === 'u-yon' && hap.createdBy === 'u-yon'
+          && new Date(hap.dueAt).toISOString() === '2027-01-04T10:00:00.000Z',
+          JSON.stringify(hap));
+        check('seed Hapoalim Yonathan : titres FR/HE, rappels 29 déc. midi et 4 janv. midi Jérusalem',
+          hap.titles.fr === "Retrait d'argent à la banque Hapoalim"
+          && hap.titles.he === 'משיכת כסף מבנק הפועלים'
+          && hap.reminders.map((r) => new Date(r.at).toISOString()).join(',')
+            === '2026-12-29T10:00:00.000Z,2027-01-04T10:00:00.000Z',
+          JSON.stringify(hap.reminders));
+      }
       const { fixSeededBidiTitles } = require('./server');
       const garbled = { tasks: [{ title: 'Devoirs de 5 : מקרא questions dans le cahier',
         titles: { fr: 'Devoirs de 5 : מקרא questions dans le cahier', he: 'שיעורי בית במקרא: 5 שאלות במחברת' } }] };

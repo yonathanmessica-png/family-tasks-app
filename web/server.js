@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-28-139';
+const APP_VERSION = '2026-12-28-140';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -79,6 +79,7 @@ async function loadDb() {
   seedWeekEllaYair(db);
   seedYairDoctor(db);
   seedYairMedicines(db);
+  seedYonathanHapoalim(db);
   seedYairGrades(db);
   fixSeededBidiTitles(db);
   fixMilkyShopping(db);
@@ -2181,6 +2182,53 @@ function seedYairMedicines(state, now = Date.now()) {
   return true;
 }
 
+
+/* Seed ponctuel demandé par יונתן le 2026-12-28 21:29 : retrait
+   d'argent à la banque Hapoalim, tâche pour Yonathan seul, échéance
+   2027-01-04 12:00, rappels 2026-12-29 12:00 et 2027-01-04 12:00
+   (Asia/Jerusalem). Idempotent : marqueur + déduplication titre/date. */
+const SEED_YONATHAN_HAPOALIM_KEY = 'yonathan-hapoalim-2027-01-04-v1';
+function seedYonathanHapoalim(state, now = Date.now()) {
+  if (!state?.users?.length) return false;
+  state.tasks ||= []; state.seeds ||= {};
+  if (state.seeds[SEED_YONATHAN_HAPOALIM_KEY]) return false;
+  const yonathan = state.users.find((u) =>
+    ['yonathan', 'yonatan', 'jonathan'].includes(normName(u.username))
+    || ['yonathan', 'yonatan', 'jonathan'].includes(normName(u.name))
+    || ['yonathan', 'yonatan', 'jonathan'].includes(normName(u.nameFr))
+    || u.nameHe === 'יונתן');
+  if (!yonathan) return false;
+  const fr = "Retrait d'argent à la banque Hapoalim";
+  const he = 'משיכת כסף מבנק הפועלים';
+  const dueAt = jerusalemInstant(2027, 1, 4, 12, 0);
+  const reminders = [
+    { kind: 'rappel-2026-12-29-midi', at: jerusalemInstant(2026, 12, 29, 12, 0), sent: false, attempts: 0, occurrenceDueAt: dueAt },
+    { kind: 'exact', at: dueAt, sent: false, attempts: 0, occurrenceDueAt: dueAt },
+  ];
+  const exists = state.tasks.some((t) => t.dueAt === dueAt
+    && (t.assigneeIds || []).includes(yonathan.id)
+    && (t.title === fr || t.titles?.fr === fr || t.titles?.he === he));
+  const created = [];
+  if (!exists) {
+    const task = {
+      id: uid(), title: fr, titleLang: 'fr',
+      titles: { fr, he },
+      translationPending: [], translationStatus: { fr: 'ok', he: 'ok' },
+      manualTitles: { fr: true, he: true },
+      dueAt, startAt: dueAt, recurrence: null,
+      reminderSpecs: ['exact'], reminders,
+      done: false, doneBy: null, claim: null,
+      assigneeIds: [yonathan.id],
+      createdBy: yonathan.id, createdAt: now,
+      seedKey: SEED_YONATHAN_HAPOALIM_KEY,
+    };
+    state.tasks.push(task); created.push(task.id);
+  }
+  state.seeds[SEED_YONATHAN_HAPOALIM_KEY] = { at: now, tasks: created };
+  console.log(`[seed] retrait Hapoalim Yonathan : ${created.length} tâche ajoutée.`);
+  return true;
+}
+
 /* Titres seedés : pas de mélange français/hébreu (demande יונתן
    2026-12-26). En français tout en français (Mikra, secrétariat,
    autorisation), en hébreu tout en hébreu. Corrige aussi l'ancienne
@@ -3782,4 +3830,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
+module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
