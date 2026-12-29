@@ -2052,6 +2052,41 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('emplois du temps : לירוי ne voit que le sien',
       liroyTtOwn.json.timetables.length === 1 && liroyTtOwn.json.timetables[0].key === 'liroy'
       && liroyTtOwn.json.timetables[0].days['2'][0].subject === 'מקרא');
+    /* Contacts école (יונתן 2026-12-29) : admins = tout, enfant =
+       ses contacts seulement, numéro d'une autre מורה jamais envoyé. */
+    const adminContacts = await req('/api/school-contacts', { token: adminToken });
+    check('contacts école : admin voit les 4 contacts + Gmail Shamir',
+      adminContacts.json.contacts.length === 5
+      && adminContacts.json.contacts.some((c) => c.phone === '+972546389081')
+      && adminContacts.json.contacts.some((c) => c.email === 'dismiss@shamir.school'),
+      JSON.stringify(adminContacts.json.contacts));
+    const yairContacts = await req('/api/school-contacts', { token: yairToken });
+    check('contacts école : Yair voit ענת + Gmail Shamir seulement',
+      yairContacts.json.contacts.length === 2
+      && yairContacts.json.contacts.every((c) => c.key === 'yair')
+      && !JSON.stringify(yairContacts.json).includes('542445471')
+      && !JSON.stringify(yairContacts.json).includes('505727504'));
+    const ellaContacts = await req('/api/school-contacts', { token: ellaShopToken });
+    check('contacts école : Ella voit רז seulement',
+      ellaContacts.json.contacts.length === 1 && ellaContacts.json.contacts[0].key === 'ella'
+      && ellaContacts.json.contacts[0].phone === '+972542445471'
+      && !JSON.stringify(ellaContacts.json).includes('546389081'));
+    const liroyContacts = await req('/api/school-contacts', { token: liroyTtLogin.json.token });
+    check('contacts école : לירוי voit מיתר + רותם seulement',
+      liroyContacts.json.contacts.length === 2
+      && liroyContacts.json.contacts.every((c) => c.key === 'liroy')
+      && liroyContacts.json.contacts.some((c) => c.phone === '+972546644698'));
+    check('app.js : École 3 zones collapse, icônes téléphone/Gmail, tel:/mailto:',
+      appJs.text.includes('data-school-zone') && appJs.text.includes('contactsHtml()')
+      && appJs.text.includes("zoneNotes: 'Notes'") && appJs.text.includes("zoneNotes: 'ציונים'")
+      && appJs.text.includes("zonePlanning: 'Planning'") && appJs.text.includes("zonePlanning: 'מ. שעות'")
+      && appJs.text.includes("zoneContacts: 'Contacts école'") && appJs.text.includes("zoneContacts: 'אנשי קשר'")
+      && appJs.text.includes('href="tel:') && appJs.text.includes('href="mailto:')
+      && appJs.text.includes("icon('phone')") && appJs.text.includes("icon('gmail')")
+      && appJs.text.includes('#4285f4') && appJs.text.includes('#ea4335')
+      && stylesCss.text.includes('.grades-card.contacts-card{border-inline-start-color:#8b5cf6}')
+      && stylesCss.text.includes('.contact-action-phone{background:#16a34a')
+      && stylesCss.text.includes('html[data-theme="dark"] .grades-card.contacts-card'));
     await req('/api/users/' + liroyTtMember.json.user.id, { method: 'DELETE', token: adminToken });
     check('app.js : onglet École / בית ספר + emplois du temps en collapse FR/HE',
       appJs.text.includes("tabExams: 'École'") && appJs.text.includes("tabExams: 'בית ספר'")
@@ -2070,7 +2105,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       adminGradesAgain.json.grades.length === 27
       && new Set(adminGradesAgain.json.grades.map((g) => g.id)).size === 27);
     check('app.js : notes en collapse dans Contrôles, aucun onglet notes, FR/HE',
-      appJs.text.includes('gradesHtml()') && appJs.text.includes('data-grades-toggle')
+      appJs.text.includes('gradesHtml()') && appJs.text.includes('data-school-zone')
       && appJs.text.includes('data-grade-subject')
       && appJs.text.includes("gradesMine: 'Mes notes'") && appJs.text.includes("gradesMine: 'הציונים שלי'")
       && !appJs.text.includes('data-tab="notes"') && stylesCss.text.includes('.grades-card{')

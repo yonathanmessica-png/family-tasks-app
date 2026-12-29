@@ -854,3 +854,37 @@ html[data-theme="dark"] .tt-day.on{background:#2dd4bf;border-color:#2dd4bf;color
 html[data-theme="dark"] .tt-when{color:#5eead4}
 html[data-theme="dark"] .tt-main strong{color:#f5f5f7}
 html[data-theme="dark"] .tt-main small,html[data-theme="dark"] .tt-missing{color:#a8a8b3}
+
+/* École 3 zones (2026-12-29) : Notes orange, Planning turquoise,
+   Contacts violet, une seule zone ouverte, moins de place à
+   l'entrée. Bouton téléphone vert = appel direct, bouton Gmail
+   blanc multicolore = mail direct. Clair et sombre A. */
+.zone-icon{flex:0 0 auto;width:44px;height:44px;border-radius:50%;display:inline-flex;
+  align-items:center;justify-content:center;color:#fff}
+.zone-icon svg{width:23px;height:23px}
+.zone-icon-notes{background:#ff9f0a}
+.zone-icon-planning{background:#0d9488}
+.zone-icon-contacts{background:#8b5cf6}
+.zone-chevron-notes{color:#ff9f0a;margin-inline-start:auto}
+.zone-chevron-contacts{color:#8b5cf6;margin-inline-start:auto}
+.zone-body{border-top:1px solid var(--line)}
+.tt-inner + .tt-inner{border-top:1px solid var(--line)}
+.grades-card.contacts-card{border-inline-start-color:#8b5cf6}
+.contact-row{display:flex;align-items:center;gap:12px;padding:11px 16px}
+.contact-row + .contact-row{border-top:1px solid var(--line)}
+.contact-number{margin-inline-start:auto;color:var(--muted);font-size:14px;font-weight:700;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.contact-action{flex:0 0 auto;width:48px;height:48px;border-radius:50%;display:inline-flex;
+  align-items:center;justify-content:center;text-decoration:none;
+  box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.contact-action svg{width:25px;height:25px}
+.contact-action-phone{background:#16a34a;color:#fff}
+.contact-action-phone:active{background:#12805c}
+.contact-action-gmail{background:#fff;border:1px solid #dadce0;border-radius:14px}
+html[data-theme="dark"] .zone-body,html[data-theme="dark"] .tt-inner + .tt-inner,
+html[data-theme="dark"] .contact-row + .contact-row{border-color:#2c2c2e}
+html[data-theme="dark"] .grades-card.contacts-card{border-inline-start-color:#a78bfa}
+html[data-theme="dark"] .zone-icon-planning{background:#0f766e}
+html[data-theme="dark"] .zone-chevron-contacts{color:#a78bfa}
+html[data-theme="dark"] .contact-number{color:#a8a8b3}
+html[data-theme="dark"] .contact-action-gmail{border-color:#3a3a3c}

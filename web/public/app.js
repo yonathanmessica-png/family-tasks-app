@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-29-143';
+const APP_VERSION = '2026-12-29-144';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -83,7 +83,7 @@ const STR = {
     examPastTitle: 'Déjà passés', examInDays: 'dans {n} jours', examInOneDay: 'dans 1 jour',
 examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant', examRemD5: '5 jours avant', examRemD4: '4 jours avant', examRemD3: '3 jours avant', examRemD2: '2 jours avant', examRemVeille: '1 jour avant (veille 20h)',
     examUpcomingBadge: '{n} dans les 7 jours',
-    ttMine: 'Mon planning', ttOf: 'Planning de {name}', ttOfVowel: 'Planning d’{name}', ttTodayDone: 'Aujourd’hui fini à {time}', ttTodayLessons: '{n} cours aujourd’hui', ttNoSchoolToday: 'Pas d’école aujourd’hui', ttMissing: 'Vendredi à compléter', ttLesson: 'Cours {n}', ttUpcoming: 'À venir', gradesMine: 'Mes notes', gradesOf: 'Notes de {name}', gradesSummary: '{n} notes · {m} matières', gradesCount: '{n} notes', gradesAverage: 'Moy. {n}', gradeUp: 'Progression par rapport à la note précédente', gradeDown: 'Régression par rapport à la note précédente', gradeSame: 'Même note que la précédente',
+    ttMine: 'Mon planning', ttOf: 'Planning de {name}', ttOfVowel: 'Planning d’{name}', ttTodayDone: 'Aujourd’hui fini à {time}', ttTodayLessons: '{n} cours aujourd’hui', ttNoSchoolToday: 'Pas d’école aujourd’hui', ttMissing: 'Vendredi à compléter', ttLesson: 'Cours {n}', ttUpcoming: 'À venir', zoneNotes: 'Notes', zonePlanning: 'Planning', zoneContacts: 'Contacts école', contactsSummary: '{n} contacts · appel ou mail en 1 tap', contactCall: 'Appeler {name}', contactMail: 'Écrire un mail', gradesMine: 'Mes notes', gradesOf: 'Notes de {name}', gradesSummary: '{n} notes · {m} matières', gradesCount: '{n} notes', gradesAverage: 'Moy. {n}', gradeUp: 'Progression par rapport à la note précédente', gradeDown: 'Régression par rapport à la note précédente', gradeSame: 'Même note que la précédente',
     shopPlaceholder: 'Qu’est-ce qui manque à la maison ? Ex. lait, œufs, pain…',
     shopQty: 'Quantité (optionnel)', shopQtyEx: 'Ex. 2, 1 kg, 4 boîtes',
     shopStore: 'Magasin', storeCarrefour: 'Carrefour', storeRami: 'Rami Levy', storeOther: 'Autre',
@@ -264,7 +264,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     examPastTitle: 'כבר עברו', examInDays: 'בעוד {n} ימים', examInOneDay: 'בעוד יום אחד',
 examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6 ימים לפני', examRemD5: '5 ימים לפני', examRemD4: '4 ימים לפני', examRemD3: '3 ימים לפני', examRemD2: 'יומיים לפני', examRemVeille: 'יום אחד לפני (ערב לפני 20:00)',
     examUpcomingBadge: '{n} ב-7 הימים הקרובים',
-    ttMine: 'המערכת שלי', ttOf: 'מ. שעות של {name}', ttTodayDone: 'היום מסתיים ב-{time}', ttTodayLessons: '{n} שיעורים היום', ttNoSchoolToday: 'אין בית ספר היום', ttMissing: 'יום שישי להשלמה', ttLesson: 'שיעור {n}', ttUpcoming: 'בהמשך', gradesMine: 'הציונים שלי', gradesOf: 'ציונים של {name}', gradesSummary: '{n} ציונים · {m} מקצועות', gradesCount: '{n} ציונים', gradesAverage: 'ממוצע {n}', gradeUp: 'שיפור לעומת הציון הקודם', gradeDown: 'ירידה לעומת הציון הקודם', gradeSame: 'אותו ציון כמו הקודם',
+    ttMine: 'המערכת שלי', ttOf: 'מ. שעות של {name}', ttTodayDone: 'היום מסתיים ב-{time}', ttTodayLessons: '{n} שיעורים היום', ttNoSchoolToday: 'אין בית ספר היום', ttMissing: 'יום שישי להשלמה', ttLesson: 'שיעור {n}', ttUpcoming: 'בהמשך', zoneNotes: 'ציונים', zonePlanning: 'מ. שעות', zoneContacts: 'אנשי קשר', contactsSummary: '{n} אנשי קשר · חיוג או מייל בלחיצה אחת', contactCall: 'להתקשר ל{name}', contactMail: 'לשלוח מייל', gradesMine: 'הציונים שלי', gradesOf: 'ציונים של {name}', gradesSummary: '{n} ציונים · {m} מקצועות', gradesCount: '{n} ציונים', gradesAverage: 'ממוצע {n}', gradeUp: 'שיפור לעומת הציון הקודם', gradeDown: 'ירידה לעומת הציון הקודם', gradeSame: 'אותו ציון כמו הקודם',
     shopPlaceholder: 'מה חסר בבית? לדוגמה חלב, ביצים, לחם…',
     shopQty: 'כמות (לא חובה)', shopQtyEx: 'לדוגמה 2, קילו אחד, 4 קופסאות',
     shopStore: 'חנות', storeCarrefour: 'קרפור', storeRami: 'רמי לוי', storeOther: 'אחר',
@@ -452,7 +452,7 @@ function bindLangToggle(rerender) {
 }
 
 let token = localStorage.getItem('famille-token') || '';
-let me = null, users = [], tasks = [], shopping = [], exams = [], grades = [], timetables = [], locations = [], inviteCode = null;
+let me = null, users = [], tasks = [], shopping = [], exams = [], grades = [], timetables = [], schoolContacts = [], locations = [], inviteCode = null;
 let editingExam = null;
 let addMode = 'task'; // יונתן 2026-12-27 22:04 : le + du milieu ajoute tout (משימה / מבחן / עבודת בית להגשה)
 let tab = new URLSearchParams(location.search).get('tab') === 'localisation' ? 'localisation' : 'taches', message = null, editingTask = null;
@@ -526,6 +526,8 @@ const ICONS = {
   moovit: '<img class="loc-app-icon" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/14/a0/59/14a05957-55ef-72cf-16ef-896305b15fb4/Placeholder.mill/400x400bb.webp" alt="" aria-hidden="true" loading="lazy" referrerpolicy="no-referrer">',
   gmap: '<img class="loc-app-icon" src="https://www.gstatic.com/images/branding/productlogos/maps_2025/v1/web-96dp/logo_maps_2025_color_2x_web_96dp.png" alt="" aria-hidden="true" loading="lazy" referrerpolicy="no-referrer">',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12.5 5 5 10-11"/></svg>',
+  phone: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>',
+  gmail: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="M2.5 5.5v13h3.6V9.2L2.5 6.4z"/><path fill="#34a853" d="M21.5 5.5v13h-3.6V9.2l3.6-2.8z"/><path fill="#ea4335" d="M2.5 6.4 12 13l9.5-6.6V5.2c0-.4-.3-.7-.7-.7H3.2c-.4 0-.7.3-.7.7z"/><path fill="#fbbc04" d="M17.9 9.2 21.5 6.4v-.9l-3.6 2.6z"/><path fill="#ea4335" d="M6.1 9.2 2.5 6.4v-.9l3.6 2.6z"/></svg>',
 };
 const icon = (name) => ICONS[name] || '';
 const emptyArt = `<svg class="art" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="#fffbe0"/><path d="M30 52 60 28l30 24" fill="none" stroke="#fd0000" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 72 60 48l30 24" fill="none" stroke="#fee400" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 92 60 68l30 24" fill="none" stroke="#00e147" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -844,6 +846,7 @@ async function loadAll() {
     exams = (await api('/api/exams')).exams || [];
     grades = (await api('/api/grades').catch(() => ({ grades: [] }))).grades || [];
     timetables = (await api('/api/timetables').catch(() => ({ timetables: [] }))).timetables || [];
+    schoolContacts = (await api('/api/school-contacts').catch(() => ({ contacts: [] }))).contacts || [];
     locations = (await api('/api/locations').catch(() => ({ locations: [] }))).locations || [];
     loadAll.retriedWithoutToken = false;
     render();
@@ -1146,7 +1149,7 @@ function render() {
   document.querySelectorAll('nav.tabs button').forEach((b) =>
     b.addEventListener('click', async () => { tab = b.dataset.tab; if (tab !== 'ajouter') { editingTask = null; editingExam = null; } else if (!editingTask && !editingExam) addMode = 'task'; setMsg(null); render(); window.scrollTo(0, 0);
       if (tab === 'courses') { try { shopping = (await api('/api/shopping')).items || []; render(); translatePendingShoppingFromPhone(); } catch (_) {} }
-      if (tab === 'controles') { try { exams = (await api('/api/exams')).exams || []; grades = (await api('/api/grades').catch(() => ({ grades: [] }))).grades || []; timetables = (await api('/api/timetables').catch(() => ({ timetables: [] }))).timetables || []; render(); translatePendingExamsFromPhone(); } catch (_) {} }
+      if (tab === 'controles') { try { exams = (await api('/api/exams')).exams || []; grades = (await api('/api/grades').catch(() => ({ grades: [] }))).grades || []; timetables = (await api('/api/timetables').catch(() => ({ timetables: [] }))).timetables || []; schoolContacts = (await api('/api/school-contacts').catch(() => ({ contacts: [] }))).contacts || []; render(); translatePendingExamsFromPhone(); } catch (_) {} }
       if (tab === 'localisation') { try { locations = (await api('/api/locations')).locations || []; render(); } catch (_) {} } }));
   document.querySelector('[data-brand-home]')?.addEventListener('click', () => {
     taskFilterUserId = null; examFilterUserId = null; setMsg(null); render(); window.scrollTo(0, 0);
@@ -1915,7 +1918,7 @@ function examSectionHtml(label, list) {
    repliable dans Contrôles, accordéon par matière, notes de la plus
    récente à la plus ancienne. Le serveur ne renvoie que les notes
    de l'enfant lui-même ou, pour les admins, celles de la famille. */
-let gradesOpen = false;
+let schoolZoneOpen = null; // École 3 zones (2026-12-29) : une seule zone ouverte à la fois
 let gradeSubjectOpen = null;
 /* Couleurs des notes (יונתן 2026-12-28 01:09) : vert dès 80,
    orange de 60 à 79, rouge en dessous de 60. */
@@ -1946,6 +1949,14 @@ function gradeTrend(grade, previousGrade) {
   if (n < prev) return { cls: 'grade-trend-down', symbol: '▼', label: 'gradeDown' };
   return { cls: 'grade-trend-same', symbol: '=', label: 'gradeSame' };
 }
+function zoneHeaderHtml(zone, iconName, title, summary, open, chevronCls) {
+  return `<button type="button" class="grades-toggle zone-toggle" data-school-zone="${zone}" aria-expanded="${open}">
+    <span class="zone-icon zone-icon-${zone}" aria-hidden="true">${icon(iconName)}</span>
+    <span class="tt-heading"><span class="tt-title">${esc(title)}</span>
+    <span class="tt-summary">${esc(summary)}</span></span>
+    <span class="task-past-chevron ${chevronCls || ''} ${open ? 'open' : ''}" aria-hidden="true">⌄</span>
+  </button>`;
+}
 function gradesHtml() {
   const visible = examFilterUserId ? grades.filter((g) => g.childId === examFilterUserId) : grades;
   if (!visible.length) return '';
@@ -1954,22 +1965,20 @@ function gradesHtml() {
     if (!byChild.has(g.childId)) byChild.set(g.childId, []);
     byChild.get(g.childId).push(g);
   }
-  return [...byChild.entries()].map(([childId, list]) => {
+  const open = schoolZoneOpen === 'notes';
+  const summaries = [...byChild.entries()].map(([childId, list]) => {
     const child = userById(childId);
+    const subjects = new Set(list.map((g) => g.subject));
+    const sum = t('gradesSummary', { n: list.length, m: subjects.size });
+    return childId === me.id ? sum : `${child ? displayName(child) : ''} · ${sum}`;
+  }).join(' · ');
+  const body = [...byChild.entries()].map(([childId, list]) => {
     const subjects = new Map();
     for (const g of [...list].sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.grade - a.grade)) {
       if (!subjects.has(g.subject)) subjects.set(g.subject, []);
       subjects.get(g.subject).push(g);
     }
-    const title = childId === me.id ? t('gradesMine') : t('gradesOf', { name: child ? displayName(child) : '' });
-    const open = gradesOpen === childId;
-    return `<section class="grades-card">
-      <button type="button" class="grades-toggle" data-grades-toggle="${childId}" aria-expanded="${open}">
-        <span class="grades-title">${child ? avatar(child, true) : ''}${esc(title)}</span>
-        <span class="grades-summary">${esc(t('gradesSummary', { n: list.length, m: subjects.size }))}</span>
-        <span class="task-past-chevron ${open ? 'open' : ''}" aria-hidden="true">⌄</span>
-      </button>
-      ${open ? `<div class="grades-subjects">${[...subjects.entries()].map(([subject, rows]) => {
+    return [...subjects.entries()].map(([subject, rows]) => {
         const key = childId + '|' + subject;
         const subjectOpen = gradeSubjectOpen === key;
         const average = gradeAverage(rows);
@@ -1987,9 +1996,12 @@ function gradesHtml() {
             return `<div class="grades-row"><span>${esc(when)}</span><span class="grade-value"><strong class="${gradeTone(g.grade)}">${esc(String(g.grade))}</strong>${arrow}</span></div>`;
           }).join('')}</div>` : ''}
         </div>`;
-      }).join('')}</div>` : ''}
-    </section>`;
+      }).join('');
   }).join('');
+  return `<section class="grades-card zone-card">
+    ${zoneHeaderHtml('notes', 'book', t('zoneNotes'), summaries, open, 'zone-chevron-notes')}
+    ${open ? `<div class="grades-subjects">${body}</div>` : ''}
+  </section>`;
 }
 
 /* Emplois du temps (יונתן 2026-12-29, maquette validée) : collapse
@@ -2016,27 +2028,40 @@ function ttSummary(tt) {
   if (last.end) return t('ttTodayDone', { time: last.end.replace(':', 'h') });
   return t('ttTodayLessons', { n: today.length });
 }
+function ttShortSummary(tt) {
+  const today = tt.days[String(ttTodayIndex())];
+  if (new Date().getDay() === 6 || !today || !today.length) return t('ttNoSchoolToday');
+  const last = today[today.length - 1];
+  if (last.end) return lang === 'he' ? last.end : last.end.replace(':', 'h');
+  return t('ttTodayLessons', { n: today.length });
+}
 function timetablesHtml() {
   const visible = examFilterUserId ? timetables.filter((x) => x.childId === examFilterUserId) : timetables;
+  if (!visible.length) return '';
   const dayNames = t('weekdaysLong');
-  return visible.map((tt) => {
+  const open = schoolZoneOpen === 'planning';
+  const summary = visible.map((tt) => {
     const child = userById(tt.childId);
-    const open = ttOpen === tt.childId;
+    return `${child ? displayName(child) : ''} ${ttShortSummary(tt)}`;
+  }).join(' · ');
+  const inner = visible.map((tt) => {
+    const child = userById(tt.childId);
+    const ttIsOpen = ttOpen === tt.childId;
     const day = ttDay[tt.childId] != null ? ttDay[tt.childId] : ttTodayIndex();
     const lessons = tt.days[String(day)];
     const childName = child ? displayName(child) : '';
     const title = tt.childId === me.id ? t('ttMine')
       : t(/^[aeiouàâäéèêëîïôöùûü]/i.test(childName) && STR[lang].ttOfVowel ? 'ttOfVowel' : 'ttOf', { name: childName });
-    return `<section class="grades-card tt-card">
-      <button type="button" class="grades-toggle tt-toggle" data-tt-toggle="${tt.childId}" aria-expanded="${open}">
+    return `<div class="tt-inner">
+      <button type="button" class="grades-toggle tt-toggle" data-tt-toggle="${tt.childId}" aria-expanded="${ttIsOpen}">
         ${child ? avatar(child, true) : ''}
         <span class="tt-heading">
           <span class="tt-title">${esc(title)}</span>
           <span class="tt-summary">${esc(tt.classLabel)} · ${esc(ttSummary(tt))}</span>
         </span>
-        <span class="task-past-chevron tt-chevron ${open ? 'open' : ''}" aria-hidden="true">⌄</span>
+        <span class="task-past-chevron tt-chevron ${ttIsOpen ? 'open' : ''}" aria-hidden="true">⌄</span>
       </button>
-      ${open ? `<div class="tt-body">
+      ${ttIsOpen ? `<div class="tt-body">
         <div class="tt-days" role="group">${[0,1,2,3,4,5].map((d) => `<button type="button" class="tt-day ${d === day ? 'on' : ''} ${d === ttTodayIndex() && new Date().getDay() <= 5 ? 'today' : ''}" data-tt-day="${tt.childId}|${d}" aria-pressed="${d === day}">${esc(dayNames[d])}</button>`).join('')}</div>
         ${lessons === null ? `<div class="tt-missing">${esc(t('ttMissing'))}</div>`
           : !lessons.length ? `<div class="tt-missing">${esc(t('ttNoSchoolToday'))}</div>`
@@ -2045,9 +2070,43 @@ function timetablesHtml() {
               <span class="tt-main"><strong dir="auto">${bidiText(l.subject)}</strong>${(l.teacher || l.room) ? `<small dir="auto">${bidiText([l.teacher, l.room].filter(Boolean).join(' · '))}</small>` : ''}</span>
             </div>`).join('')}</div>`}
       </div>` : ''}
-    </section>`;
+    </div>`;
   }).join('');
+  return `<section class="grades-card tt-card zone-card">
+    ${zoneHeaderHtml('planning', 'cal', t('zonePlanning'), summary, open, 'tt-chevron')}
+    ${open ? `<div class="zone-body">${inner}</div>` : ''}
+  </section>`;
 }
+
+/* Contacts école (יונתן 2026-12-29) : zone violette, fiches מורות
+   et צהרון avec bouton téléphone vert (appel direct tel:) et
+   אישור שחרור שמיר avec bouton Gmail (mail direct mailto:).
+   Serveur : admins = tout, enfant = ses contacts seulement. */
+function contactsHtml() {
+  const visible = examFilterUserId ? schoolContacts.filter((c) => c.childId === examFilterUserId) : schoolContacts;
+  if (!visible.length) return '';
+  const open = schoolZoneOpen === 'contacts';
+  const rows = visible.map((c) => {
+    const child = userById(c.childId);
+    const action = c.type === 'email'
+      ? `<a class="contact-action contact-action-gmail" href="mailto:${esc(c.email)}" aria-label="${esc(t('contactMail'))}" title="${esc(t('contactMail'))}">${icon('gmail')}</a>`
+      : `<a class="contact-action contact-action-phone" href="tel:${esc(c.phone)}" aria-label="${esc(t('contactCall', { name: c.name }))}" title="${esc(t('contactCall', { name: c.name }))}">${icon('phone')}</a>`;
+    return `<div class="contact-row">
+      ${child ? avatar(child, true) : ''}
+      <span class="tt-heading">
+        <span class="tt-title" dir="auto">${bidiText(c.name)}</span>
+        <span class="tt-summary" dir="auto">${bidiText(c.role)}</span>
+      </span>
+      <span class="contact-number" dir="ltr">${esc(c.type === 'email' ? c.email : c.phoneDisplay)}</span>
+      ${action}
+    </div>`;
+  }).join('');
+  return `<section class="grades-card contacts-card zone-card">
+    ${zoneHeaderHtml('contacts', 'phone', t('zoneContacts'), t('contactsSummary', { n: visible.length }), open, 'zone-chevron-contacts')}
+    ${open ? `<div class="zone-body">${rows}</div>` : ''}
+  </section>`;
+}
+
 function renderExams() {
   const el = document.getElementById('tab-content');
   if (!isAdmin()) examFilterUserId = null;
@@ -2066,6 +2125,7 @@ function renderExams() {
     ${isAdmin() ? avatarFilterSummaryHtml('exams', examFilterUserId, upcoming.length) : ''}
     ${gradesHtml()}
     ${timetablesHtml()}
+    ${contactsHtml()}
     ${upcoming.length ? `<h3 class="task-section-head">${esc(t('ttUpcoming'))}</h3>` : ''}
     ${upcoming.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('examEmptyTitle')}</span></div>` : ''}
     ${examSectionHtml(t('today'), sec.today)}
@@ -2079,8 +2139,8 @@ function renderExams() {
       ${examPastOpen ? sec.pastDone.map(examCardHtml).join('') : ''}` : ''}
 `;
   bindAvatarFilter(el, 'exams', renderExams);
-  el.querySelectorAll('[data-grades-toggle]').forEach((b) => b.addEventListener('click', () => {
-    gradesOpen = gradesOpen === b.dataset.gradesToggle ? false : b.dataset.gradesToggle;
+  el.querySelectorAll('[data-school-zone]').forEach((b) => b.addEventListener('click', () => {
+    schoolZoneOpen = schoolZoneOpen === b.dataset.schoolZone ? null : b.dataset.schoolZone;
     renderExams();
   }));
   el.querySelectorAll('[data-tt-toggle]').forEach((b) => b.addEventListener('click', () => {

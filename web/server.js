@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-29-143';
+const APP_VERSION = '2026-12-29-144';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -419,6 +419,30 @@ function timetablesForUser(users, me, lang) {
       }));
     }
     return { childId: child.id, key, classLabel: tt.classLabel[normLang(lang)] || tt.classLabel.he, days };
+  }).filter(Boolean);
+}
+/* Contacts école (יונתן 2026-12-29) : fiches מורות + צהרון + mail
+   אישור שחרור שמיר, zone collapse dans École / בית ספר. Admins
+   voient tout, chaque enfant seulement ses contacts (filtré ici,
+   côté serveur : le numéro d'une autre מורה n'est jamais envoyé
+   à un enfant). Bouton téléphone vert = appel direct (tel:),
+   bouton Gmail = mail direct (mailto:). */
+const SCHOOL_CONTACTS = [
+  { key:'yair', type:'phone', name:{fr:'Anat',he:'ענת'}, role:{fr:'Enseignante de Yair',he:'מורה של יאיר'}, phone:'+972546389081', phoneDisplay:'054-638-9081' },
+  { key:'ella', type:'phone', name:{fr:'Raz',he:'רז'}, role:{fr:"Enseignante d'Ella",he:'מורה של אלה'}, phone:'+972542445471', phoneDisplay:'054-244-5471' },
+  { key:'liroy', type:'phone', name:{fr:'Meitar',he:'מיתר'}, role:{fr:'Enseignante de Liroy',he:'מורה של לירוי'}, phone:'+972505727504', phoneDisplay:'050-572-7504' },
+  { key:'liroy', type:'phone', name:{fr:'Rotem',he:'רותם'}, role:{fr:'Périscolaire de Liroy',he:'צהרון של לירוי'}, phone:'+972546644698', phoneDisplay:'054-664-4698' },
+  { key:'yair', type:'email', name:{fr:'Autorisation de sortie · Shamir',he:'אישור שחרור · שמיר'}, role:{fr:'Mail pour autoriser Yair à sortir',he:'מייל לשחרור יאיר מבית הספר'}, email:'dismiss@shamir.school' },
+];
+function schoolContactsForUser(users, me, lang) {
+  const myKey = timetableChildKey(me);
+  return SCHOOL_CONTACTS.filter((c) => isAdmin(me) || c.key === myKey).map((c) => {
+    const child = (users || []).find((u) => timetableChildKey(u) === c.key);
+    if (!child) return null;
+    const l = normLang(lang);
+    return { childId: child.id, key: c.key, type: c.type, name: c.name[l] || c.name.he,
+      role: c.role[l] || c.role.he, phone: c.phone || null,
+      phoneDisplay: c.phoneDisplay || null, email: c.email || null };
   }).filter(Boolean);
 }
 /* Contrôles : pour Yair, Ella et לירוי (ajouté au filtre מבחנים
@@ -3599,6 +3623,11 @@ async function api(req, res, url) {
     return sendJson(res, 200, { timetables: timetablesForUser(db.users, me, lang) });
   }
 
+  /* --- Contacts école : admins = tout, enfant = les siens. --- */
+  if (p === '/api/school-contacts' && method === 'GET') {
+    return sendJson(res, 200, { contacts: schoolContactsForUser(db.users, me, lang) });
+  }
+
   /* --- Contrôles / מבחנים + devoirs importants : admins voient tout,
      chaque enfant ne voit que les siens ; l'enfant peut ajouter le sien,
      admin ou créateur modifie/supprime. --- */
@@ -3894,4 +3923,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, timetablesForUser, timetableChildKey, TIMETABLES, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
+module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, timetablesForUser, timetableChildKey, TIMETABLES, schoolContactsForUser, SCHOOL_CONTACTS, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
