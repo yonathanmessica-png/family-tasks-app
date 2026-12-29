@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-29-154';
+const APP_VERSION = '2026-12-29-155';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -2083,7 +2083,7 @@ function ttSummary(tt) {
   const today = tt.days[String(ttTodayIndex())];
   if (new Date().getDay() === 6 || !today || !today.length) return t('ttNoSchoolToday');
   const last = today[today.length - 1];
-  if (last.end) return t('ttTodayDone', { time: last.end.replace(':', 'h') });
+  if (last.end) return t('ttTodayDone', { time: last.end });
   return t('ttTodayLessons', { n: today.length });
 }
 function timetablesHtml() {

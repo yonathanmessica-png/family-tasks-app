@@ -2147,6 +2147,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes("ttMine: 'המערכת שלי'") && appJs.text.includes("ttOf: 'מ. שעות של {name}'")
       && !appJs.text.includes("ttOf: 'מערכת שעות של {name}'") && !appJs.text.includes("ttOf: 'מערכת שעות {name}'")
       && appJs.text.includes('class="tt-heading"') && appJs.text.includes('class="tt-summary"')
+      && appJs.text.includes("t('ttTodayDone', { time: last.end })")
+      && !appJs.text.includes("last.end.replace(':', 'h')")
       && stylesCss.text.includes('.grades-card.tt-card{border-inline-start-color:#0d9488}')
       && stylesCss.text.includes('html[data-theme="dark"] .grades-card.tt-card{border-inline-start-color:#2dd4bf}')
       && stylesCss.text.includes('.tt-title{white-space:nowrap'));
