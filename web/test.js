@@ -480,6 +480,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         && r.json.locations.find((l) => l.userId === mamanIdLoc).position.lat === 32.08));
     const locSelfReq = await req('/api/locations/request', { method: 'POST', token: adminToken, body: { userId: adminIdLoc } });
     check('localisation : on ne se demande pas sa propre position', locSelfReq.status === 403);
+    check('localisation : Deborah jamais invisible sur la carte (épingle non coupée en haut, sans position = pastille ?, Maman/אמא reconnue)',
+      appJs.text.includes('p.dy = Math.max(-40, Math.min(82, p.dy))')
+      && appJs.text.includes('top:clamp(90px,calc(50% + ${dy}px),calc(100% - 20px))')
+      && appJs.text.includes('loc-missing-chip')
+      && appJs.text.includes("isNamedUser(u, ['deborah','maman'], ['דבורה','אמא'])"));
     check('app.js : onglet Position FR/HE + partage GPS + carte',
       appJs.text.includes("tabLocation: 'Position'") && appJs.text.includes("tabLocation: 'מיקום'")
       && appJs.text.includes('navigator.geolocation.getCurrentPosition')
@@ -1800,7 +1805,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes(': me.id;')
       && appJs.text.includes('${showExamChildField ? `<div class="card form-section step-who">'));
     check('app.js : pour qui contrôles = Yair/Ella/Liroy, aucun pré-choisi admin',
-      appJs.text.includes("['yair','ella','liroy']") && appJs.text.includes("['yonathan','yonatan','jonathan','deborah']")
+      appJs.text.includes("['yair','ella','liroy']") && appJs.text.includes("['yonathan','yonatan','jonathan','deborah','papa','maman']")
       && appJs.text.includes('examErrChild')
       && !appJs.text.includes("childOptions.find((u) => u.id === me.id)?.id || childOptions[0]?.id"));
     check('app.js : chips matières sans Compétences de langue, Sport, Miftach Halev ni Patrimoine (dictionnaire conservé)',

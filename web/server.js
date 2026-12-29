@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-29-159';
+const APP_VERSION = '2026-12-29-160';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -194,7 +194,7 @@ function isNamedUser(u, latin, hebrew) {
   return names.some((n) => latin.includes(n)) || hebrew.includes(u.nameHe) || hebrew.includes(u.name);
 }
 const isFatherUser = (u) => isNamedUser(u, ['yonathan','yonatan','jonathan'], ['יונתן']);
-const isMotherUser = (u) => isNamedUser(u, ['deborah'], ['דבורה']);
+const isMotherUser = (u) => isNamedUser(u, ['deborah','maman'], ['דבורה','אמא']);
 const isChildViewer = (u) => isNamedUser(u, ['yair','ella','liroy'], ['יאיר','אלה','לירוי']);
 /* Genre hébreu (יונתן 2026-12-27 21:44) : garçons מטפל, filles מטפלת. */
 function defaultGender(u) {
@@ -332,8 +332,8 @@ function isParent(u) {
   if (!u) return false;
   if (isAdmin(u)) return true;
   const names = [u.username, u.name, u.nameFr].map(normName);
-  return names.some((n) => ['yonathan','yonatan','jonathan','deborah'].includes(n))
-    || ['יונתן','דבורה'].includes(u.nameHe) || ['יונתן','דבורה'].includes(u.name);
+  return names.some((n) => ['yonathan','yonatan','jonathan','deborah','papa','maman'].includes(n))
+    || ['יונתן','דבורה','אבא','אמא'].includes(u.nameHe) || ['יונתן','דבורה','אבא','אמא'].includes(u.name);
 }
 /* Visibilité (demande יונתן 2026-12-26 19:59, clarifiée 20:00) :
    les admins (Yonathan et Deborah, mis admins par יונתן) voient tout.
@@ -459,8 +459,8 @@ function schoolContactsForUser(users, me, lang) {
 function isExamChild(u) {
   if (!u) return false;
   const names = [u.username, u.name, u.nameFr].map(normName);
-  if (names.some((n) => ['yonathan','yonatan','jonathan','deborah'].includes(n))) return false;
-  if (['יונתן','דבורה'].includes(u.nameHe) || ['יונתן','דבורה'].includes(u.name)) return false;
+  if (names.some((n) => ['yonathan','yonatan','jonathan','deborah','papa','maman'].includes(n))) return false;
+  if (['יונתן','דבורה','אבא','אמא'].includes(u.nameHe) || ['יונתן','דבורה','אבא','אמא'].includes(u.name)) return false;
   return names.some((n) => ['yair','ella','liroy'].includes(n)) || ['יאיר','אלה','לירוי'].includes(u.nameHe) || ['יאיר','אלה','לירוי'].includes(u.name);
 }
 /* Localisation famille (יונתן 2026-12-27 19:08, élargie 19:19) :

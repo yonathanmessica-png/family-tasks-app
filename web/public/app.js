@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-29-159';
+const APP_VERSION = '2026-12-29-160';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -502,11 +502,11 @@ const sortFamily = (list) => [...list].sort((a, b) =>
 const isAdmin = () => me && me.role === 'admin';
 const isParent = () => { if (!me) return false; if (isAdmin()) return true;
   const names = [me.username, me.name, me.nameFr].map((n) => String(n || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
-  return names.some((n) => ['yonathan','yonatan','jonathan','deborah'].includes(n)) || ['יונתן','דבורה'].includes(me.nameHe); };
+  return names.some((n) => ['yonathan','yonatan','jonathan','deborah','papa','maman'].includes(n)) || ['יונתן','דבורה','אבא','אמא'].includes(me.nameHe); };
 /* Localisation famille : tout le monde voit tout le monde (Papa, Maman, Yair, Ella). */
 const isLocationChildUser = (u) => isNamedUser(u, ['yair','ella'], ['יאיר','אלה']);
 const isLocationParentUser = (u) => !!u && !isLocationChildUser(u)
-  && (u.role === 'admin' || isNamedUser(u, ['yonathan','yonatan','jonathan','deborah'], ['יונתן','דבורה']));
+  && (u.role === 'admin' || isNamedUser(u, ['yonathan','yonatan','jonathan','deborah','papa','maman'], ['יונתן','דבורה','אבא','אמא']));
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
@@ -551,7 +551,7 @@ function isNamedUser(u, latin, hebrew) {
   return names.some((n) => latin.includes(n)) || hebrew.includes(u.nameHe) || hebrew.includes(u.name);
 }
 const isFatherUser = (u) => isNamedUser(u, ['yonathan','yonatan','jonathan'], ['יונתן']);
-const isMotherUser = (u) => isNamedUser(u, ['deborah'], ['דבורה']);
+const isMotherUser = (u) => isNamedUser(u, ['deborah','maman'], ['דבורה','אמא']);
 const isChildViewer = () => isNamedUser(me, ['yair','ella','liroy'], ['יאיר','אלה','לירוי']);
 /* Genre hébreu (יונתן 2026-12-27 21:44) : garçons מטפל, filles מטפלת. */
 function defaultGender(u) {
@@ -1019,7 +1019,7 @@ function screenHeaderInfo() {
 function isExamChildUser(u) {
   if (!u) return false;
   const names = [u.username, u.name, u.nameFr].map(normKey);
-  if (names.some((n) => ['yonathan','yonatan','jonathan','deborah'].includes(n))) return false;
+  if (names.some((n) => ['yonathan','yonatan','jonathan','deborah','papa','maman'].includes(n))) return false;
   if (['יונתן','דבורה'].includes(u.nameHe) || ['יונתן','דבורה'].includes(u.name)) return false;
   /* יונתן 2026-12-27 21:38 : לירוי aussi dans le filtre מבחנים
      et dans « Pour qui ? », jamais les parents. */
@@ -2413,9 +2413,15 @@ function locNamesLabel(children) {
 function locMiniMap(children) {
   const points = children.map((u) => ({ u, pos: (locations.find((l) => l.userId === u.id) || {}).position }))
     .filter((x) => x.pos && Number.isFinite(x.pos.lat) && Number.isFinite(x.pos.lng));
+  /* Membre sans position partagée (bug Deborah 2026-12-29) : visible
+     sur la carte en pastille « ? », jamais invisible, sans fausse
+     épingle qui laisserait croire à un lieu. */
+  const missing = children.filter((u) => !points.some((x) => x.u.id === u.id));
+  const missingHtml = missing.length ? `<div class="loc-missing">${missing.map((u) =>
+    `<span class="loc-missing-chip" title="${esc(displayName(u))} · ${esc(t('locNotToday'))}">${avatar(u, true)}<span>${esc(displayName(u))} ?</span></span>`).join('')}</div>` : '';
   if (!points.length) {
     return `<div class="loc-minimap loc-minimap-nopos" role="img" aria-label="${esc(t('locationTitle'))}">
-      <span class="loc-minimap-empty">${icon('pin')}</span></div>`;
+      <span class="loc-minimap-empty">${icon('pin')}</span>${missingHtml}</div>`;
   }
   const lats = points.map((x) => x.pos.lat), lngs = points.map((x) => x.pos.lng);
   const centerLat = (Math.min(...lats) + Math.max(...lats)) / 2;
@@ -2480,7 +2486,7 @@ function locMiniMap(children) {
     }
     for (const p of projected) {
       p.dx = Math.max(-132, Math.min(132, p.dx));
-      p.dy = Math.max(-66, Math.min(82, p.dy));
+      p.dy = Math.max(-40, Math.min(82, p.dy)); // -40 max vers le haut : l'épingle (étiquette+visage, ~85px au-dessus de l'ancre) ne doit jamais être coupée par le bord haut de la carte (bug Deborah invisible quand les 4 sont au même endroit)
     }
     if (!moved) break;
   }
@@ -2490,7 +2496,7 @@ function locMiniMap(children) {
     const name = displayName(u);
     const mapUrl = `https://www.google.com/maps/search/?api=1&query=${pos.lat},${pos.lng}`;
     return `<a class="loc-pin" href="${mapUrl}" target="_blank" rel="noopener"
-      style="left:calc(50% + ${dx}px);top:calc(50% + ${dy}px);--pin:${locColor(u)}"
+      style="left:clamp(46px,calc(50% + ${dx}px),calc(100% - 46px));top:clamp(90px,calc(50% + ${dy}px),calc(100% - 20px));--pin:${locColor(u)}"
       aria-label="${esc(name)} · ${esc(t('locOpenMap'))}">
       <span class="loc-pin-label">${esc(name)}</span>
       <span class="loc-pin-dot">${avatar(u)}</span></a>`;
@@ -2499,7 +2505,7 @@ function locMiniMap(children) {
   return `<div class="loc-minimap" role="img" aria-label="${esc(t('locationTitle'))}">
     <iframe class="loc-gmap" src="${embedUrl}" title="Google Maps" loading="lazy"
       referrerpolicy="no-referrer-when-downgrade" tabindex="-1" aria-hidden="true"></iframe>
-    ${pins}
+    ${pins}${missingHtml}
   </div>`;
 }
 function locRequestFromText(requester) {
