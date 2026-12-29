@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-29-155';
+const APP_VERSION = '2026-12-29-156';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -81,6 +81,7 @@ async function loadDb() {
   seedYairMedicines(db);
   seedYonathanHapoalim(db);
   seedEllaMathsRetake(db);
+  seedWeddingPassportReminders(db);
   seedYairGrades(db);
   fixSeededBidiTitles(db);
   fixMilkyShopping(db);
@@ -2414,6 +2415,75 @@ function seedEllaMathsRetake(state, now = Date.now()) {
   return true;
 }
 
+/* Seed ponctuel demandé par יונתן le 2026-12-29 12:35 : déplacer
+   dans HomeFlow les rappels Muse du mariage de Déborah (fille de sa
+   cousine, il y va seul, 2027-01-20 09:00) et du passeport de לירוי
+   (payer l'agra en ligne au tarif réduit le 2027-03-11 09:32, puis
+   rendez-vous le 2027-03-18 11:48 à Bnei Brak rappelé le
+   2027-03-17 09:32). Tâches pour Yonathan seul, mêmes horaires de
+   rappel qu'avant. Idempotent : marqueur + déduplication titre/date. */
+const SEED_WEDDING_PASSPORT_KEY = 'deborah-wedding-liroy-passport-2027-v1';
+function seedWeddingPassportReminders(state, now = Date.now()) {
+  if (!state?.users?.length) return false;
+  state.tasks ||= []; state.seeds ||= {};
+  if (state.seeds[SEED_WEDDING_PASSPORT_KEY]) return false;
+  const yonathan = state.users.find((u) =>
+    ['yonathan', 'yonatan', 'jonathan'].includes(normName(u.username))
+    || ['yonathan', 'yonatan', 'jonathan'].includes(normName(u.name))
+    || ['yonathan', 'yonatan', 'jonathan'].includes(normName(u.nameFr))
+    || u.nameHe === 'יונתן');
+  if (!yonathan) return false;
+  const defs = [
+    {
+      fr: "Mariage de Déborah, fille de ma cousine, aujourd'hui (j'y vais seul)",
+      he: 'החתונה של דבורה, הבת של בת הדודה שלי, היום (אני הולך לבד)',
+      dueAt: jerusalemInstant(2027, 1, 20, 9, 0),
+      reminderSpecs: ['exact'],
+      reminders: null,
+    },
+    {
+      fr: "Payer l'agra du passeport de Liroy en ligne (tarif réduit)",
+      he: 'לשלם את אגרת הדרכון של לירוי באינטרנט (מחיר מופחת)',
+      dueAt: jerusalemInstant(2027, 3, 11, 9, 32),
+      reminderSpecs: ['exact'],
+      reminders: null,
+    },
+    {
+      fr: 'Rendez-vous passeport de Liroy à Bnei Brak, 168 rue Zeev Jabotinsky (préparer les documents)',
+      he: "תור לדרכון של לירוי בבני ברק, זאב ז'בוטינסקי 168 (להכין את המסמכים)",
+      dueAt: jerusalemInstant(2027, 3, 18, 11, 48),
+      reminderSpecs: [],
+      reminders: [
+        { kind: 'rappel-2027-03-17-matin', at: jerusalemInstant(2027, 3, 17, 9, 32), sent: false, attempts: 0, occurrenceDueAt: jerusalemInstant(2027, 3, 18, 11, 48) },
+      ],
+    },
+  ];
+  const created = [];
+  for (const def of defs) {
+    const exists = state.tasks.some((t) => t.dueAt === def.dueAt
+      && (t.assigneeIds || []).includes(yonathan.id)
+      && (t.title === def.fr || t.titles?.fr === def.fr || t.titles?.he === def.he));
+    if (exists) continue;
+    const task = {
+      id: uid(), title: def.fr, titleLang: 'fr',
+      titles: { fr: def.fr, he: def.he },
+      translationPending: [], translationStatus: { fr: 'ok', he: 'ok' },
+      manualTitles: { fr: true, he: true },
+      dueAt: def.dueAt, startAt: def.dueAt, recurrence: null,
+      reminderSpecs: [...def.reminderSpecs],
+      reminders: def.reminders || buildReminders(def.reminderSpecs, def.dueAt),
+      done: false, doneBy: null, claim: null,
+      assigneeIds: [yonathan.id],
+      createdBy: yonathan.id, createdAt: now,
+      seedKey: SEED_WEDDING_PASSPORT_KEY,
+    };
+    state.tasks.push(task); created.push(task.id);
+  }
+  state.seeds[SEED_WEDDING_PASSPORT_KEY] = { at: now, tasks: created };
+  console.log(`[seed] mariage Déborah + passeport לירוי : ${created.length} tâche(s) ajoutée(s).`);
+  return true;
+}
+
 /* Titres seedés : pas de mélange français/hébreu (demande יונתן
    2026-12-26). En français tout en français (Mikra, secrétariat,
    autorisation), en hébreu tout en hébreu. Corrige aussi l'ancienne
@@ -4033,4 +4103,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, timetablesForUser, timetableChildKey, TIMETABLES, schoolContactsForUser, SCHOOL_CONTACTS, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, seedEllaMathsRetake, SEED_ELLA_MATHS_RETAKE_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, normalizeShoppingQuantity, legacyShoppingQuantity, backfillShoppingQuantities, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
+module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, timetablesForUser, timetableChildKey, TIMETABLES, schoolContactsForUser, SCHOOL_CONTACTS, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, seedEllaMathsRetake, SEED_ELLA_MATHS_RETAKE_KEY, seedWeddingPassportReminders, SEED_WEDDING_PASSPORT_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, normalizeShoppingQuantity, legacyShoppingQuantity, backfillShoppingQuantities, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };

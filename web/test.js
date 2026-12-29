@@ -2482,6 +2482,36 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
             === '2026-12-29T12:30:00.000Z,2026-12-30T12:30:00.000Z,2026-12-31T12:30:00.000Z,2027-01-01T12:30:00.000Z,2027-01-03T12:30:00.000Z,2027-01-04T12:30:00.000Z',
           JSON.stringify(retake.reminders));
       }
+      {
+        const { seedWeddingPassportReminders, SEED_WEDDING_PASSPORT_KEY } = require('./server');
+        const wpState = { users: [
+          { id: 'u-yon', username: 'yonathan', name: 'Yonathan', nameFr: 'Yonathan', nameHe: 'יונתן' },
+        ], tasks: [] };
+        const wFirst = seedWeddingPassportReminders(wpState, Date.UTC(2026, 11, 29, 10, 35));
+        const wSecond = seedWeddingPassportReminders(wpState, Date.UTC(2026, 11, 29, 10, 36));
+        check('seed mariage Déborah + passeport לירוי : 3 tâches idempotentes, Yonathan seul',
+          wFirst === true && wSecond === false && wpState.tasks.length === 3
+          && !!wpState.seeds[SEED_WEDDING_PASSPORT_KEY]
+          && wpState.tasks.every((t) => t.assigneeIds.join(',') === 'u-yon' && t.createdBy === 'u-yon'),
+          JSON.stringify(wpState.tasks));
+        check('seed mariage Déborah : 20 janv. 2027 09:00 Jérusalem, rappel à l’heure, titres FR/HE sans mélange',
+          new Date(wpState.tasks[0].dueAt).toISOString() === '2027-01-20T07:00:00.000Z'
+          && wpState.tasks[0].reminders.map((r) => new Date(r.at).toISOString()).join(',')
+            === '2027-01-20T07:00:00.000Z'
+          && !/[\u0590-\u05FF]/.test(wpState.tasks[0].titles.fr)
+          && !/[A-Za-z]/.test(wpState.tasks[0].titles.he),
+          JSON.stringify(wpState.tasks[0]));
+        check('seed passeport לירוי : agra 11 mars 09:32, rendez-vous 18 mars 11:48 rappelé 17 mars 09:32 Jérusalem',
+          new Date(wpState.tasks[1].dueAt).toISOString() === '2027-03-11T07:32:00.000Z'
+          && wpState.tasks[1].reminders.map((r) => new Date(r.at).toISOString()).join(',')
+            === '2027-03-11T07:32:00.000Z'
+          && new Date(wpState.tasks[2].dueAt).toISOString() === '2027-03-18T09:48:00.000Z'
+          && wpState.tasks[2].reminders.map((r) => new Date(r.at).toISOString()).join(',')
+            === '2027-03-17T07:32:00.000Z'
+          && wpState.tasks[2].titles.fr.includes('168 rue Zeev Jabotinsky')
+          && wpState.tasks[2].titles.he.includes("זאב ז'בוטינסקי 168"),
+          JSON.stringify(wpState.tasks.slice(1)));
+      }
       const { fixSeededBidiTitles } = require('./server');
       const garbled = { tasks: [{ title: 'Devoirs de 5 : מקרא questions dans le cahier',
         titles: { fr: 'Devoirs de 5 : מקרא questions dans le cahier', he: 'שיעורי בית במקרא: 5 שאלות במחברת' } }] };
