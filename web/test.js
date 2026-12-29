@@ -1330,6 +1330,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       qtyAfterBad.json.items.find((i) => i.id === shop1.json.item.id)?.quantity === '3');
     const badAddQty = await req('/api/shopping', { method: 'POST', token: adminToken, body: { name: 'Test quantité', quantity: '2 paquets', store: 'other' } });
     check('courses quantité : ajout avec paquet refusé', badAddQty.status === 400);
+    /* Libellé court sans parenthèse (יונתן, 2026-12-29) : la règle
+       nombre 1-100 reste, seul « (1 à 100) » disparaît du champ. */
+    check('courses quantité : libellé sans parenthèse FR/HE, validation 1-100 gardée',
+      appJs.text.includes("shopQty: 'Quantité',")
+      && appJs.text.includes("shopQty: 'כמות',")
+      && !appJs.text.includes('Quantité (1 à 100)')
+      && !appJs.text.includes('כמות (1 עד 100)')
+      && appJs.text.includes('min="1" max="100"'));
     const clearByNormal = await req('/api/shopping/clear-checked', { method: 'POST', token: ellaShopToken, body: {} });
     check('courses : vider les achetés réservé admin', clearByNormal.status === 403);
     const delShopByOther = await req('/api/shopping/' + shop1.json.item.id, { method: 'DELETE', token: yairToken });

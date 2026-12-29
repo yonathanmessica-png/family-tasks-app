@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-29-153';
+const APP_VERSION = '2026-12-29-154';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -85,7 +85,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     examUpcomingBadge: '{n} dans les 7 jours',
     ttMine: 'Mon planning', ttOf: 'Planning de {name}', ttOfVowel: 'Planning d’{name}', ttTodayDone: 'Aujourd’hui fini à {time}', ttTodayLessons: '{n} cours aujourd’hui', ttNoSchoolToday: 'Pas d’école aujourd’hui', ttMissing: 'Vendredi à compléter', ttLesson: 'Cours {n}', ttUpcoming: 'À venir', zoneNotes: 'Notes', zonePlanning: 'Planning', zoneContacts: 'Contacts école', contactsSummary: '{n} contacts · appel ou mail en 1 tap', contactCall: 'Appeler {name}', contactMail: 'Écrire un mail', gradesMine: 'Mes notes', gradesOf: 'Notes de {name}', gradesSummary: '{n} notes · {m} matières', gradesCount: '{n} notes', gradesAverage: 'Moy. {n}', gradeUp: 'Progression par rapport à la note précédente', gradeDown: 'Régression par rapport à la note précédente', gradeSame: 'Même note que la précédente',
     shopPlaceholder: 'Qu’est-ce qui manque à la maison ? Ex. lait, œufs, pain…',
-    shopQty: 'Quantité (1 à 100)', shopQtyEx: '1', shopQtyInvalid: 'La quantité doit être un nombre de 1 à 100.',
+    shopQty: 'Quantité', shopQtyEx: '1', shopQtyInvalid: 'La quantité doit être un nombre de 1 à 100.',
     shopStore: 'Magasin', storeCarrefour: 'Carrefour', storeRami: 'Rami Levy', storeOther: 'Autre',
     shopCategory: 'Rayon', catAuto: 'Automatique',
     catDrinks: 'Boissons', catProduce: 'Fruits et légumes', catSnacks: 'Apéro / snacks',
@@ -267,7 +267,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     examUpcomingBadge: '{n} ב-7 הימים הקרובים',
     ttMine: 'המערכת שלי', ttOf: 'מ. שעות של {name}', ttTodayDone: 'היום מסתיים ב-{time}', ttTodayLessons: '{n} שיעורים היום', ttNoSchoolToday: 'אין בית ספר היום', ttMissing: 'יום שישי להשלמה', ttLesson: 'שיעור {n}', ttUpcoming: 'בהמשך', zoneNotes: 'ציונים', zonePlanning: 'מ. שעות', zoneContacts: 'אנשי קשר', contactsSummary: '{n} אנשי קשר · חיוג או מייל בלחיצה אחת', contactCall: 'להתקשר ל{name}', contactMail: 'לשלוח מייל', gradesMine: 'הציונים שלי', gradesOf: 'ציונים של {name}', gradesSummary: '{n} ציונים · {m} מקצועות', gradesCount: '{n} ציונים', gradesAverage: 'ממוצע {n}', gradeUp: 'שיפור לעומת הציון הקודם', gradeDown: 'ירידה לעומת הציון הקודם', gradeSame: 'אותו ציון כמו הקודם',
     shopPlaceholder: 'מה חסר בבית? לדוגמה חלב, ביצים, לחם…',
-    shopQty: 'כמות (1 עד 100)', shopQtyEx: '1', shopQtyInvalid: 'הכמות חייבת להיות מספר מ־1 עד 100.',
+    shopQty: 'כמות', shopQtyEx: '1', shopQtyInvalid: 'הכמות חייבת להיות מספר מ־1 עד 100.',
     shopStore: 'חנות', storeCarrefour: 'קרפור', storeRami: 'רמי לוי', storeOther: 'אחר',
     shopCategory: 'מחלקה', catAuto: 'אוטומטי',
     catDrinks: 'שתייה', catProduce: 'פירות וירקות', catSnacks: 'חטיפים',
