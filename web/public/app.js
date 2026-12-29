@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-29-150';
+const APP_VERSION = '2026-12-29-151';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -1968,12 +1968,6 @@ function gradesHtml() {
     byChild.get(g.childId).push(g);
   }
   const open = schoolZoneOpen === 'notes';
-  const summaries = [...byChild.entries()].map(([childId, list]) => {
-    const child = userById(childId);
-    const subjects = new Set(list.map((g) => g.subject));
-    const sum = t('gradesSummary', { n: list.length, m: subjects.size });
-    return childId === me.id ? sum : `${child ? displayName(child) : ''} · ${sum}`;
-  }).join(' · ');
   const body = [...byChild.entries()].map(([childId, list]) => {
     const child = userById(childId);
     const childOpen = gradeChildOpen === childId;
@@ -2015,7 +2009,7 @@ function gradesHtml() {
     </div>`;
   }).join('');
   return `<section class="grades-card zone-card">
-    ${zoneHeaderHtml('notes', 'chart', t('zoneNotes'), summaries, open, 'zone-chevron-notes')}
+    ${zoneHeaderHtml('notes', 'chart', t('zoneNotes'), '', open, 'zone-chevron-notes')}
     ${open ? `<div class="zone-body">${body}</div>` : ''}
   </section>`;
 }
