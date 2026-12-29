@@ -2114,6 +2114,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('notes : seed idempotent, toujours 27 sans doublon',
       adminGradesAgain.json.grades.length === 27
       && new Set(adminGradesAgain.json.grades.map((g) => g.id)).size === 27);
+    check('notes : sous-collapse par enfant avec notes seulement, Ella/Liroy sans notes masqués', appJs.text.includes('data-grade-child') && appJs.text.includes('gradeChildOpen') && appJs.text.includes("t('gradesOf'") && appJs.text.includes("t('gradesMine')"));
     check('app.js : notes en collapse dans Contrôles, aucun onglet notes, FR/HE',
       appJs.text.includes('gradesHtml()') && appJs.text.includes('data-school-zone')
       && appJs.text.includes('data-grade-subject')

@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-29-149';
+const APP_VERSION = '2026-12-29-150';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -1921,6 +1921,7 @@ function examSectionHtml(label, list) {
    de l'enfant lui-même ou, pour les admins, celles de la famille. */
 let schoolZoneOpen = null; // École 3 zones (2026-12-29) : une seule zone ouverte à la fois
 let gradeSubjectOpen = null;
+let gradeChildOpen = null; // sous-collapse par enfant, seulement ceux qui ont des notes (2026-12-29)
 /* Couleurs des notes (יונתן 2026-12-28 01:09) : vert dès 80,
    orange de 60 à 79, rouge en dessous de 60. */
 function gradeTone(grade) {
@@ -1974,12 +1975,15 @@ function gradesHtml() {
     return childId === me.id ? sum : `${child ? displayName(child) : ''} · ${sum}`;
   }).join(' · ');
   const body = [...byChild.entries()].map(([childId, list]) => {
+    const child = userById(childId);
+    const childOpen = gradeChildOpen === childId;
     const subjects = new Map();
     for (const g of [...list].sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.grade - a.grade)) {
       if (!subjects.has(g.subject)) subjects.set(g.subject, []);
       subjects.get(g.subject).push(g);
     }
-    return [...subjects.entries()].map(([subject, rows]) => {
+    const childTitle = childId === me.id ? t('gradesMine') : t('gradesOf', { name: child ? displayName(child) : '' });
+    const subjectHtml = [...subjects.entries()].map(([subject, rows]) => {
         const key = childId + '|' + subject;
         const subjectOpen = gradeSubjectOpen === key;
         const average = gradeAverage(rows);
@@ -1998,10 +2002,21 @@ function gradesHtml() {
           }).join('')}</div>` : ''}
         </div>`;
       }).join('');
+    return `<div class="tt-inner grades-child">
+      <button type="button" class="grades-toggle grades-child-toggle" data-grade-child="${esc(childId)}" aria-expanded="${childOpen}">
+        ${child ? avatar(child, true) : ''}
+        <span class="tt-heading">
+          <span class="tt-title">${esc(childTitle)}</span>
+          <span class="tt-summary">${esc(t('gradesSummary', { n: list.length, m: subjects.size }))}</span>
+        </span>
+        <span class="task-past-chevron zone-chevron-notes ${childOpen ? 'open' : ''}" aria-hidden="true">⌄</span>
+      </button>
+      ${childOpen ? `<div class="grades-subjects">${subjectHtml}</div>` : ''}
+    </div>`;
   }).join('');
   return `<section class="grades-card zone-card">
     ${zoneHeaderHtml('notes', 'chart', t('zoneNotes'), summaries, open, 'zone-chevron-notes')}
-    ${open ? `<div class="grades-subjects">${body}</div>` : ''}
+    ${open ? `<div class="zone-body">${body}</div>` : ''}
   </section>`;
 }
 
@@ -2143,6 +2158,10 @@ function renderExams() {
   el.querySelectorAll('[data-tt-day]').forEach((b) => b.addEventListener('click', () => {
     const [childId, day] = b.dataset.ttDay.split('|');
     ttDay[childId] = Number(day);
+    renderExams();
+  }));
+  el.querySelectorAll('[data-grade-child]').forEach((b) => b.addEventListener('click', () => {
+    gradeChildOpen = gradeChildOpen === b.dataset.gradeChild ? null : b.dataset.gradeChild;
     renderExams();
   }));
   el.querySelectorAll('[data-grade-subject]').forEach((b) => b.addEventListener('click', () => {
