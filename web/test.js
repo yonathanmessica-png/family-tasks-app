@@ -2065,8 +2065,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         && c.mailBody.includes('תודה רבה מראש')),
       JSON.stringify(adminContacts.json.contacts));
     const yairContacts = await req('/api/school-contacts', { token: yairToken });
-    check('contacts école : Yair voit ענת + Gmail Shamir seulement',
-      yairContacts.json.contacts.length === 2
+    check('contacts école : Yair voit ענת seulement, Gmail Shamir admins seulement',
+      yairContacts.json.contacts.length === 1
+      && !JSON.stringify(yairContacts.json).includes('dismiss@shamir.school')
       && yairContacts.json.contacts.every((c) => c.key === 'yair')
       && !JSON.stringify(yairContacts.json).includes('542445471')
       && !JSON.stringify(yairContacts.json).includes('505727504'));

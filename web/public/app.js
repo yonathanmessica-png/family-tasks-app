@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-29-146';
+const APP_VERSION = '2026-12-29-147';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -2089,7 +2089,7 @@ function contactsHtml() {
         <span class="tt-title" dir="auto">${bidiText(c.name)}</span>
         <span class="tt-summary" dir="auto">${bidiText(c.role)}</span>
       </span>
-      <span class="contact-number" dir="ltr">${esc(c.type === 'email' ? c.email : c.phoneDisplay)}</span>
+      ${c.type === 'email' ? '' : `<span class="contact-number" dir="ltr">${esc(c.phoneDisplay)}</span>`}
       ${action}
     </div>`;
   }).join('');

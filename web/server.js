@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-29-146';
+const APP_VERSION = '2026-12-29-147';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -432,13 +432,13 @@ const SCHOOL_CONTACTS = [
   { key:'ella', type:'phone', name:{fr:'Raz',he:'רז'}, role:{fr:"Enseignante d'Ella",he:'מורה של אלה'}, phone:'+972542445471', phoneDisplay:'054-244-5471' },
   { key:'liroy', type:'phone', name:{fr:'Meitar',he:'מיתר'}, role:{fr:'Enseignante de Liroy',he:'מורה של לירוי'}, phone:'+972505727504', phoneDisplay:'050-572-7504' },
   { key:'liroy', type:'phone', name:{fr:'Rotem',he:'רותם'}, role:{fr:'Périscolaire de Liroy',he:'צהרון של לירוי'}, phone:'+972546644698', phoneDisplay:'054-664-4698' },
-  { key:'yair', type:'email', name:{fr:'Autorisation de sortie · Shamir',he:'אישור שחרור · שמיר'}, role:{fr:'Mail pour autoriser Yair à sortir',he:'מייל לשחרור יאיר מבית הספר'}, email:'dismiss@shamir.school',
+  { key:'yair', type:'email', adminOnly:true, name:{fr:'Autorisation de sortie · Shamir',he:'אישור שחרור · שמיר'}, role:{fr:'Mail pour autoriser Yair à sortir',he:'מייל לשחרור יאיר מבית הספר'}, email:'dismiss@shamir.school',
     mailSubject:'אישור שחרור מבית הספר – יאיר',
     mailBody:'שלום רב,\n\nאני אבא של יאיר. אני מאשר לבני יאיר לצאת מבית הספר עכשיו.\nאודה לכם אם תשחררו אותו בהקדם.\n\nתודה רבה מראש,\nיונתן' },
 ];
 function schoolContactsForUser(users, me, lang) {
   const myKey = timetableChildKey(me);
-  return SCHOOL_CONTACTS.filter((c) => isAdmin(me) || c.key === myKey).map((c) => {
+  return SCHOOL_CONTACTS.filter((c) => isAdmin(me) || (!c.adminOnly && c.key === myKey)).map((c) => {
     const child = (users || []).find((u) => timetableChildKey(u) === c.key);
     if (!child) return null;
     const l = normLang(lang);
