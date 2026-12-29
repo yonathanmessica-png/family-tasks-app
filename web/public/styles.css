@@ -881,6 +881,7 @@ html[data-theme="dark"] .tt-main small,html[data-theme="dark"] .tt-missing{color
 .contact-action-phone{background:#16a34a;color:#fff}
 .contact-action-phone:active{background:#12805c}
 .contact-action-gmail{background:#fff;border:1px solid #dadce0;border-radius:14px}
+.contact-action-gmail svg{width:30px;height:23px}
 html[data-theme="dark"] .zone-body,html[data-theme="dark"] .tt-inner + .tt-inner,
 html[data-theme="dark"] .contact-row + .contact-row{border-color:#2c2c2e}
 html[data-theme="dark"] .grades-card.contacts-card{border-inline-start-color:#a78bfa}

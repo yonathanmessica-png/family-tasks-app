@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-29-144';
+const APP_VERSION = '2026-12-29-145';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -527,7 +527,7 @@ const ICONS = {
   gmap: '<img class="loc-app-icon" src="https://www.gstatic.com/images/branding/productlogos/maps_2025/v1/web-96dp/logo_maps_2025_color_2x_web_96dp.png" alt="" aria-hidden="true" loading="lazy" referrerpolicy="no-referrer">',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12.5 5 5 10-11"/></svg>',
   phone: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>',
-  gmail: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="M2.5 5.5v13h3.6V9.2L2.5 6.4z"/><path fill="#34a853" d="M21.5 5.5v13h-3.6V9.2l3.6-2.8z"/><path fill="#ea4335" d="M2.5 6.4 12 13l9.5-6.6V5.2c0-.4-.3-.7-.7-.7H3.2c-.4 0-.7.3-.7.7z"/><path fill="#fbbc04" d="M17.9 9.2 21.5 6.4v-.9l-3.6 2.6z"/><path fill="#ea4335" d="M6.1 9.2 2.5 6.4v-.9l3.6 2.6z"/></svg>',
+  gmail: '<svg viewBox="0 0 48 36" aria-hidden="true"><path fill="#4285f4" d="M9 36V14.2L0 7.5V33c0 1.7 1.3 3 3 3z"/><path fill="#34a853" d="M39 36h6c1.7 0 3-1.3 3-3V7.5l-9 6.7z"/><path fill="#fbbc04" d="M39 14.2V7.6l4.5-3.4c2-1.5 4.5-.1 4.5 2.4v.9z"/><path fill="#ea4335" d="M9 14.2V7.6L24 18.8 39 7.6v6.6L24 25.4z"/><path fill="#c5221f" d="M0 7.5l9 6.7V7.6L4.5 4.2C2.5 2.7 0 4.1 0 6.6z"/></svg>',
 };
 const icon = (name) => ICONS[name] || '';
 const emptyArt = `<svg class="art" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="#fffbe0"/><path d="M30 52 60 28l30 24" fill="none" stroke="#fd0000" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 72 60 48l30 24" fill="none" stroke="#fee400" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 92 60 68l30 24" fill="none" stroke="#00e147" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -1953,7 +1953,7 @@ function zoneHeaderHtml(zone, iconName, title, summary, open, chevronCls) {
   return `<button type="button" class="grades-toggle zone-toggle" data-school-zone="${zone}" aria-expanded="${open}">
     <span class="zone-icon zone-icon-${zone}" aria-hidden="true">${icon(iconName)}</span>
     <span class="tt-heading"><span class="tt-title">${esc(title)}</span>
-    <span class="tt-summary">${esc(summary)}</span></span>
+    ${summary ? `<span class="tt-summary">${esc(summary)}</span>` : ''}</span>
     <span class="task-past-chevron ${chevronCls || ''} ${open ? 'open' : ''}" aria-hidden="true">⌄</span>
   </button>`;
 }
@@ -2028,22 +2028,11 @@ function ttSummary(tt) {
   if (last.end) return t('ttTodayDone', { time: last.end.replace(':', 'h') });
   return t('ttTodayLessons', { n: today.length });
 }
-function ttShortSummary(tt) {
-  const today = tt.days[String(ttTodayIndex())];
-  if (new Date().getDay() === 6 || !today || !today.length) return t('ttNoSchoolToday');
-  const last = today[today.length - 1];
-  if (last.end) return lang === 'he' ? last.end : last.end.replace(':', 'h');
-  return t('ttTodayLessons', { n: today.length });
-}
 function timetablesHtml() {
   const visible = examFilterUserId ? timetables.filter((x) => x.childId === examFilterUserId) : timetables;
   if (!visible.length) return '';
   const dayNames = t('weekdaysLong');
   const open = schoolZoneOpen === 'planning';
-  const summary = visible.map((tt) => {
-    const child = userById(tt.childId);
-    return `${child ? displayName(child) : ''} ${ttShortSummary(tt)}`;
-  }).join(' · ');
   const inner = visible.map((tt) => {
     const child = userById(tt.childId);
     const ttIsOpen = ttOpen === tt.childId;
@@ -2073,7 +2062,7 @@ function timetablesHtml() {
     </div>`;
   }).join('');
   return `<section class="grades-card tt-card zone-card">
-    ${zoneHeaderHtml('planning', 'cal', t('zonePlanning'), summary, open, 'tt-chevron')}
+    ${zoneHeaderHtml('planning', 'cal', t('zonePlanning'), '', open, 'tt-chevron')}
     ${open ? `<div class="zone-body">${inner}</div>` : ''}
   </section>`;
 }

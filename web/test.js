@@ -2084,6 +2084,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes('href="tel:') && appJs.text.includes('href="mailto:')
       && appJs.text.includes("icon('phone')") && appJs.text.includes("icon('gmail')")
       && appJs.text.includes('#4285f4') && appJs.text.includes('#ea4335')
+      && appJs.text.includes('viewBox="0 0 48 36"') && appJs.text.includes('#c5221f') && appJs.text.includes('#fbbc04') && appJs.text.includes('#34a853')
+      && !appJs.text.includes('ttShortSummary')
+      && appJs.text.includes("zoneHeaderHtml('planning', 'cal', t('zonePlanning'), '', open")
       && stylesCss.text.includes('.grades-card.contacts-card{border-inline-start-color:#8b5cf6}')
       && stylesCss.text.includes('.contact-action-phone{background:#16a34a')
       && stylesCss.text.includes('html[data-theme="dark"] .grades-card.contacts-card'));
