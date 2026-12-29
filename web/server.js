@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-29-152';
+const APP_VERSION = '2026-12-29-153';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -975,6 +975,11 @@ const PRODUCT_PHOTO_DICT = [
   [/קולה|coca|cola/, 'https://images.openfoodfacts.org/images/products/729/000/028/4316/front_he.16.400.jpg'],
   [/טחינה|tahini/, 'https://images.openfoodfacts.org/images/products/729/607/353/0381/front_he.3.400.jpg'],
   [/ציפס|chips/, 'https://m.pricez.co.il/ProductPictures/7290008753111.jpg'],
+  /* Cahier école (יונתן, 2026-12-29) : חוברת חצי חלקה A4 ajoutée
+     sans photo. מחברת חכמה A4 חצי/חצי vendue en Israël
+     (toysandpop.co.il), fond blanc vérifié pixel par pixel
+     (100 % bords blancs, 4 coins blancs). */
+  [/חוברת|מחברת|\bcahier\b|notebook/, 'https://cdn.cashcow.co.il/images/5e1b229a-256d-4ee7-aae9-d8c8f0e32dec.png'],
 ];
 /* Basiques garantis fond blanc, par entrée catalogue exacte (יונתן
    2026-12-27 17:03 : le lait ajouté n'avait pas de photo). Cause :

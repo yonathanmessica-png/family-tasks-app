@@ -1553,6 +1553,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('courses photos audit liste actuelle : chaque article actuel a une photo https après backfill',
       currentListAudit.shopping.every((i) => /^https:\/\//.test(i.imageUrl || '')),
       currentListAudit.shopping.map((i) => i.name + '=' + i.imageUrl).join(' | '));
+    const notebookAudit = { shopping: [{ name: 'חוברת חצי חלקה a4', store: 'other', imageUrl: null }] };
+    backfillShoppingPhotos(notebookAudit);
+    check('courses cahier חוברת חצי חלקה A4 : photo cahier israélien fond blanc FR=HE + backfill article existant',
+      dictionaryProductPhoto({ name: 'חוברת חצי חלקה a4' }) === dictionaryProductPhoto({ name: 'cahier' })
+      && dictionaryProductPhoto({ name: 'מחברת' }) === dictionaryProductPhoto({ name: 'cahier' })
+      && notebookAudit.shopping[0].imageUrl === dictionaryProductPhoto({ name: 'cahier' })
+      && notebookAudit.shopping[0].imageUrl.includes('cdn.cashcow.co.il'));
     check('courses photos garanties restaurées Israël FR=HE, non trouvées expliquées sans garantie étrangère',
       [['ketchup', 'קטשופ'], ['confiture', 'ריבה'], ['papier toilette', 'נייר טואלט'],
         ['essuie-tout', 'מגבות נייר'], ['shampoing', 'שמפו'], ['gel douche', 'ג׳ל רחצה'],
