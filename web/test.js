@@ -1568,6 +1568,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && dictionaryProductPhoto({ name: 'מחברת' }) === dictionaryProductPhoto({ name: 'cahier' })
       && notebookAudit.shopping[0].imageUrl === dictionaryProductPhoto({ name: 'cahier' })
       && notebookAudit.shopping[0].imageUrl.includes('cdn.cashcow.co.il'));
+    const whiteCheeseAudit = { shopping: [{ name: 'גבינה לבנה', store: 'rami', imageUrl: null }] };
+    backfillShoppingPhotos(whiteCheeseAudit);
+    check('courses גבינה לבנה : photo pot תנובה israélien fond blanc FR=HE + backfill article existant, fromage générique inchangé',
+      dictionaryProductPhoto({ name: 'גבינה לבנה' }) === dictionaryProductPhoto({ name: 'fromage blanc' })
+      && dictionaryProductPhoto({ name: 'גבינה לבנה' }).includes('7290000048185')
+      && dictionaryProductPhoto({ name: 'fromage' }) !== dictionaryProductPhoto({ name: 'fromage blanc' })
+      && whiteCheeseAudit.shopping[0].imageUrl === dictionaryProductPhoto({ name: 'גבינה לבנה' }));
     check('courses photos garanties restaurées Israël FR=HE, non trouvées expliquées sans garantie étrangère',
       [['ketchup', 'קטשופ'], ['confiture', 'ריבה'], ['papier toilette', 'נייר טואלט'],
         ['essuie-tout', 'מגבות נייר'], ['shampoing', 'שמפו'], ['gel douche', 'ג׳ל רחצה'],

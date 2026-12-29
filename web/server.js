@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-29-157';
+const APP_VERSION = '2026-12-29-158';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -1003,6 +1003,13 @@ const PRODUCT_PHOTO_BY_CATALOG = {
   'œufs': 'https://m.pricez.co.il/ProductPictures/7290000604022.jpg',
   pain: 'https://m.pricez.co.il/ProductPictures/7290000379104.jpg',
   fromage: 'https://m.pricez.co.il/ProductPictures/7290102394821.jpg',
+  /* גבינה לבנה ajoutée par Ella sans photo (יונתן, 2026-12-29) :
+     גבינה לבנה תנובה 5% 250 גרם vendue en Israël (code-barres
+     7290000048185), fond blanc vérifié pixel par pixel
+     (100 % bords blancs, 4 coins blancs). Par catalogue exact :
+     « fromage » générique garde son packshot, « fromage blanc »
+     reçoit le pot גבינה לבנה, FR = HE. */
+  'fromage blanc': 'https://m.pricez.co.il/ProductPictures/7290000048185.jpg',
   yaourt: 'https://m.pricez.co.il/ProductPictures/7290110558284.jpg',
   beurre: 'https://m.pricez.co.il/ProductPictures/7290116932033.jpg',
   tomate: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/89/Tomato_je.jpg/960px-Tomato_je.jpg',
