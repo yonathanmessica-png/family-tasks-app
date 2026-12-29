@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-29-151';
+const APP_VERSION = '2026-12-29-152';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -496,7 +496,7 @@ const STR = {
     reminderTitle: 'HomeFlow',
     doneTitle: 'Tâche faite, bravo !', testTitle: 'HomeFlow — test',
     testBody: 'Parfait, les notifications marchent sur cet appareil.',
-    shoppingFields: 'Écris ce qui manque à la maison.', shoppingNotFound: 'Article introuvable.',
+    shoppingFields: 'Écris ce qui manque à la maison.', shoppingNotFound: 'Article introuvable.', shoppingQtyInvalid: 'La quantité doit être un nombre de 1 à 100.',
     shoppingAddedTitle: 'HomeFlow — Courses',
     shoppingAddedBody: (name, item, store) => `${name} a ajouté : ${item} — ${store}`,
     storeNames: { carrefour: 'Carrefour', rami: 'Rami Levy', other: 'Autre magasin' },
@@ -555,7 +555,7 @@ const STR = {
     reminderTitle: 'HomeFlow',
     doneTitle: 'המשימה בוצעה, כל הכבוד!', testTitle: 'HomeFlow — בדיקה',
     testBody: 'מעולה, ההתראות עובדות במכשיר הזה.',
-    shoppingFields: 'כתוב מה חסר בבית.', shoppingNotFound: 'המוצר לא נמצא.',
+    shoppingFields: 'כתוב מה חסר בבית.', shoppingNotFound: 'המוצר לא נמצא.', shoppingQtyInvalid: 'הכמות חייבת להיות מספר מ־1 עד 100.',
     shoppingAddedTitle: 'HomeFlow — קניות',
     shoppingAddedBody: (name, item, store, actor) => `${name} ${heVerb(actor, 'הוסיף', 'הוסיפה')}: ${item} — ${store}`,
     storeNames: { carrefour: 'קרפור', rami: 'רמי לוי', other: 'חנות אחרת' },
@@ -1572,10 +1572,36 @@ function translateShoppingQuantity(quantity, lang) {
   }
   return text.replace(/\s+/g, ' ').trim();
 }
+/* Quantité nombre seulement 1-100, sans unité/paquet (יונתן 2026-12-29).
+   Les anciennes quantités texte (« 1 boite », « 2 חבילות ») sont
+   converties en simple nombre à la lecture de la liste. */
+function normalizeShoppingQuantity(value, allowEmpty = false) {
+  if (value === undefined || value === null || String(value).trim() === '') return allowEmpty ? '' : null;
+  const text = String(value).trim();
+  if (!/^\d{1,3}$/.test(text)) return null;
+  const n = Number(text);
+  return n >= 1 && n <= 100 ? String(n) : null;
+}
+function legacyShoppingQuantity(value) {
+  const text = String(value || '').trim();
+  if (!text) return '';
+  const digit = text.match(/\d+/);
+  if (digit) return String(Math.min(100, Math.max(1, Number(digit[0]))));
+  if (/^(un|une|אחד|אחת)\b/i.test(text) || /(אחד|אחת)$/.test(text)) return '1';
+  return '';
+}
+function backfillShoppingQuantities(database) {
+  let changed = 0;
+  for (const item of database.shopping || []) {
+    const next = legacyShoppingQuantity(item.quantity);
+    if ((item.quantity || '') !== next) { item.quantity = next; changed++; }
+  }
+  return changed;
+}
 function shoppingForUser(item, lang) {
   const names = item.names || { fr: item.name, he: item.name };
   return { ...item, ramiCategory: ramiCategoryForItem(item), name: names[normLang(lang)] || item.name, nameOriginal: item.name, names,
-    quantity: translateShoppingQuantity(item.quantity, lang), quantityOriginal: item.quantity || '',
+    quantity: legacyShoppingQuantity(item.quantity), quantityOriginal: legacyShoppingQuantity(item.quantity),
     imageUrl: validProductImageUrl(item.imageUrl) };
 }
 function sortShopping(items) {
@@ -3575,13 +3601,16 @@ async function api(req, res, url) {
   if (p === '/api/shopping' && method === 'GET') {
     const photoBackfill = backfillShoppingPhotos(db);
     const namesBackfill = backfillShoppingCatalogNames(db) + repairWrittenLanguage(db);
-    if (clearShoppingOnFriday() || photoBackfill || namesBackfill) await saveDb();
+    const qtyBackfill = backfillShoppingQuantities(db);
+    if (clearShoppingOnFriday() || photoBackfill || namesBackfill || qtyBackfill) await saveDb();
     backfillMissingShoppingPhotosAsync();
     return sendJson(res, 200, { items: sortShopping(db.shopping).map((i) => shoppingForUser(i, lang)) });
   }
   if (p === '/api/shopping' && method === 'POST') {
     const name = String(body.name || '').trim().slice(0, 120);
     if (!name) return errJson(res, 400, lang, 'shoppingFields');
+    const quantity = normalizeShoppingQuantity(body.quantity, true);
+    if (quantity === null) return errJson(res, 400, lang, 'shoppingQtyInvalid');
     const store = SHOP_STORES.includes(body.store) ? body.store : 'other';
     const nameLang = detectTextLang(name, me.language);
     const catalogNames = catalogExactNames({ name });
@@ -3592,7 +3621,7 @@ async function api(req, res, url) {
     const item = {
       id: uid(), name, nameLang, names: localized.titles,
       translationPending: localized.pending,
-      quantity: String(body.quantity || '').trim().slice(0, 40),
+      quantity,
       store, category: categories.category, ramiCategory: categories.ramiCategory,
       addedBy: me.id, createdAt: Date.now(),
       bought: false, boughtBy: null, boughtAt: null,
@@ -3609,7 +3638,7 @@ async function api(req, res, url) {
       await pushToUsers(adminIds, (recipient) => {
         const l = normLang(recipient?.language);
         const shown = (item.names && item.names[l]) || item.name;
-        const label = item.quantity ? `${shown} (${translateShoppingQuantity(item.quantity, l)})` : shown;
+        const label = item.quantity ? `${shown} (${item.quantity})` : shown;
         return { title: t(l, 'shoppingAddedTitle'),
           body: STR[l].shoppingAddedBody(displayName(me, l, recipient), label, STR[l].storeNames[item.store] || item.store, me),
           url: '/', tag: 'courses-' + item.id };
@@ -3648,12 +3677,17 @@ async function api(req, res, url) {
   if (shopMatch && method === 'PATCH') {
     const item = db.shopping.find((x) => x.id === shopMatch[1]);
     if (!item) return errJson(res, 404, lang, 'shoppingNotFound');
+    const nextQuantity = body.quantity === undefined ? undefined : normalizeShoppingQuantity(body.quantity);
+    if (nextQuantity === null) return errJson(res, 400, lang, 'shoppingQtyInvalid');
     if (typeof body.bought === 'boolean') {
       item.bought = body.bought;
       item.boughtBy = body.bought ? me.id : null;
       item.boughtAt = body.bought ? Date.now() : null;
     }
-    if (typeof body.quantity === 'string' && (isAdmin(me) || item.addedBy === me.id)) item.quantity = body.quantity.trim().slice(0, 40);
+    /* Quantité modifiable par toute la famille (יונתן 2026-12-29) :
+       nombre seulement 1-100, sans paquet/unité, produit inchangé.
+       Suppression reste admin/créateur. */
+    if (nextQuantity !== undefined) item.quantity = nextQuantity;
     if (SHOP_STORES.includes(body.store) && (isAdmin(me) || item.addedBy === me.id) && body.store !== item.store) {
       item.store = body.store;
       item.imageUrl = await findProductPhoto(item).catch(() => null);
@@ -3994,4 +4028,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, timetablesForUser, timetableChildKey, TIMETABLES, schoolContactsForUser, SCHOOL_CONTACTS, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, seedEllaMathsRetake, SEED_ELLA_MATHS_RETAKE_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
+module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, timetablesForUser, timetableChildKey, TIMETABLES, schoolContactsForUser, SCHOOL_CONTACTS, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, seedEllaMathsRetake, SEED_ELLA_MATHS_RETAKE_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, normalizeShoppingQuantity, legacyShoppingQuantity, backfillShoppingQuantities, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };

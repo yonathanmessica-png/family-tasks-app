@@ -1280,7 +1280,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
        rayons dans l'ordre de יונתן, coche acheté, droits --- */
     const ellaShopLogin = await req("/api/login", { method: "POST", body: { username: "ella", password: "secret3" } });
     const ellaShopToken = ellaShopLogin.json.token;
-    const shop1 = await req('/api/shopping', { method: 'POST', token: ellaShopToken, body: { name: 'Lait', quantity: '4 litres', store: 'rami' } });
+    const shop1 = await req('/api/shopping', { method: 'POST', token: ellaShopToken, body: { name: 'Lait', quantity: '4', store: 'rami' } });
     check('courses : Ella (normal) peut ajouter, lait = rayon dairy (dernier)',
       shop1.status === 201 && shop1.json.item.category === 'dairy' && shop1.json.item.store === 'rami'
       && shop1.json.item.addedBy === ellaId, JSON.stringify(shop1.json.item));
@@ -1312,6 +1312,24 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const shopUnbought = await req('/api/shopping/' + shop2.json.item.id, { method: 'PATCH', token: adminToken, body: { bought: false } });
     check('courses : décocher', shopUnbought.status === 200 && shopUnbought.json.item.bought === false && shopUnbought.json.item.boughtBy === null);
     await req('/api/shopping/' + shop2.json.item.id, { method: 'PATCH', token: adminToken, body: { bought: true } });
+    const qtyEditByOther = await req('/api/shopping/' + shop1.json.item.id, { method: 'PATCH', token: yairToken, body: { quantity: '2' } });
+    check('courses quantité : autre membre de la famille peut modifier la quantité (produit inchangé)',
+      qtyEditByOther.status === 200 && qtyEditByOther.json.item.quantity === '2'
+      && qtyEditByOther.json.item.names.fr === 'Lait', JSON.stringify(qtyEditByOther.json.item));
+    const qtyEditHe = await req('/api/shopping/' + shop1.json.item.id, { method: 'PATCH', token: ellaShopToken, body: { quantity: '3' } });
+    const qtySeenFr = await req('/api/shopping', { token: adminToken });
+    check('courses quantité : nombre seul relu pareil en français et en hébreu',
+      qtyEditHe.status === 200 && qtySeenFr.json.items.find((i) => i.id === shop1.json.item.id)?.quantity === '3',
+      JSON.stringify(qtySeenFr.json.items.find((i) => i.id === shop1.json.item.id)));
+    for (const badQty of ['', '0', '101', '2 paquets', '1.5']) {
+      const bad = await req('/api/shopping/' + shop1.json.item.id, { method: 'PATCH', token: adminToken, body: { quantity: badQty } });
+      check('courses quantité : refusée si pas nombre 1-100 (' + JSON.stringify(badQty) + ')', bad.status === 400);
+    }
+    const qtyAfterBad = await req('/api/shopping', { token: adminToken });
+    check('courses quantité : inchangée après refus',
+      qtyAfterBad.json.items.find((i) => i.id === shop1.json.item.id)?.quantity === '3');
+    const badAddQty = await req('/api/shopping', { method: 'POST', token: adminToken, body: { name: 'Test quantité', quantity: '2 paquets', store: 'other' } });
+    check('courses quantité : ajout avec paquet refusé', badAddQty.status === 400);
     const clearByNormal = await req('/api/shopping/clear-checked', { method: 'POST', token: ellaShopToken, body: {} });
     check('courses : vider les achetés réservé admin', clearByNormal.status === 403);
     const delShopByOther = await req('/api/shopping/' + shop1.json.item.id, { method: 'DELETE', token: yairToken });
@@ -1367,7 +1385,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     for (const id of carIds) await req('/api/shopping/' + id, { method: 'DELETE', token: adminToken });
     /* Quantités traduites FR <-> HE (יונתן, 2026-12-26 23:38) :
        « 1 boite » ne doit jamais s'afficher en français en hébreu. */
-    const { translateShoppingQuantity } = require('./server');
+    const { translateShoppingQuantity, normalizeShoppingQuantity, backfillShoppingQuantities } = require('./server');
+    const legacyQty = { shopping: [{ quantity: '1 boite' }, { quantity: '2 חבילות' }, { quantity: '250' }, { quantity: '' }] };
+    check('courses quantité : anciennes unités converties en nombre 1-100',
+      backfillShoppingQuantities(legacyQty) === 3
+      && legacyQty.shopping.map((i) => i.quantity).join(',') === '1,2,100,'
+      && normalizeShoppingQuantity('100') === '100' && normalizeShoppingQuantity('101') === null
+      && normalizeShoppingQuantity('2 paquets') === null);
     check('courses quantités : unités traduites FR->HE singulier/pluriel/kg',
       translateShoppingQuantity('1 boite', 'he') === '1 קופסה'
       && translateShoppingQuantity('4 boîtes', 'he') === '4 קופסאות'
@@ -1385,14 +1409,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && translateShoppingQuantity('1 קילו', 'fr') === '1 kg'
       && translateShoppingQuantity('500 גרם', 'fr') === '500 g'
       && translateShoppingQuantity('2 ליטר', 'fr') === '2 litres');
+    const appJsLogos = require('fs').readFileSync(require('path').join(__dirname, 'public', 'app.js'), 'utf8');
+    check('courses : petits logos Carrefour et Rami Levy dans les sections',
+      appJsLogos.includes('SHOP_STORE_LOGOS') && appJsLogos.includes('Carrefour_Groupe.svg')
+      && appJsLogos.includes('RAMILEVI.png') && appJsLogos.includes('shop-store-logo'));
     const qtyShop = await req('/api/shopping', { method: 'POST', token: adminToken,
-      body: { name: 'couscous', quantity: '1 boite', store: 'carrefour' } });
+      body: { name: 'couscous', quantity: '1', store: 'carrefour' } });
     const qtyListHe = await req('/api/shopping', { token: yairToken });
     const qtySeenHe = qtyListHe.json.items.find((i) => i.id === qtyShop.json.item.id);
-    check('courses quantités : article FR vu en hébreu = 1 קופסה, original conservé',
-      qtyShop.json.item.quantity === '1 boîte' || qtyShop.json.item.quantity === '1 boite'
-        ? qtySeenHe?.quantity === '1 קופסה' && qtySeenHe?.quantityOriginal === '1 boite'
-        : false,
+    check('courses quantités : nombre seul, vu pareil en hébreu, sans unité',
+      qtyShop.json.item.quantity === '1' && qtySeenHe?.quantity === '1' && qtySeenHe?.quantityOriginal === '1',
       JSON.stringify(qtySeenHe));
     await req('/api/shopping/' + qtyShop.json.item.id, { method: 'DELETE', token: adminToken });
     /* Photos produits petites vignettes : dictionnaire connu, URL seule
@@ -1551,7 +1577,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
        (23:42) : écrire en français en interface hébreu doit être
        compris et traduit, et inversement, courses/tâches/contrôles. */
     const nutellaShop = await req('/api/shopping', { method: 'POST', token: yairToken,
-      body: { name: 'nutella', quantity: '1 boite', store: 'other' } });
+      body: { name: 'nutella', quantity: '1', store: 'other' } });
     const cotonShop = await req('/api/shopping', { method: 'POST', token: yairToken,
       body: { name: 'coton tige', quantity: '1', store: 'other' } });
     const shopHeList = await req('/api/shopping', { token: yairToken });
@@ -1561,7 +1587,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const nutellaFr = shopFrList.json.items.find((i) => i.id === nutellaShop.json.item.id);
     const cotonFr = shopFrList.json.items.find((i) => i.id === cotonShop.json.item.id);
     check('courses Nutella/coton tige écrits en français en interface hébreu : noms HE + photos garanties fond blanc',
-      nutellaHe?.name === 'נוטלה' && nutellaHe?.quantity === '1 קופסה'
+      nutellaHe?.name === 'נוטלה' && nutellaHe?.quantity === '1'
       && /akinoncloudcdn/.test(nutellaHe?.imageUrl || '')
       && cotonHe?.name === 'מקלוני אוזניים' && /akinoncloudcdn/.test(cotonHe?.imageUrl || '')
       && nutellaFr?.name === 'Nutella' && cotonFr?.name === 'Coton-tiges',

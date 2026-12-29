@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-29-151';
+const APP_VERSION = '2026-12-29-152';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -85,7 +85,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     examUpcomingBadge: '{n} dans les 7 jours',
     ttMine: 'Mon planning', ttOf: 'Planning de {name}', ttOfVowel: 'Planning d’{name}', ttTodayDone: 'Aujourd’hui fini à {time}', ttTodayLessons: '{n} cours aujourd’hui', ttNoSchoolToday: 'Pas d’école aujourd’hui', ttMissing: 'Vendredi à compléter', ttLesson: 'Cours {n}', ttUpcoming: 'À venir', zoneNotes: 'Notes', zonePlanning: 'Planning', zoneContacts: 'Contacts école', contactsSummary: '{n} contacts · appel ou mail en 1 tap', contactCall: 'Appeler {name}', contactMail: 'Écrire un mail', gradesMine: 'Mes notes', gradesOf: 'Notes de {name}', gradesSummary: '{n} notes · {m} matières', gradesCount: '{n} notes', gradesAverage: 'Moy. {n}', gradeUp: 'Progression par rapport à la note précédente', gradeDown: 'Régression par rapport à la note précédente', gradeSame: 'Même note que la précédente',
     shopPlaceholder: 'Qu’est-ce qui manque à la maison ? Ex. lait, œufs, pain…',
-    shopQty: 'Quantité (optionnel)', shopQtyEx: 'Ex. 2, 1 kg, 4 boîtes',
+    shopQty: 'Quantité (1 à 100)', shopQtyEx: '1', shopQtyInvalid: 'La quantité doit être un nombre de 1 à 100.',
     shopStore: 'Magasin', storeCarrefour: 'Carrefour', storeRami: 'Rami Levy', storeOther: 'Autre',
     shopCategory: 'Rayon', catAuto: 'Automatique',
     catDrinks: 'Boissons', catProduce: 'Fruits et légumes', catSnacks: 'Apéro / snacks',
@@ -94,6 +94,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     shopEmptyTitle: 'Rien ne manque, bravo !',
     shopAddedBy: 'Ajouté par {name}', shopBoughtBy: 'Acheté par {name}',
     shopAdded: 'Ajouté à la liste de courses.', shopErrName: 'Écris ce qui manque à la maison.',
+    shopEditQty: 'Modifier la quantité', shopQtyUpdated: 'Quantité modifiée.',
     shopClearChecked: 'Vider les articles achetés', shopConfirmClear: 'Vider tous les articles déjà achetés ?',
     shopCleared: 'Articles achetés enlevés de la liste.', shopDeleted: 'Article enlevé de la liste.',
     shopConfirmDelete: 'Enlever cet article de la liste ?', shopToBuy: '{n} à acheter',
@@ -266,7 +267,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     examUpcomingBadge: '{n} ב-7 הימים הקרובים',
     ttMine: 'המערכת שלי', ttOf: 'מ. שעות של {name}', ttTodayDone: 'היום מסתיים ב-{time}', ttTodayLessons: '{n} שיעורים היום', ttNoSchoolToday: 'אין בית ספר היום', ttMissing: 'יום שישי להשלמה', ttLesson: 'שיעור {n}', ttUpcoming: 'בהמשך', zoneNotes: 'ציונים', zonePlanning: 'מ. שעות', zoneContacts: 'אנשי קשר', contactsSummary: '{n} אנשי קשר · חיוג או מייל בלחיצה אחת', contactCall: 'להתקשר ל{name}', contactMail: 'לשלוח מייל', gradesMine: 'הציונים שלי', gradesOf: 'ציונים של {name}', gradesSummary: '{n} ציונים · {m} מקצועות', gradesCount: '{n} ציונים', gradesAverage: 'ממוצע {n}', gradeUp: 'שיפור לעומת הציון הקודם', gradeDown: 'ירידה לעומת הציון הקודם', gradeSame: 'אותו ציון כמו הקודם',
     shopPlaceholder: 'מה חסר בבית? לדוגמה חלב, ביצים, לחם…',
-    shopQty: 'כמות (לא חובה)', shopQtyEx: 'לדוגמה 2, קילו אחד, 4 קופסאות',
+    shopQty: 'כמות (1 עד 100)', shopQtyEx: '1', shopQtyInvalid: 'הכמות חייבת להיות מספר מ־1 עד 100.',
     shopStore: 'חנות', storeCarrefour: 'קרפור', storeRami: 'רמי לוי', storeOther: 'אחר',
     shopCategory: 'מחלקה', catAuto: 'אוטומטי',
     catDrinks: 'שתייה', catProduce: 'פירות וירקות', catSnacks: 'חטיפים',
@@ -275,6 +276,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     shopEmptyTitle: 'לא חסר כלום, כל הכבוד!',
     shopAddedBy: 'נוסף על ידי {name}', shopBoughtBy: 'נקנה על ידי {name}',
     shopAdded: 'נוסף לרשימת הקניות.', shopErrName: 'כתוב מה חסר בבית.',
+    shopEditQty: 'עריכת הכמות', shopQtyUpdated: 'הכמות שונתה.',
     shopClearChecked: 'רוקן את מה שנקנה', shopConfirmClear: 'לרוקן את כל המוצרים שכבר נקנו?',
     shopCleared: 'המוצרים שנקנו הוסרו מהרשימה.', shopDeleted: 'המוצר הוסר מהרשימה.',
     shopConfirmDelete: 'להסיר את המוצר הזה מהרשימה?', shopToBuy: '{n} לקנות',
@@ -454,6 +456,7 @@ function bindLangToggle(rerender) {
 let token = localStorage.getItem('famille-token') || '';
 let me = null, users = [], tasks = [], shopping = [], exams = [], grades = [], timetables = [], schoolContacts = [], locations = [], inviteCode = null;
 let editingExam = null;
+let editingShopQtyId = null; // Courses : modification quantité en ligne (יונתן 2026-12-29)
 let addMode = 'task'; // יונתן 2026-12-27 22:04 : le + du milieu ajoute tout (משימה / מבחן / עבודת בית להגשה)
 let tab = new URLSearchParams(location.search).get('tab') === 'localisation' ? 'localisation' : 'taches', message = null, editingTask = null;
 let calWeekOffset = 0, calSelected = null, calWeekSelectedDay = null;
@@ -1744,6 +1747,11 @@ const SHOP_CATS = ['drinks', 'produce', 'snacks', 'dry', 'meat', 'household', 'o
 const RAMI_SHOP_CATS = ['produce', 'bread', 'canned', 'dry', 'drinks', 'snacks', 'household', 'other', 'frozen', 'meat', 'dairy', 'eggs'];
 const SHOP_ALL_CATS = [...new Set([...RAMI_SHOP_CATS, ...SHOP_CATS])];
 const SHOP_STORE_KEYS = { carrefour: 'storeCarrefour', rami: 'storeRami', other: 'storeOther' };
+/* Petits logos magasins (יונתן 2026-12-29) : vraies marques, badge blanc. */
+const SHOP_STORE_LOGOS = {
+  carrefour: '//thumb.wikimedia.org/wikipedia/en/thumb/6/65/Carrefour_Groupe.svg/250px-Carrefour_Groupe.svg.png?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail',
+  rami: '//thumb.wikimedia.org/wikipedia/he/thumb/7/7a/RAMILEVI.png/250px-RAMILEVI.png?utm_source=he.wikipedia.org&utm_campaign=parser&utm_content=thumbnail',
+};
 const SHOP_CAT_KEYS = { drinks: 'catDrinks', produce: 'catProduce', snacks: 'catSnacks', bread: 'catBread', canned: 'catCanned', frozen: 'catFrozen', eggs: 'catEggs', dry: 'catDry', meat: 'catMeat', household: 'catHousehold', other: 'catOther', dairy: 'catDairy' };
 function shopCatsForStore(store) { return store === 'rami' ? RAMI_SHOP_CATS : SHOP_CATS; }
 function shopItemCategory(item) {
@@ -1753,14 +1761,23 @@ function shopItemHtml(item) {
   const adder = userById(item.addedBy);
   const buyer = item.boughtBy ? userById(item.boughtBy) : null;
   const canDelete = isAdmin() || item.addedBy === me.id;
+  const editingQty = editingShopQtyId === item.id;
   return `<div class="shop-item ${item.bought ? 'bought' : ''}">
     <button type="button" class="shop-check ${item.bought ? 'on' : ''}" data-shop-toggle="${item.id}" aria-label="${esc(item.name)}">${item.bought ? icon('check') : ''}</button>
     ${item.imageUrl ? `<img class="shop-product-photo" src="${esc(item.imageUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
     <div class="shop-main">
       <div class="shop-name" dir="auto">${bidiText(item.name)}${item.quantity ? ` <span class="pill">${esc(item.quantity)}</span>` : ''}</div>
       <div class="shop-meta">${adder ? avatar(adder, true) + esc(t('shopAddedBy', { name: displayName(adder) })) : ''}${item.bought && buyer ? ' · ' + esc(t('shopBoughtBy', { name: displayName(buyer) })) : ''}</div>
+      ${editingQty ? `<div class="shop-qty-editor">
+        <input type="number" id="shop-qty-edit-${item.id}" value="${esc((String(item.quantity || '').match(/\d+/) || ['1'])[0])}" min="1" max="100" step="1" inputmode="numeric" autocomplete="off" aria-label="${esc(t('shopEditQty'))}">
+        <button type="button" class="action-btn shop-qty-save" data-shop-qty-save="${item.id}">${esc(t('examSave'))}</button>
+        <button type="button" class="action-btn" data-shop-qty-cancel="${item.id}">${esc(t('cancel'))}</button>
+      </div>` : ''}
     </div>
-    ${canDelete ? `<button type="button" class="iconbtn" data-shop-delete="${item.id}" aria-label="${esc(t('delete'))}">${icon('trash')}</button>` : ''}
+    <div class="shop-actions">
+      <button type="button" class="iconbtn shop-edit-btn" data-shop-edit-qty="${item.id}" aria-label="${esc(t('shopEditQty'))}" title="${esc(t('shopEditQty'))}">${icon('pencil')}</button>
+      ${canDelete ? `<button type="button" class="iconbtn" data-shop-delete="${item.id}" aria-label="${esc(t('delete'))}">${icon('trash')}</button>` : ''}
+    </div>
   </div>`;
 }
 function renderShopping() {
@@ -1772,7 +1789,7 @@ function renderShopping() {
     ${SHOP_STORES.map((store) => {
       const items = shopping.filter((i) => i.store === store);
       if (!items.length) return '';
-      return `<h3 class="shop-store-title">${esc(t(SHOP_STORE_KEYS[store]))}</h3>` +
+      return `<h3 class="shop-store-title">${SHOP_STORE_LOGOS[store] ? `<span class="shop-store-logo"><img src="${SHOP_STORE_LOGOS[store]}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.remove()"></span>` : ''}<span>${esc(t(SHOP_STORE_KEYS[store]))}</span></h3>` +
         shopCatsForStore(store).map((cat) => {
           const catItems = items.filter((i) => shopItemCategory(i) === cat);
           if (!catItems.length) return '';
@@ -1788,7 +1805,7 @@ function renderShopping() {
       <p class="field-error" id="shop-name-err"></p>
       <div class="row">
         <div><label for="shop-qty">${t('shopQty')}</label>
-        <input type="text" id="shop-qty" placeholder="${esc(t('shopQtyEx'))}" autocomplete="off"></div>
+        <input type="number" id="shop-qty" placeholder="${esc(t('shopQtyEx'))}" min="1" max="100" step="1" inputmode="numeric" autocomplete="off"></div>
         <div><label for="shop-store">${t('shopStore')}</label>
         <select id="shop-store">${SHOP_STORES.map((st) => `<option value="${st}">${esc(t(SHOP_STORE_KEYS[st]))}</option>`).join('')}</select></div>
       </div>
@@ -1804,6 +1821,10 @@ function renderShopping() {
     const name = document.getElementById('shop-name').value.trim();
     if (!name) { fieldError('shop-name', t('shopErrName')); return; }
     fieldError('shop-name', '');
+    const qtyRaw = document.getElementById('shop-qty').value.trim();
+    if (qtyRaw && (!/^\d{1,3}$/.test(qtyRaw) || Number(qtyRaw) < 1 || Number(qtyRaw) > 100)) {
+      setMsg('err', t('shopQtyInvalid')); document.getElementById('shop-qty').focus(); return;
+    }
     setBusy(addBtn, true);
     try {
       await api('/api/shopping', { method: 'POST', body: {
@@ -1824,6 +1845,33 @@ function renderShopping() {
       await api('/api/shopping/' + item.id, { method: 'PATCH', body: { bought: !item.bought } });
       shopping = (await api('/api/shopping')).items || []; render();
     } catch (err) { setMsg('err', err.message); render(); }
+  }));
+  el.querySelectorAll('[data-shop-edit-qty]').forEach((b) => b.addEventListener('click', () => {
+    editingShopQtyId = editingShopQtyId === b.dataset.shopEditQty ? null : b.dataset.shopEditQty;
+    render();
+    const input = document.getElementById('shop-qty-edit-' + b.dataset.shopEditQty);
+    if (input) { input.focus(); input.select(); }
+  }));
+  const saveShopQty = async (id) => {
+    const input = document.getElementById('shop-qty-edit-' + id);
+    if (!input) return;
+    const qtyRaw = input.value.trim();
+    if (!/^\d{1,3}$/.test(qtyRaw) || Number(qtyRaw) < 1 || Number(qtyRaw) > 100) {
+      setMsg('err', t('shopQtyInvalid')); input.focus(); input.select(); return;
+    }
+    input.disabled = true;
+    try {
+      await api('/api/shopping/' + id, { method: 'PATCH', body: { quantity: String(Number(qtyRaw)) } });
+      editingShopQtyId = null;
+      shopping = (await api('/api/shopping')).items || [];
+      setMsg('ok', t('shopQtyUpdated')); render();
+    } catch (err) { setMsg('err', err.message); render(); }
+  };
+  el.querySelectorAll('[data-shop-qty-save]').forEach((b) => b.addEventListener('click', () => saveShopQty(b.dataset.shopQtySave)));
+  el.querySelectorAll('[data-shop-qty-cancel]').forEach((b) => b.addEventListener('click', () => { editingShopQtyId = null; render(); }));
+  el.querySelectorAll('.shop-qty-editor input').forEach((input) => input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') saveShopQty(input.id.replace('shop-qty-edit-', ''));
+    if (e.key === 'Escape') { editingShopQtyId = null; render(); }
   }));
   el.querySelectorAll('[data-shop-delete]').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm(t('shopConfirmDelete'))) return;
