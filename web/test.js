@@ -2027,6 +2027,38 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && yairGrades.json.grades.some((g) => g.subject === 'אנגלית' && g.date === '2026-11-24' && g.grade === 70));
     const ellaGrades = await req('/api/grades', { token: ellaShopToken });
     check('notes : Ella ne voit aucune note de Yair', ellaGrades.json.grades.length === 0);
+    /* Emplois du temps (יונתן 2026-12-29) : onglet École / בית ספר,
+       collapse sous les notes, admins = les trois, enfant = le sien. */
+    const liroyTtMember = await req('/api/users', { method: 'POST', token: adminToken,
+      body: { name: 'Liroy', username: 'liroy-tt-test', password: 'secret6', role: 'normal', language: 'he' } });
+    const adminTt = await req('/api/timetables', { token: adminToken });
+    check('emplois du temps : admin voit Yair, Ella et לירוי',
+      adminTt.json.timetables.length === 3
+      && adminTt.json.timetables.map((x) => x.key).join(',') === 'yair,ella,liroy',
+      JSON.stringify(adminTt.json.timetables.map((x) => x.key)));
+    const yairTt = adminTt.json.timetables.find((x) => x.key === 'yair');
+    check('emplois du temps : Yair mardi physique 08:30, vendredi manquant',
+      yairTt.days['2'][0].start === '08:30' && yairTt.days['2'].length === 5 && yairTt.days['5'] === null);
+    const yairTtOwn = await req('/api/timetables', { token: yairToken });
+    check('emplois du temps : Yair ne voit que le sien',
+      yairTtOwn.json.timetables.length === 1 && yairTtOwn.json.timetables[0].key === 'yair');
+    const ellaTtOwn = await req('/api/timetables', { token: ellaShopToken });
+    check('emplois du temps : Ella ne voit que le sien, matières en hébreu',
+      ellaTtOwn.json.timetables.length === 1 && ellaTtOwn.json.timetables[0].key === 'ella'
+      && ['Maths','מתמטיקה'].includes(ellaTtOwn.json.timetables[0].days['0'][0].subject)
+      && ellaTtOwn.json.timetables[0].days['4'][0].n === 2);
+    const liroyTtLogin = await req('/api/login', { method: 'POST', body: { username: 'liroy-tt-test', password: 'secret6' } });
+    const liroyTtOwn = await req('/api/timetables', { token: liroyTtLogin.json.token });
+    check('emplois du temps : לירוי ne voit que le sien',
+      liroyTtOwn.json.timetables.length === 1 && liroyTtOwn.json.timetables[0].key === 'liroy'
+      && liroyTtOwn.json.timetables[0].days['2'][0].subject === 'מקרא');
+    await req('/api/users/' + liroyTtMember.json.user.id, { method: 'DELETE', token: adminToken });
+    check('app.js : onglet École / בית ספר + emplois du temps en collapse FR/HE',
+      appJs.text.includes("tabExams: 'École'") && appJs.text.includes("tabExams: 'בית ספר'")
+      && appJs.text.includes('timetablesHtml()') && appJs.text.includes('data-tt-toggle')
+      && appJs.text.includes("ttMine: 'Mon emploi du temps'") && appJs.text.includes("ttMine: 'מערכת השעות שלי'")
+      && stylesCss.text.includes('.tt-card') || stylesCss.text.includes('.tt-days{'));
+
     const adminGradesAgain = await req('/api/grades', { token: adminToken });
     check('notes : seed idempotent, toujours 27 sans doublon',
       adminGradesAgain.json.grades.length === 27

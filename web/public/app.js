@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-28-140';
+const APP_VERSION = '2026-12-29-141';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -52,7 +52,7 @@ const STR = {
     installAndroidNote: 'Sur Android : menu <b>⋮</b> de Chrome → <b>« Installer l’application »</b> ou « Ajouter à l’écran d’accueil ». Ensuite ouvre l’appli depuis son icône et active les notifications dans l’onglet Paramètres.',
     admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille', tabProfile: 'Paramètres', profileTitle: 'Paramètres', photoAdd: 'Ajouter une photo', photoChange: 'Changer la photo', photoRemove: 'Retirer la photo', photoSaved: 'Photo de profil enregistrée.', photoRemoved: 'Photo retirée.', photoError: 'Impossible de lire cette image.', tabCalendar: 'Calendrier', calendarTitle: 'Calendrier',
     tabShopping: 'Courses', shoppingTitle: 'Liste de courses', shopAdd: 'Ajouter à la liste', shopAddTitle: 'Ajouter un article',
-    tabExams: 'Contrôles', examsTitle: 'Contrôles et devoirs importants',
+    tabExams: 'École', examsTitle: 'École',
     tabLocation: 'Position', locationTitle: 'Position',
     locNames: '{a} et {b}',
     locWhereM: 'Où es-tu ?', locWhereF: 'Où es-tu ?', locWhere: 'Où es-tu ?', locAsking: 'Demande envoyée…', locAsked: 'Demande envoyée à {name}. Dès qu’il/elle appuie sur « Partager ma position », tu la verras ici.',
@@ -83,7 +83,7 @@ const STR = {
     examPastTitle: 'Déjà passés', examInDays: 'dans {n} jours', examInOneDay: 'dans 1 jour',
 examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant', examRemD5: '5 jours avant', examRemD4: '4 jours avant', examRemD3: '3 jours avant', examRemD2: '2 jours avant', examRemVeille: '1 jour avant (veille 20h)',
     examUpcomingBadge: '{n} dans les 7 jours',
-    gradesMine: 'Mes notes', gradesOf: 'Notes de {name}', gradesSummary: '{n} notes · {m} matières', gradesCount: '{n} notes', gradesAverage: 'Moy. {n}', gradeUp: 'Progression par rapport à la note précédente', gradeDown: 'Régression par rapport à la note précédente', gradeSame: 'Même note que la précédente',
+    ttMine: 'Mon emploi du temps', ttOf: 'Emploi du temps de {name}', ttTodayDone: 'Aujourd’hui fini à {time}', ttTodayLessons: '{n} cours aujourd’hui', ttNoSchoolToday: 'Pas d’école aujourd’hui', ttMissing: 'Vendredi à compléter', ttLesson: 'Cours {n}', ttUpcoming: 'À venir', gradesMine: 'Mes notes', gradesOf: 'Notes de {name}', gradesSummary: '{n} notes · {m} matières', gradesCount: '{n} notes', gradesAverage: 'Moy. {n}', gradeUp: 'Progression par rapport à la note précédente', gradeDown: 'Régression par rapport à la note précédente', gradeSame: 'Même note que la précédente',
     shopPlaceholder: 'Qu’est-ce qui manque à la maison ? Ex. lait, œufs, pain…',
     shopQty: 'Quantité (optionnel)', shopQtyEx: 'Ex. 2, 1 kg, 4 boîtes',
     shopStore: 'Magasin', storeCarrefour: 'Carrefour', storeRami: 'Rami Levy', storeOther: 'Autre',
@@ -231,7 +231,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     installAndroidNote: 'באנדרואיד: תפריט <b>⋮</b> של Chrome ← <b>« התקן את האפליקציה »</b> או « הוסף למסך הבית ». אחר כך פתח את האפליקציה מהסמל שלה והפעל התראות בלשונית ההגדרות.',
     admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה', tabProfile: 'הגדרות', profileTitle: 'הגדרות', photoAdd: 'הוסף תמונה', photoChange: 'החלף תמונה', photoRemove: 'הסר תמונה', photoSaved: 'תמונת הפרופיל נשמרה.', photoRemoved: 'התמונה הוסרה.', photoError: 'אי אפשר לקרוא את התמונה הזו.', tabCalendar: 'לוח שנה', calendarTitle: 'לוח שנה',
     tabShopping: 'קניות', shoppingTitle: 'רשימת קניות', shopAdd: 'הוסף לרשימה', shopAddTitle: 'הוספת פריט',
-    tabExams: 'מבחנים', examsTitle: 'מבחנים / עבודת בית להגשה',
+    tabExams: 'בית ספר', examsTitle: 'בית ספר',
     tabLocation: 'מיקום', locationTitle: 'מיקום',
     locNames: '{a} ו{b}',
     locWhereM: 'איפה אתה ?', locWhereF: 'איפה את ?', locWhere: 'איפה אתה/את ?', locAsking: 'שולח בקשה…', locAsked: 'הבקשה נשלחה ל{name}.',
@@ -264,7 +264,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     examPastTitle: 'כבר עברו', examInDays: 'בעוד {n} ימים', examInOneDay: 'בעוד יום אחד',
 examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6 ימים לפני', examRemD5: '5 ימים לפני', examRemD4: '4 ימים לפני', examRemD3: '3 ימים לפני', examRemD2: 'יומיים לפני', examRemVeille: 'יום אחד לפני (ערב לפני 20:00)',
     examUpcomingBadge: '{n} ב-7 הימים הקרובים',
-    gradesMine: 'הציונים שלי', gradesOf: 'ציונים של {name}', gradesSummary: '{n} ציונים · {m} מקצועות', gradesCount: '{n} ציונים', gradesAverage: 'ממוצע {n}', gradeUp: 'שיפור לעומת הציון הקודם', gradeDown: 'ירידה לעומת הציון הקודם', gradeSame: 'אותו ציון כמו הקודם',
+    ttMine: 'מערכת השעות שלי', ttOf: 'מערכת שעות של {name}', ttTodayDone: 'היום מסתיים ב-{time}', ttTodayLessons: '{n} שיעורים היום', ttNoSchoolToday: 'אין בית ספר היום', ttMissing: 'יום שישי להשלמה', ttLesson: 'שיעור {n}', ttUpcoming: 'בהמשך', gradesMine: 'הציונים שלי', gradesOf: 'ציונים של {name}', gradesSummary: '{n} ציונים · {m} מקצועות', gradesCount: '{n} ציונים', gradesAverage: 'ממוצע {n}', gradeUp: 'שיפור לעומת הציון הקודם', gradeDown: 'ירידה לעומת הציון הקודם', gradeSame: 'אותו ציון כמו הקודם',
     shopPlaceholder: 'מה חסר בבית? לדוגמה חלב, ביצים, לחם…',
     shopQty: 'כמות (לא חובה)', shopQtyEx: 'לדוגמה 2, קילו אחד, 4 קופסאות',
     shopStore: 'חנות', storeCarrefour: 'קרפור', storeRami: 'רמי לוי', storeOther: 'אחר',
@@ -452,7 +452,7 @@ function bindLangToggle(rerender) {
 }
 
 let token = localStorage.getItem('famille-token') || '';
-let me = null, users = [], tasks = [], shopping = [], exams = [], grades = [], locations = [], inviteCode = null;
+let me = null, users = [], tasks = [], shopping = [], exams = [], grades = [], timetables = [], locations = [], inviteCode = null;
 let editingExam = null;
 let addMode = 'task'; // יונתן 2026-12-27 22:04 : le + du milieu ajoute tout (משימה / מבחן / עבודת בית להגשה)
 let tab = new URLSearchParams(location.search).get('tab') === 'localisation' ? 'localisation' : 'taches', message = null, editingTask = null;
@@ -843,6 +843,7 @@ async function loadAll() {
     shopping = (await api('/api/shopping')).items || [];
     exams = (await api('/api/exams')).exams || [];
     grades = (await api('/api/grades').catch(() => ({ grades: [] }))).grades || [];
+    timetables = (await api('/api/timetables').catch(() => ({ timetables: [] }))).timetables || [];
     locations = (await api('/api/locations').catch(() => ({ locations: [] }))).locations || [];
     loadAll.retriedWithoutToken = false;
     render();
@@ -1145,7 +1146,7 @@ function render() {
   document.querySelectorAll('nav.tabs button').forEach((b) =>
     b.addEventListener('click', async () => { tab = b.dataset.tab; if (tab !== 'ajouter') { editingTask = null; editingExam = null; } else if (!editingTask && !editingExam) addMode = 'task'; setMsg(null); render(); window.scrollTo(0, 0);
       if (tab === 'courses') { try { shopping = (await api('/api/shopping')).items || []; render(); translatePendingShoppingFromPhone(); } catch (_) {} }
-      if (tab === 'controles') { try { exams = (await api('/api/exams')).exams || []; grades = (await api('/api/grades').catch(() => ({ grades: [] }))).grades || []; render(); translatePendingExamsFromPhone(); } catch (_) {} }
+      if (tab === 'controles') { try { exams = (await api('/api/exams')).exams || []; grades = (await api('/api/grades').catch(() => ({ grades: [] }))).grades || []; timetables = (await api('/api/timetables').catch(() => ({ timetables: [] }))).timetables || []; render(); translatePendingExamsFromPhone(); } catch (_) {} }
       if (tab === 'localisation') { try { locations = (await api('/api/locations')).locations || []; render(); } catch (_) {} } }));
   document.querySelector('[data-brand-home]')?.addEventListener('click', () => {
     taskFilterUserId = null; examFilterUserId = null; setMsg(null); render(); window.scrollTo(0, 0);
@@ -1990,6 +1991,58 @@ function gradesHtml() {
     </section>`;
   }).join('');
 }
+
+/* Emplois du temps (יונתן 2026-12-29, maquette validée) : collapse
+   sous les notes dans École / בית ספר. Serveur : admins = les trois,
+   enfant = le sien seulement. Jour actuel présélectionné, chips
+   dimanche-vendredi, cours doubles fusionnés. */
+let ttOpen = false;
+let ttDay = {};
+function ttTodayIndex() { const d = new Date().getDay(); return d <= 5 ? d : 0; }
+function ttMerged(lessons) {
+  const out = [];
+  for (const l of lessons || []) {
+    const prev = out[out.length - 1];
+    if (prev && prev.subject === l.subject && prev.teacher === l.teacher && prev.room === l.room && l.n === prev.nEnd + 1) {
+      prev.nEnd = l.n; prev.end = l.end || prev.end;
+    } else out.push({ ...l, nEnd: l.n });
+  }
+  return out;
+}
+function ttSummary(tt) {
+  const today = tt.days[String(ttTodayIndex())];
+  if (new Date().getDay() === 6 || !today || !today.length) return t('ttNoSchoolToday');
+  const last = today[today.length - 1];
+  if (last.end) return t('ttTodayDone', { time: last.end.replace(':', 'h') });
+  return t('ttTodayLessons', { n: today.length });
+}
+function timetablesHtml() {
+  const visible = examFilterUserId ? timetables.filter((x) => x.childId === examFilterUserId) : timetables;
+  const dayNames = t('weekdaysLong');
+  return visible.map((tt) => {
+    const child = userById(tt.childId);
+    const open = ttOpen === tt.childId;
+    const day = ttDay[tt.childId] != null ? ttDay[tt.childId] : ttTodayIndex();
+    const lessons = tt.days[String(day)];
+    const title = tt.childId === me.id ? t('ttMine') : t('ttOf', { name: child ? displayName(child) : '' });
+    return `<section class="grades-card tt-card">
+      <button type="button" class="grades-toggle" data-tt-toggle="${tt.childId}" aria-expanded="${open}">
+        <span class="grades-title">${child ? avatar(child, true) : ''}${esc(title)}</span>
+        <span class="grades-summary">${esc(tt.classLabel)} · ${esc(ttSummary(tt))}</span>
+        <span class="task-past-chevron ${open ? 'open' : ''}" aria-hidden="true">⌄</span>
+      </button>
+      ${open ? `<div class="tt-body">
+        <div class="tt-days" role="group">${[0,1,2,3,4,5].map((d) => `<button type="button" class="tt-day ${d === day ? 'on' : ''} ${d === ttTodayIndex() && new Date().getDay() <= 5 ? 'today' : ''}" data-tt-day="${tt.childId}|${d}" aria-pressed="${d === day}">${esc(dayNames[d])}</button>`).join('')}</div>
+        ${lessons === null ? `<div class="tt-missing">${esc(t('ttMissing'))}</div>`
+          : !lessons.length ? `<div class="tt-missing">${esc(t('ttNoSchoolToday'))}</div>`
+          : `<div class="tt-rows">${ttMerged(lessons).map((l) => `<div class="tt-row">
+              <span class="tt-when">${l.start ? esc(l.start) + '–' + esc(l.end) : esc(t('ttLesson', { n: l.nEnd > l.n ? l.n + '–' + l.nEnd : l.n }))}</span>
+              <span class="tt-main"><strong dir="auto">${bidiText(l.subject)}</strong>${(l.teacher || l.room) ? `<small dir="auto">${bidiText([l.teacher, l.room].filter(Boolean).join(' · '))}</small>` : ''}</span>
+            </div>`).join('')}</div>`}
+      </div>` : ''}
+    </section>`;
+  }).join('');
+}
 function renderExams() {
   const el = document.getElementById('tab-content');
   if (!isAdmin()) examFilterUserId = null;
@@ -2007,6 +2060,8 @@ function renderExams() {
     ${isAdmin() ? avatarFilterHtml('exams', examFilterPeople, examFilterUserId, examCountFor) : ''}
     ${isAdmin() ? avatarFilterSummaryHtml('exams', examFilterUserId, upcoming.length) : ''}
     ${gradesHtml()}
+    ${timetablesHtml()}
+    ${upcoming.length ? `<h3 class="task-section-head">${esc(t('ttUpcoming'))}</h3>` : ''}
     ${upcoming.length === 0 ? `<div class="empty">${emptyArt}<span class="empty-title">${t('examEmptyTitle')}</span></div>` : ''}
     ${examSectionHtml(t('today'), sec.today)}
     ${examSectionHtml(t('tomorrow'), sec.tomorrow)}
@@ -2021,6 +2076,15 @@ function renderExams() {
   bindAvatarFilter(el, 'exams', renderExams);
   el.querySelectorAll('[data-grades-toggle]').forEach((b) => b.addEventListener('click', () => {
     gradesOpen = gradesOpen === b.dataset.gradesToggle ? false : b.dataset.gradesToggle;
+    renderExams();
+  }));
+  el.querySelectorAll('[data-tt-toggle]').forEach((b) => b.addEventListener('click', () => {
+    ttOpen = ttOpen === b.dataset.ttToggle ? false : b.dataset.ttToggle;
+    renderExams();
+  }));
+  el.querySelectorAll('[data-tt-day]').forEach((b) => b.addEventListener('click', () => {
+    const [childId, day] = b.dataset.ttDay.split('|');
+    ttDay[childId] = Number(day);
     renderExams();
   }));
   el.querySelectorAll('[data-grade-subject]').forEach((b) => b.addEventListener('click', () => {

@@ -819,3 +819,27 @@ html[data-theme="dark"] .grade-trend-same{color:#a8a8b3}
 html[data-theme="dark"] .grades-average.grade-good{color:#30d158;background:rgba(48,209,88,.14)}
 html[data-theme="dark"] .grades-average.grade-mid{color:#ff9f0a;background:rgba(255,159,10,.14)}
 html[data-theme="dark"] .grades-average.grade-low{color:#ff453a;background:rgba(255,69,58,.14)}
+
+/* Emplois du temps en collapse dans École / בית ספר (2026-12-29). */
+.tt-body{border-top:1px solid var(--line);padding:12px 16px 14px}
+.tt-days{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tt-day{border:1px solid var(--line);background:transparent;color:var(--soft);font-family:inherit;
+  font-size:13.5px;font-weight:700;border-radius:999px;padding:7px 12px;cursor:pointer;text-transform:capitalize}
+.tt-day.today{border-color:#ff9f0a;color:#b45309}
+.tt-day.on{background:#ff9f0a;border-color:#ff9f0a;color:#fff}
+.tt-rows{display:flex;flex-direction:column}
+.tt-row{display:flex;gap:14px;align-items:baseline;padding:9px 2px;border-top:1px solid var(--line)}
+.tt-row:first-child{border-top:0}
+.tt-when{flex:0 0 92px;font-weight:800;color:#b45309;font-size:14px;direction:ltr;text-align:start}
+html[dir="rtl"] .tt-when{text-align:end}
+.tt-main{display:flex;flex-direction:column;gap:1px;min-width:0}
+.tt-main strong{color:var(--ink);font-size:15.5px}
+.tt-main small{color:var(--muted);font-size:13px;font-weight:600}
+.tt-missing{color:var(--muted);font-weight:700;padding:8px 2px}
+html[data-theme="dark"] .tt-body,html[data-theme="dark"] .tt-row{border-color:#2c2c2e}
+html[data-theme="dark"] .tt-day{border-color:#2c2c2e;color:#d8d8de}
+html[data-theme="dark"] .tt-day.today{border-color:#ff9f0a;color:#ffb74d}
+html[data-theme="dark"] .tt-day.on{background:#ff9f0a;border-color:#ff9f0a;color:#1c1c1e}
+html[data-theme="dark"] .tt-when{color:#ffb74d}
+html[data-theme="dark"] .tt-main strong{color:#f5f5f7}
+html[data-theme="dark"] .tt-main small,html[data-theme="dark"] .tt-missing{color:#a8a8b3}

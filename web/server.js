@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-28-140';
+const APP_VERSION = '2026-12-29-141';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -361,6 +361,65 @@ function canSeeExam(exam, u) {
    lui-même ou par les admins. Jamais par un frère/une sœur. */
 function canSeeGrade(grade, u) {
   return !!u && (isAdmin(u) || grade.childId === u.id);
+}
+
+/* Emplois du temps (יונתן 2026-12-29, maquette validée) : onglet
+   École / בית ספר, collapse sous les notes. Admins voient les trois,
+   chaque enfant seulement le sien (filtré ici, côté serveur, jamais
+   envoyé aux frères/sœurs). Vendredi de Yair : pas encore reçu. */
+function timetableChildKey(u) {
+  if (!u) return null;
+  const names = [u.username, u.name, u.nameFr].map(normName);
+  if (names.includes('yair') || u.nameHe === 'יאיר' || u.name === 'יאיר') return 'yair';
+  if (names.includes('ella') || u.nameHe === 'אלה' || u.name === 'אלה') return 'ella';
+  if (names.includes('liroy') || u.nameHe === 'לירוי' || u.name === 'לירוי') return 'liroy';
+  return null;
+}
+const TT_YAIR_TIMES = {1:['08:30','09:15'],2:['09:15','10:00'],3:['10:15','11:00'],4:['11:00','11:45'],5:['12:15','13:00'],6:['13:00','13:45'],7:['14:00','14:45'],8:['14:45','15:30']};
+const ttLesson = (n, he, fr, teacher, room) => ({ n, subjects:{he,fr}, teacher: teacher||'', room: room||'' });
+const TIMETABLES = {
+  yair: { classLabel:{fr:'Shamir · כיתה י',he:'שמיר · כיתה י'}, days: {
+    0:[ttLesson(1,'תנ"ך','Tanakh','בראון אימרי','227'),ttLesson(2,'תנ"ך','Tanakh','בראון אימרי','227'),ttLesson(3,'אנגלית','Anglais','שמריהו תמר','409'),ttLesson(4,'אנגלית','Anglais','שמריהו תמר','409'),ttLesson(5,'קבוצות חונכות','Tutorat','זילברמן עומר','227'),ttLesson(6,'מגמת פיזיקה','Physique','רוזנברג אריק','חמד"ע'),ttLesson(7,'מגמת פיזיקה','Physique','רוזנברג אריק','חמד"ע')],
+    1:[ttLesson(1,'חינוך גופני','Sport','גיטל אלי','מגרש ספורט'),ttLesson(2,'מתמטיקה','Maths','חלבי עמיר','231'),ttLesson(3,'היסטוריה','Histoire','כץ בועז','227'),ttLesson(4,'היסטוריה','Histoire','כץ בועז','227'),ttLesson(5,'תנ"ך','Tanakh','בראון אימרי','227'),ttLesson(6,'אזרחות','Éducation civique','שרון ענת','227'),ttLesson(7,'אנגלית','Anglais','שמריהו תמר','401'),ttLesson(8,'חינוך','Vie de classe','זילברמן עומר','227')],
+    2:[ttLesson(1,'מגמת פיזיקה','Physique','רוזנברג אריק','חמד"ע'),ttLesson(2,'מגמת פיזיקה','Physique','רוזנברג אריק','חמד"ע'),ttLesson(3,'עברית','Hébreu','בן דוד אלה','227'),ttLesson(4,'מגמת מדעי המחשב','Informatique','כהן דורית','134 מעבדת מחשבים'),ttLesson(5,'מגמת מדעי המחשב','Informatique','כהן דורית','134 מעבדת מחשבים')],
+    3:[ttLesson(1,'אנגלית','Anglais','שמריהו תמר','401'),ttLesson(2,'אנגלית','Anglais','שמריהו תמר','401'),ttLesson(3,'מתמטיקה','Maths','חלבי עמיר','231'),ttLesson(4,'מתמטיקה','Maths','חלבי עמיר','231'),ttLesson(5,'אזרחות','Éducation civique','שרון ענת','227'),ttLesson(6,'היסטוריה','Histoire','כץ בועז','227'),ttLesson(7,'היסטוריה','Histoire','כץ בועז','227'),ttLesson(8,'מתמטיקה','Maths','חלבי עמיר','231')],
+    4:[ttLesson(1,'מגמת מדעי המחשב','Informatique','כהן דורית','134 מעבדת מחשבים'),ttLesson(2,'מגמת מדעי המחשב','Informatique','כהן דורית','134 מעבדת מחשבים'),ttLesson(3,'מתמטיקה','Maths','חלבי עמיר','231'),ttLesson(4,'מתמטיקה','Maths','חלבי עמיר','231'),ttLesson(5,'אזרחות','Éducation civique','שרון ענת','227'),ttLesson(6,'חינוך גופני','Sport','גיטל אלי','מגרש ספורט'),ttLesson(7,'עברית','Hébreu','בן דוד אלה','227'),ttLesson(8,'עברית','Hébreu','בן דוד אלה','227')],
+    5:null,
+  }},
+  ella: { classLabel:{fr:"ו'1",he:"ו'1"}, days: {
+    0:[ttLesson(1,'מתמטיקה','Maths','אוחיון רז רזיאל'),ttLesson(2,'מדעים','Sciences','מזרחי שרה עדי'),ttLesson(3,'מקרא','Mikra','אוחיון רז רזיאל'),ttLesson(4,'אנגלית','Anglais','בן משה שקד'),ttLesson(5,'כישורי שפה','Compétences de langue','צוקרל רונית'),ttLesson(6,'אנגלית','Anglais','בן משה שקד')],
+    1:[ttLesson(1,'מתמטיקה','Maths','אוחיון רז רזיאל'),ttLesson(2,'כישורי שפה','Compétences de langue','צוקרל רונית'),ttLesson(3,'אנגלית','Anglais','בן משה שקד'),ttLesson(4,'מדעים','Sciences','מזרחי שרה עדי'),ttLesson(5,'גיאוגרפיה','Géographie','אוחיון רז רזיאל'),ttLesson(6,'כישורי שפה','Compétences de langue','צוקרל רונית')],
+    2:[ttLesson(1,'מדעים','Sciences','מזרחי שרה עדי'),ttLesson(2,'מדעים','Sciences','מזרחי שרה עדי'),ttLesson(3,'כישורי שפה','Compétences de langue','צוקרל רונית'),ttLesson(4,'חנ"ג','Sport','שחף דניאל'),ttLesson(5,'מתמטיקה','Maths','אוחיון רז רזיאל'),ttLesson(6,'כישורי חיים','Compétences de vie','אוחיון רז רזיאל')],
+    3:[ttLesson(1,'אנגלית','Anglais','בן משה שקד'),ttLesson(2,'אנגלית','Anglais','בן משה שקד'),ttLesson(3,'כישורי שפה','Compétences de langue','צוקרל רונית'),ttLesson(4,'כישורי שפה','Compétences de langue','צוקרל רונית'),ttLesson(5,'חנ"ג','Sport','שחף דניאל')],
+    4:[ttLesson(2,'תיאטרון','Théâtre','עמר סיון מלכה'),ttLesson(3,'היסטוריה','Histoire','אוחיון רז רזיאל'),ttLesson(4,'מתמטיקה','Maths','אוחיון רז רזיאל'),ttLesson(5,'מפתח הלב','Miftach Halev','אוחיון רז רזיאל'),ttLesson(6,'חנ"ג','Sport','שחף דניאל')],
+    5:[ttLesson(1,'כישורי שפה','Compétences de langue','צוקרל רונית'),ttLesson(2,'גיאומטריה','Géométrie','אוחיון רז רזיאל'),ttLesson(3,'מקרא','Mikra','אוחיון רז רזיאל'),ttLesson(4,'שבילי מורשת','Patrimoine','אוחיון רז רזיאל')],
+  }},
+  liroy: { classLabel:{fr:"ב'2",he:"ב'2"}, days: {
+    0:[ttLesson(1,'שפה','Hébreu','מיתר אללוף'),ttLesson(2,'שפה','Hébreu','מיתר אללוף'),ttLesson(3,'חינוך גופני','Sport','דניאל שחף'),ttLesson(4,'אנגלית','Anglais','אודליה בוזגלו'),ttLesson(5,'מדעים','Sciences','מעיין סייג'),ttLesson(6,'כישורי חיים','Compétences de vie','מיתר אללוף')],
+    1:[ttLesson(1,'חשבון','Maths','מיתר אללוף'),ttLesson(2,'חשבון','Maths','מיתר אללוף'),ttLesson(3,'גאומטריה','Géométrie','מיתר אללוף'),ttLesson(4,'תיאטרון','Théâtre','רועי יטיב'),ttLesson(5,'מקרא','Mikra','מיתר אללוף')],
+    2:[ttLesson(1,'מקרא','Mikra','מיתר אללוף'),ttLesson(2,'אנגלית','Anglais','אודליה בוזגלו'),ttLesson(3,'חשבון','Maths','מיתר אללוף'),ttLesson(4,'מולדת','Moledet','מיתר אללוף'),ttLesson(5,'שפה','Hébreu','מיתר אללוף'),ttLesson(6,'שפה','Hébreu','מיתר אללוף')],
+    3:[ttLesson(1,'שפה','Hébreu','מיתר אללוף'),ttLesson(2,'שפה','Hébreu','מיתר אללוף'),ttLesson(3,'מולדת','Moledet','מיתר אללוף'),ttLesson(4,'מדעים','Sciences','מעיין סייג'),ttLesson(5,'מחשבים','Informatique','תל"ן'),ttLesson(6,'שבילי המורשת','Patrimoine','הילה קונטנטו')],
+    4:[ttLesson(1,'חינוך גופני','Sport','דניאל שחף'),ttLesson(2,'טכנו- לגו','Techno-Lego','תל"ן'),ttLesson(3,'אמנות','Arts plastiques','לירון שליו'),ttLesson(4,'מדעים','Sciences','מעיין סייג'),ttLesson(5,'מוסיקה','Musique','תל"ן')],
+    5:[ttLesson(1,'חשבון','Maths','מיתר אללוף'),ttLesson(2,'שפה','Hébreu','מיתר אללוף'),ttLesson(3,'שפה','Hébreu','מיתר אללוף'),ttLesson(4,'מפתח הלב','Miftach Halev','מיתר אללוף')],
+  }},
+};
+function timetablesForUser(users, me, lang) {
+  const order = ['yair','ella','liroy'];
+  const myKey = timetableChildKey(me);
+  return order.filter((key) => isAdmin(me) || key === myKey).map((key) => {
+    const child = (users || []).find((u) => timetableChildKey(u) === key);
+    if (!child) return null;
+    const tt = TIMETABLES[key];
+    const days = {};
+    for (const [day, lessons] of Object.entries(tt.days)) {
+      days[day] = lessons === null ? null : lessons.map((l) => ({
+        n: l.n, subject: l.subjects[normLang(lang)] || l.subjects.he, teacher: l.teacher, room: l.room,
+        start: key === 'yair' && TT_YAIR_TIMES[l.n] ? TT_YAIR_TIMES[l.n][0] : null,
+        end: key === 'yair' && TT_YAIR_TIMES[l.n] ? TT_YAIR_TIMES[l.n][1] : null,
+      }));
+    }
+    return { childId: child.id, key, classLabel: tt.classLabel[normLang(lang)] || tt.classLabel.he, days };
+  }).filter(Boolean);
 }
 /* Contrôles : pour Yair, Ella et לירוי (ajouté au filtre מבחנים
    le 2026-12-27 21:38), jamais les parents. Deborah peut être
@@ -3535,6 +3594,11 @@ async function api(req, res, url) {
     return sendJson(res, 200, { grades });
   }
 
+  /* --- Emplois du temps : admins = les trois, enfant = le sien. --- */
+  if (p === '/api/timetables' && method === 'GET') {
+    return sendJson(res, 200, { timetables: timetablesForUser(db.users, me, lang) });
+  }
+
   /* --- Contrôles / מבחנים + devoirs importants : admins voient tout,
      chaque enfant ne voit que les siens ; l'enfant peut ajouter le sien,
      admin ou créateur modifie/supprime. --- */
@@ -3830,4 +3894,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
+module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, timetablesForUser, timetableChildKey, TIMETABLES, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
