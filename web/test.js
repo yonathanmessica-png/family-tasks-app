@@ -2058,7 +2058,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('contacts école : admin voit les 4 contacts + Gmail Shamir',
       adminContacts.json.contacts.length === 5
       && adminContacts.json.contacts.some((c) => c.phone === '+972546389081')
-      && adminContacts.json.contacts.some((c) => c.email === 'dismiss@shamir.school'),
+      && adminContacts.json.contacts.some((c) => c.email === 'dismiss@shamir.school'
+        && c.mailSubject === 'אישור שחרור מבית הספר – יאיר'
+        && c.mailBody.includes('אני אבא של יאיר')
+        && c.mailBody.includes('אני מאשר לבני יאיר לצאת מבית הספר עכשיו')
+        && c.mailBody.includes('תודה רבה מראש')),
       JSON.stringify(adminContacts.json.contacts));
     const yairContacts = await req('/api/school-contacts', { token: yairToken });
     check('contacts école : Yair voit ענת + Gmail Shamir seulement',
@@ -2081,7 +2085,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes("zoneNotes: 'Notes'") && appJs.text.includes("zoneNotes: 'ציונים'")
       && appJs.text.includes("zonePlanning: 'Planning'") && appJs.text.includes("zonePlanning: 'מ. שעות'")
       && appJs.text.includes("zoneContacts: 'Contacts école'") && appJs.text.includes("zoneContacts: 'אנשי קשר'")
-      && appJs.text.includes('href="tel:') && appJs.text.includes('href="mailto:')
+      && appJs.text.includes('href="tel:') && appJs.text.includes("'mailto:' + c.email")
+      && appJs.text.includes("encodeURIComponent(c.mailSubject")
+      && appJs.text.includes("encodeURIComponent(c.mailBody")
       && appJs.text.includes("icon('phone')") && appJs.text.includes("icon('gmail')")
       && appJs.text.includes('#4285f4') && appJs.text.includes('#ea4335')
       && appJs.text.includes('viewBox="0 0 48 36"') && appJs.text.includes('#c5221f') && appJs.text.includes('#fbbc04') && appJs.text.includes('#34a853')

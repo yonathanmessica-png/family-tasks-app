@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-29-145';
+const APP_VERSION = '2026-12-29-146';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -2077,8 +2077,11 @@ function contactsHtml() {
   const open = schoolZoneOpen === 'contacts';
   const rows = visible.map((c) => {
     const child = userById(c.childId);
+    const mailHref = c.type === 'email'
+      ? 'mailto:' + c.email + '?subject=' + encodeURIComponent(c.mailSubject || '') + '&body=' + encodeURIComponent(c.mailBody || '')
+      : '';
     const action = c.type === 'email'
-      ? `<a class="contact-action contact-action-gmail" href="mailto:${esc(c.email)}" aria-label="${esc(t('contactMail'))}" title="${esc(t('contactMail'))}">${icon('gmail')}</a>`
+      ? `<a class="contact-action contact-action-gmail" href="${esc(mailHref)}" aria-label="${esc(t('contactMail'))}" title="${esc(t('contactMail'))}">${icon('gmail')}</a>`
       : `<a class="contact-action contact-action-phone" href="tel:${esc(c.phone)}" aria-label="${esc(t('contactCall', { name: c.name }))}" title="${esc(t('contactCall', { name: c.name }))}">${icon('phone')}</a>`;
     return `<div class="contact-row">
       ${child ? avatar(child, true) : ''}
