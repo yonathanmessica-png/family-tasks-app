@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-29-141';
+const APP_VERSION = '2026-12-29-142';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -83,7 +83,7 @@ const STR = {
     examPastTitle: 'Déjà passés', examInDays: 'dans {n} jours', examInOneDay: 'dans 1 jour',
 examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant', examRemD5: '5 jours avant', examRemD4: '4 jours avant', examRemD3: '3 jours avant', examRemD2: '2 jours avant', examRemVeille: '1 jour avant (veille 20h)',
     examUpcomingBadge: '{n} dans les 7 jours',
-    ttMine: 'Mon emploi du temps', ttOf: 'Emploi du temps de {name}', ttTodayDone: 'Aujourd’hui fini à {time}', ttTodayLessons: '{n} cours aujourd’hui', ttNoSchoolToday: 'Pas d’école aujourd’hui', ttMissing: 'Vendredi à compléter', ttLesson: 'Cours {n}', ttUpcoming: 'À venir', gradesMine: 'Mes notes', gradesOf: 'Notes de {name}', gradesSummary: '{n} notes · {m} matières', gradesCount: '{n} notes', gradesAverage: 'Moy. {n}', gradeUp: 'Progression par rapport à la note précédente', gradeDown: 'Régression par rapport à la note précédente', gradeSame: 'Même note que la précédente',
+    ttMine: 'Mon planning', ttOf: 'Planning de {name}', ttOfVowel: 'Planning d’{name}', ttTodayDone: 'Aujourd’hui fini à {time}', ttTodayLessons: '{n} cours aujourd’hui', ttNoSchoolToday: 'Pas d’école aujourd’hui', ttMissing: 'Vendredi à compléter', ttLesson: 'Cours {n}', ttUpcoming: 'À venir', gradesMine: 'Mes notes', gradesOf: 'Notes de {name}', gradesSummary: '{n} notes · {m} matières', gradesCount: '{n} notes', gradesAverage: 'Moy. {n}', gradeUp: 'Progression par rapport à la note précédente', gradeDown: 'Régression par rapport à la note précédente', gradeSame: 'Même note que la précédente',
     shopPlaceholder: 'Qu’est-ce qui manque à la maison ? Ex. lait, œufs, pain…',
     shopQty: 'Quantité (optionnel)', shopQtyEx: 'Ex. 2, 1 kg, 4 boîtes',
     shopStore: 'Magasin', storeCarrefour: 'Carrefour', storeRami: 'Rami Levy', storeOther: 'Autre',
@@ -264,7 +264,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     examPastTitle: 'כבר עברו', examInDays: 'בעוד {n} ימים', examInOneDay: 'בעוד יום אחד',
 examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6 ימים לפני', examRemD5: '5 ימים לפני', examRemD4: '4 ימים לפני', examRemD3: '3 ימים לפני', examRemD2: 'יומיים לפני', examRemVeille: 'יום אחד לפני (ערב לפני 20:00)',
     examUpcomingBadge: '{n} ב-7 הימים הקרובים',
-    ttMine: 'מערכת השעות שלי', ttOf: 'מערכת שעות של {name}', ttTodayDone: 'היום מסתיים ב-{time}', ttTodayLessons: '{n} שיעורים היום', ttNoSchoolToday: 'אין בית ספר היום', ttMissing: 'יום שישי להשלמה', ttLesson: 'שיעור {n}', ttUpcoming: 'בהמשך', gradesMine: 'הציונים שלי', gradesOf: 'ציונים של {name}', gradesSummary: '{n} ציונים · {m} מקצועות', gradesCount: '{n} ציונים', gradesAverage: 'ממוצע {n}', gradeUp: 'שיפור לעומת הציון הקודם', gradeDown: 'ירידה לעומת הציון הקודם', gradeSame: 'אותו ציון כמו הקודם',
+    ttMine: 'המערכת שלי', ttOf: 'מערכת שעות {name}', ttTodayDone: 'היום מסתיים ב-{time}', ttTodayLessons: '{n} שיעורים היום', ttNoSchoolToday: 'אין בית ספר היום', ttMissing: 'יום שישי להשלמה', ttLesson: 'שיעור {n}', ttUpcoming: 'בהמשך', gradesMine: 'הציונים שלי', gradesOf: 'ציונים של {name}', gradesSummary: '{n} ציונים · {m} מקצועות', gradesCount: '{n} ציונים', gradesAverage: 'ממוצע {n}', gradeUp: 'שיפור לעומת הציון הקודם', gradeDown: 'ירידה לעומת הציון הקודם', gradeSame: 'אותו ציון כמו הקודם',
     shopPlaceholder: 'מה חסר בבית? לדוגמה חלב, ביצים, לחם…',
     shopQty: 'כמות (לא חובה)', shopQtyEx: 'לדוגמה 2, קילו אחד, 4 קופסאות',
     shopStore: 'חנות', storeCarrefour: 'קרפור', storeRami: 'רמי לוי', storeOther: 'אחר',
@@ -2024,12 +2024,17 @@ function timetablesHtml() {
     const open = ttOpen === tt.childId;
     const day = ttDay[tt.childId] != null ? ttDay[tt.childId] : ttTodayIndex();
     const lessons = tt.days[String(day)];
-    const title = tt.childId === me.id ? t('ttMine') : t('ttOf', { name: child ? displayName(child) : '' });
+    const childName = child ? displayName(child) : '';
+    const title = tt.childId === me.id ? t('ttMine')
+      : t(/^[aeiouàâäéèêëîïôöùûü]/i.test(childName) && STR[lang].ttOfVowel ? 'ttOfVowel' : 'ttOf', { name: childName });
     return `<section class="grades-card tt-card">
-      <button type="button" class="grades-toggle" data-tt-toggle="${tt.childId}" aria-expanded="${open}">
-        <span class="grades-title">${child ? avatar(child, true) : ''}${esc(title)}</span>
-        <span class="grades-summary">${esc(tt.classLabel)} · ${esc(ttSummary(tt))}</span>
-        <span class="task-past-chevron ${open ? 'open' : ''}" aria-hidden="true">⌄</span>
+      <button type="button" class="grades-toggle tt-toggle" data-tt-toggle="${tt.childId}" aria-expanded="${open}">
+        ${child ? avatar(child, true) : ''}
+        <span class="tt-heading">
+          <span class="tt-title">${esc(title)}</span>
+          <span class="tt-summary">${esc(tt.classLabel)} · ${esc(ttSummary(tt))}</span>
+        </span>
+        <span class="task-past-chevron tt-chevron ${open ? 'open' : ''}" aria-hidden="true">⌄</span>
       </button>
       ${open ? `<div class="tt-body">
         <div class="tt-days" role="group">${[0,1,2,3,4,5].map((d) => `<button type="button" class="tt-day ${d === day ? 'on' : ''} ${d === ttTodayIndex() && new Date().getDay() <= 5 ? 'today' : ''}" data-tt-day="${tt.childId}|${d}" aria-pressed="${d === day}">${esc(dayNames[d])}</button>`).join('')}</div>

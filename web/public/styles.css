@@ -820,17 +820,28 @@ html[data-theme="dark"] .grades-average.grade-good{color:#30d158;background:rgba
 html[data-theme="dark"] .grades-average.grade-mid{color:#ff9f0a;background:rgba(255,159,10,.14)}
 html[data-theme="dark"] .grades-average.grade-low{color:#ff453a;background:rgba(255,69,58,.14)}
 
-/* Emplois du temps en collapse dans École / בית ספר (2026-12-29). */
+/* Planning en collapse dans École / בית ספר (2026-12-29) :
+   turquoise pour le distinguer des notes orange, titre sur une
+   ligne et résumé en dessous, clair et sombre. */
+.grades-card.tt-card{border-inline-start-color:#0d9488}
+html[data-theme="dark"] .grades-card.tt-card{border-inline-start-color:#2dd4bf}
+.tt-toggle{align-items:center}
+.tt-heading{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;flex:1}
+.tt-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tt-summary{color:var(--muted);font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tt-chevron{color:#0d9488;margin-inline-start:auto}
+html[data-theme="dark"] .tt-summary{color:#a8a8b3}
+html[data-theme="dark"] .tt-chevron{color:#2dd4bf}
 .tt-body{border-top:1px solid var(--line);padding:12px 16px 14px}
 .tt-days{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .tt-day{border:1px solid var(--line);background:transparent;color:var(--soft);font-family:inherit;
   font-size:13.5px;font-weight:700;border-radius:999px;padding:7px 12px;cursor:pointer;text-transform:capitalize}
-.tt-day.today{border-color:#ff9f0a;color:#b45309}
-.tt-day.on{background:#ff9f0a;border-color:#ff9f0a;color:#fff}
+.tt-day.today{border-color:#0d9488;color:#0f766e}
+.tt-day.on{background:#0d9488;border-color:#0d9488;color:#fff}
 .tt-rows{display:flex;flex-direction:column}
 .tt-row{display:flex;gap:14px;align-items:baseline;padding:9px 2px;border-top:1px solid var(--line)}
 .tt-row:first-child{border-top:0}
-.tt-when{flex:0 0 92px;font-weight:800;color:#b45309;font-size:14px;direction:ltr;text-align:start}
+.tt-when{flex:0 0 92px;font-weight:800;color:#0f766e;font-size:14px;direction:ltr;text-align:start}
 html[dir="rtl"] .tt-when{text-align:end}
 .tt-main{display:flex;flex-direction:column;gap:1px;min-width:0}
 .tt-main strong{color:var(--ink);font-size:15.5px}
@@ -838,8 +849,8 @@ html[dir="rtl"] .tt-when{text-align:end}
 .tt-missing{color:var(--muted);font-weight:700;padding:8px 2px}
 html[data-theme="dark"] .tt-body,html[data-theme="dark"] .tt-row{border-color:#2c2c2e}
 html[data-theme="dark"] .tt-day{border-color:#2c2c2e;color:#d8d8de}
-html[data-theme="dark"] .tt-day.today{border-color:#ff9f0a;color:#ffb74d}
-html[data-theme="dark"] .tt-day.on{background:#ff9f0a;border-color:#ff9f0a;color:#1c1c1e}
-html[data-theme="dark"] .tt-when{color:#ffb74d}
+html[data-theme="dark"] .tt-day.today{border-color:#2dd4bf;color:#5eead4}
+html[data-theme="dark"] .tt-day.on{background:#2dd4bf;border-color:#2dd4bf;color:#042f2e}
+html[data-theme="dark"] .tt-when{color:#5eead4}
 html[data-theme="dark"] .tt-main strong{color:#f5f5f7}
 html[data-theme="dark"] .tt-main small,html[data-theme="dark"] .tt-missing{color:#a8a8b3}

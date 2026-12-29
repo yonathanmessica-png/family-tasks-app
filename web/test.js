@@ -2056,8 +2056,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('app.js : onglet École / בית ספר + emplois du temps en collapse FR/HE',
       appJs.text.includes("tabExams: 'École'") && appJs.text.includes("tabExams: 'בית ספר'")
       && appJs.text.includes('timetablesHtml()') && appJs.text.includes('data-tt-toggle')
-      && appJs.text.includes("ttMine: 'Mon emploi du temps'") && appJs.text.includes("ttMine: 'מערכת השעות שלי'")
-      && stylesCss.text.includes('.tt-card') || stylesCss.text.includes('.tt-days{'));
+      && appJs.text.includes("ttMine: 'Mon planning'") && appJs.text.includes("ttOf: 'Planning de {name}'")
+      && appJs.text.includes("ttOfVowel: 'Planning d’{name}'")
+      && appJs.text.includes("ttMine: 'המערכת שלי'") && appJs.text.includes("ttOf: 'מערכת שעות {name}'")
+      && !appJs.text.includes("ttOf: 'מערכת שעות של {name}'")
+      && appJs.text.includes('class="tt-heading"') && appJs.text.includes('class="tt-summary"')
+      && stylesCss.text.includes('.grades-card.tt-card{border-inline-start-color:#0d9488}')
+      && stylesCss.text.includes('html[data-theme="dark"] .grades-card.tt-card{border-inline-start-color:#2dd4bf}')
+      && stylesCss.text.includes('.tt-title{white-space:nowrap'));
 
     const adminGradesAgain = await req('/api/grades', { token: adminToken });
     check('notes : seed idempotent, toujours 27 sans doublon',
