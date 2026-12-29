@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-29-148';
+const APP_VERSION = '2026-12-29-149';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -80,6 +80,7 @@ async function loadDb() {
   seedYairDoctor(db);
   seedYairMedicines(db);
   seedYonathanHapoalim(db);
+  seedEllaMathsRetake(db);
   seedYairGrades(db);
   fixSeededBidiTitles(db);
   fixMilkyShopping(db);
@@ -1949,7 +1950,7 @@ const EXAM_TYPES = ['exam', 'homework'];
    7 / 6 / 5 / 4 / 3 / 2 / 1 jour avant, toujours à 20h ;
    « veille » = 1 jour avant 20h (pas de doublon, pas de matin même).
    Aucun défaut pré-coché : l'utilisateur choisit. */
-const EXAM_REMINDER_SPECS = ['d7', 'd6', 'd5', 'd4', 'd3', 'd2', 'veille'];
+const EXAM_REMINDER_SPECS = ['d7', 'd6', 'd5', 'd4', 'd3', 'd2', 'veille', 'daily1430'];
 const EXAM_REMINDER_DEFAULT = []; // aucun rappel pré-choisi (demande יונתן) : l'utilisateur coche
 const EXAM_REMINDER_DAYS = [7, 3, 2, 1];
 function normalizeExamReminderSpecs(specs) {
@@ -2003,12 +2004,24 @@ function parseExamDate(dateStr, timeStr) {
 function examReminderInstants(dueAt, specs) {
   const p = tzParts(Number(dueAt));
   const chosen = normalizeExamReminderSpecs(specs);
-  return chosen.map((spec) => {
+  return chosen.flatMap((spec) => {
+    if (spec === 'daily1430') {
+      /* Demande יונתן 2026-12-29 : rappel de révision chaque jour à
+         14:30 Asia/Jerusalem pendant la semaine avant le מבחן,
+         sauf le samedi (Shabbat), dernier rappel la veille. */
+      return [7, 6, 5, 4, 3, 2, 1].flatMap((days) => {
+        const d = addDaysYmd(p.year, p.month, p.day, -days);
+        if (ymdWeekday(d.year, d.month, d.day) === 6) return [];
+        return [{ kind: `exam-daily1430-d${days}`, spec, days,
+          at: jerusalemInstant(d.year, d.month, d.day, 14, 30),
+          sent: false, attempts: 0, occurrenceDueAt: Number(dueAt) }];
+      });
+    }
     const days = spec === 'veille' ? 1 : Number(spec.slice(1));
     const d = addDaysYmd(p.year, p.month, p.day, -days);
-    return { kind: `exam-d${days}`, spec, days,
+    return [{ kind: `exam-d${days}`, spec, days,
       at: jerusalemInstant(d.year, d.month, d.day, 20, 0),
-      sent: false, attempts: 0, occurrenceDueAt: Number(dueAt) };
+      sent: false, attempts: 0, occurrenceDueAt: Number(dueAt) }];
   }).filter((r) => r.at < Number(dueAt)).sort((a, b) => a.at - b.at);
 }
 
@@ -2312,6 +2325,61 @@ function seedYonathanHapoalim(state, now = Date.now()) {
   }
   state.seeds[SEED_YONATHAN_HAPOALIM_KEY] = { at: now, tasks: created };
   console.log(`[seed] retrait Hapoalim Yonathan : ${created.length} tâche ajoutée.`);
+  return true;
+}
+
+
+/* Seed ponctuel demandé par יונתן le 2026-12-29 08:41 : rattrapage
+   du מבחן de maths d'Ella le mardi 2027-01-05 (la maîtresse teste
+   ו'2 ce jour-là et veut qu'Ella le repasse après avoir révisé).
+   Rappels de révision chaque jour à 14:30 Asia/Jerusalem, sauf
+   Shabbat (samedi 2027-01-02) : 29, 30, 31 déc., 1er, 3 et 4 janv.
+   Idempotent : marqueur persistant + déduplication enfant/date/
+   matière ; si le contrôle existe déjà, on lui ajoute ces rappels
+   sans doublon au lieu d'en créer un deuxième. */
+const SEED_ELLA_MATHS_RETAKE_KEY = 'ella-maths-retake-2027-01-05-v1';
+function seedEllaMathsRetake(state, now = Date.now()) {
+  if (!state?.users?.length) return false;
+  state.exams ||= []; state.seeds ||= {};
+  if (state.seeds[SEED_ELLA_MATHS_RETAKE_KEY]) return false;
+  const find = (...names) => state.users.find((u) =>
+    names.includes(normName(u.username)) || names.includes(normName(u.name))
+    || names.includes(normName(u.nameFr)) || names.includes(u.nameHe));
+  const yonathan = find('yonathan', 'yonatan', 'jonathan', 'יונתן');
+  const ella = find('ella', 'אלה');
+  if (!yonathan || !ella) return false;
+  const dueAt = jerusalemInstant(2027, 1, 5, 8, 0);
+  const specs = ['daily1430'];
+  const generated = examReminderInstants(dueAt, specs);
+  const exists = state.exams.find((e) => e.childId === ella.id && e.type === 'exam'
+    && e.date === '2027-01-05'
+    && [e.subject, e.subjects?.fr, e.subjects?.he].filter(Boolean)
+      .map(normalizedSubjectKey).includes('maths'));
+  const created = [];
+  if (exists) {
+    exists.reminderSpecs = normalizeExamReminderSpecs(
+      [...(exists.reminderSpecs || []), ...specs]);
+    exists.reminders = Array.isArray(exists.reminders) ? exists.reminders : [];
+    for (const reminder of generated) {
+      if (!exists.reminders.some((r) => r.at === reminder.at)) exists.reminders.push(reminder);
+    }
+    exists.reminders.sort((a, b) => a.at - b.at);
+    created.push(exists.id);
+  } else {
+    const exam = {
+      id: uid(), type: 'exam', childId: ella.id,
+      subject: 'Maths', subjectLang: 'fr',
+      subjects: { fr: 'Maths', he: 'מתמטיקה' },
+      translationPending: [], date: '2027-01-05', time: null, dueAt,
+      reminderSpecs: [...specs], reminders: generated,
+      done: false, doneBy: null, doneAt: null,
+      createdBy: yonathan.id, createdAt: now,
+      source: 'yonathan-request-2026-12-29', seedKey: SEED_ELLA_MATHS_RETAKE_KEY,
+    };
+    state.exams.push(exam); created.push(exam.id);
+  }
+  state.seeds[SEED_ELLA_MATHS_RETAKE_KEY] = { at: now, exams: created };
+  console.log(`[seed] rattrapage maths Ella 5 janv. : ${created.length} contrôle prêt, rappels 14:30 sauf Shabbat.`);
   return true;
 }
 
@@ -3926,4 +3994,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, timetablesForUser, timetableChildKey, TIMETABLES, schoolContactsForUser, SCHOOL_CONTACTS, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
+module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, timetablesForUser, timetableChildKey, TIMETABLES, schoolContactsForUser, SCHOOL_CONTACTS, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, seedEllaMathsRetake, SEED_ELLA_MATHS_RETAKE_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };

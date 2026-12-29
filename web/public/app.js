@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-29-148';
+const APP_VERSION = '2026-12-29-149';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -81,7 +81,7 @@ const STR = {
     examConfirmDelete: 'Supprimer ce contrôle ?', examErrSubject: 'Écris la matière.', examErrChild: 'Choisis Yair ou Ella.',
     examErrDay: 'Choisis le jour.', examEmptyTitle: 'Aucun contrôle à venir, bravo !',
     examPastTitle: 'Déjà passés', examInDays: 'dans {n} jours', examInOneDay: 'dans 1 jour',
-examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant', examRemD5: '5 jours avant', examRemD4: '4 jours avant', examRemD3: '3 jours avant', examRemD2: '2 jours avant', examRemVeille: '1 jour avant (veille 20h)',
+examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant', examRemD5: '5 jours avant', examRemD4: '4 jours avant', examRemD3: '3 jours avant', examRemD2: '2 jours avant', examRemVeille: '1 jour avant (veille 20h)', examRemDaily1430: 'chaque jour à 14h30, sauf Shabbat',
     examUpcomingBadge: '{n} dans les 7 jours',
     ttMine: 'Mon planning', ttOf: 'Planning de {name}', ttOfVowel: 'Planning d’{name}', ttTodayDone: 'Aujourd’hui fini à {time}', ttTodayLessons: '{n} cours aujourd’hui', ttNoSchoolToday: 'Pas d’école aujourd’hui', ttMissing: 'Vendredi à compléter', ttLesson: 'Cours {n}', ttUpcoming: 'À venir', zoneNotes: 'Notes', zonePlanning: 'Planning', zoneContacts: 'Contacts école', contactsSummary: '{n} contacts · appel ou mail en 1 tap', contactCall: 'Appeler {name}', contactMail: 'Écrire un mail', gradesMine: 'Mes notes', gradesOf: 'Notes de {name}', gradesSummary: '{n} notes · {m} matières', gradesCount: '{n} notes', gradesAverage: 'Moy. {n}', gradeUp: 'Progression par rapport à la note précédente', gradeDown: 'Régression par rapport à la note précédente', gradeSame: 'Même note que la précédente',
     shopPlaceholder: 'Qu’est-ce qui manque à la maison ? Ex. lait, œufs, pain…',
@@ -262,7 +262,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     examConfirmDelete: 'למחוק את המבחן הזה?', examErrSubject: 'כתוב את המקצוע.', examErrChild: 'בחר יאיר או אלה.',
     examErrDay: 'בחר את היום.', examEmptyTitle: 'אין מבחנים קרובים, כל הכבוד!',
     examPastTitle: 'כבר עברו', examInDays: 'בעוד {n} ימים', examInOneDay: 'בעוד יום אחד',
-examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6 ימים לפני', examRemD5: '5 ימים לפני', examRemD4: '4 ימים לפני', examRemD3: '3 ימים לפני', examRemD2: 'יומיים לפני', examRemVeille: 'יום אחד לפני (ערב לפני 20:00)',
+examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6 ימים לפני', examRemD5: '5 ימים לפני', examRemD4: '4 ימים לפני', examRemD3: '3 ימים לפני', examRemD2: 'יומיים לפני', examRemVeille: 'יום אחד לפני (ערב לפני 20:00)', examRemDaily1430: 'כל יום ב־14:30, חוץ משבת',
     examUpcomingBadge: '{n} ב-7 הימים הקרובים',
     ttMine: 'המערכת שלי', ttOf: 'מ. שעות של {name}', ttTodayDone: 'היום מסתיים ב-{time}', ttTodayLessons: '{n} שיעורים היום', ttNoSchoolToday: 'אין בית ספר היום', ttMissing: 'יום שישי להשלמה', ttLesson: 'שיעור {n}', ttUpcoming: 'בהמשך', zoneNotes: 'ציונים', zonePlanning: 'מ. שעות', zoneContacts: 'אנשי קשר', contactsSummary: '{n} אנשי קשר · חיוג או מייל בלחיצה אחת', contactCall: 'להתקשר ל{name}', contactMail: 'לשלוח מייל', gradesMine: 'הציונים שלי', gradesOf: 'ציונים של {name}', gradesSummary: '{n} ציונים · {m} מקצועות', gradesCount: '{n} ציונים', gradesAverage: 'ממוצע {n}', gradeUp: 'שיפור לעומת הציון הקודם', gradeDown: 'ירידה לעומת הציון הקודם', gradeSame: 'אותו ציון כמו הקודם',
     shopPlaceholder: 'מה חסר בבית? לדוגמה חלב, ביצים, לחם…',
@@ -1885,7 +1885,7 @@ function examCardHtml(exam) {
         <span class="pill when">${icon('cal')}${esc(whenCap)}${exam.time ? ' · ' + esc(exam.time) : ''}</span>
         <span class="pill countdown ${d <= 2 && d >= 0 ? 'overdue' : ''} ${d <= 1 && d >= 0 ? 'countdown-soon' : ''}">${esc(examCountdown(exam))}</span>
         ${exam.done && exam.doneBy ? `<span class="pill">${icon('check')}${esc(t('doneBy', { name: displayName(userById(exam.doneBy)) }))}</span>` : ''}
-        ${(exam.reminderSpecs || []).length ? `<span class="pill">${icon('bell')}${esc((exam.reminderSpecs || []).map((s) => t({ d7: 'examRemD7', d6: 'examRemD6', d5: 'examRemD5', d4: 'examRemD4', d3: 'examRemD3', d2: 'examRemD2', veille: 'examRemVeille' }[s] || 'examReminders')).join(' · '))}</span>` : ''}
+        ${(exam.reminderSpecs || []).length ? `<span class="pill">${icon('bell')}${esc((exam.reminderSpecs || []).map((s) => t({ d7: 'examRemD7', d6: 'examRemD6', d5: 'examRemD5', d4: 'examRemD4', d3: 'examRemD3', d2: 'examRemD2', veille: 'examRemVeille', daily1430: 'examRemDaily1430' }[s] || 'examReminders')).join(' · '))}</span>` : ''}
       </div>
     </div>
     <div class="task-actions">
@@ -2275,6 +2275,7 @@ function renderExamForm(el) {
     setBusy(submitBtn, true);
     try {
       const reminderSpecs = [...el.querySelectorAll('[data-exam-reminder].on')].map((b) => b.dataset.examReminder);
+      if (editing && (editing.reminderSpecs || []).includes('daily1430')) reminderSpecs.push('daily1430');
       const body = { type: examType, childId: examChild, subject, date, time, reminderSpecs };
       if (editing) await api('/api/exams/' + editing.id, { method: 'PATCH', body });
       else await api('/api/exams', { method: 'POST', body });

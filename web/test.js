@@ -2415,6 +2415,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
             === '2026-12-29T10:00:00.000Z,2027-01-04T10:00:00.000Z',
           JSON.stringify(hap.reminders));
       }
+      {
+        const { seedEllaMathsRetake, SEED_ELLA_MATHS_RETAKE_KEY } = require('./server');
+        const retakeState = { users: [
+          { id: 'u-yon', username: 'yonathan', name: 'Yonathan', nameFr: 'Yonathan', nameHe: 'יונתן' },
+          { id: 'u-ella', username: 'ella', name: 'Ella', nameFr: 'Ella', nameHe: 'אלה' },
+        ], exams: [] };
+        const rFirst = seedEllaMathsRetake(retakeState, Date.UTC(2026, 11, 29, 6, 42));
+        const rSecond = seedEllaMathsRetake(retakeState, Date.UTC(2026, 11, 29, 6, 43));
+        const retake = retakeState.exams[0];
+        check('seed rattrapage maths Ella : 1 מבחן idempotent, mardi 5 janv. 2027, Ella seulement',
+          rFirst === true && rSecond === false && retakeState.exams.length === 1
+          && !!retakeState.seeds[SEED_ELLA_MATHS_RETAKE_KEY]
+          && retake.type === 'exam' && retake.childId === 'u-ella'
+          && retake.date === '2027-01-05' && retake.subjects.fr === 'Maths'
+          && retake.subjects.he === 'מתמטיקה'
+          && new Date(retake.dueAt).toISOString() === '2027-01-05T06:00:00.000Z',
+          JSON.stringify(retake));
+        check('seed rattrapage maths Ella : rappels 14:30 Jérusalem chaque jour sauf Shabbat 2 janv.',
+          retake.reminderSpecs.join(',') === 'daily1430'
+          && retake.reminders.map((r) => new Date(r.at).toISOString()).join(',')
+            === '2026-12-29T12:30:00.000Z,2026-12-30T12:30:00.000Z,2026-12-31T12:30:00.000Z,2027-01-01T12:30:00.000Z,2027-01-03T12:30:00.000Z,2027-01-04T12:30:00.000Z',
+          JSON.stringify(retake.reminders));
+      }
       const { fixSeededBidiTitles } = require('./server');
       const garbled = { tasks: [{ title: 'Devoirs de 5 : מקרא questions dans le cahier',
         titles: { fr: 'Devoirs de 5 : מקרא questions dans le cahier', he: 'שיעורי בית במקרא: 5 שאלות במחברת' } }] };
