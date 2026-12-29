@@ -1,5 +1,5 @@
 /* Service worker — cache app shell + réception Web Push. */
-const CACHE = 'homeflow-v107';
+const CACHE = 'homeflow-v108';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest',
   '/icons/icon-192.png?v=5', '/icons/icon-512.png?v=5'];
 
@@ -37,7 +37,7 @@ self.addEventListener('fetch', (e) => {
   );
 });
 self.addEventListener('push', (e) => {
-  let data = { title: 'HomeFlow', body: 'Petit rappel de la famille.', url: '/' };
+  let data = { title: '🏠 HomeFlow', body: 'Petit rappel de la famille.', url: '/' };
   try { data = { ...data, ...e.data.json() }; } catch (_) { if (e.data) data.body = e.data.text(); }
   e.waitUntil(self.registration.showNotification(data.title, {
     body: data.body,
@@ -71,7 +71,7 @@ self.addEventListener('notificationclick', (e) => {
         });
         const data = await res.json().catch(() => null);
         if (!res.ok) throw new Error('pickup-answer ' + res.status);
-        await self.registration.showNotification('HomeFlow', {
+        await self.registration.showNotification((data && data.notificationTitle) || '✅ HomeFlow', {
           body: (data && data.message) || 'HomeFlow',
           icon: '/icons/icon-192.png?v=5', badge: '/icons/icon-192.png?v=5',
           tag: 'pickup-answer-' + e.notification.data.taskId, renotify: true,

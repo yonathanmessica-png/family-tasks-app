@@ -909,7 +909,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const yairPush = diagHe.json.users.find((u) => u.id === yairId).lastPush;
     check('notification destinataire hébreu : marque HomeFlow + corps en hébreu',
       yairPush?.context === 'rappel-m15' && yairPush?.payloadLang === 'he' &&
-      yairPush?.payloadTitle === 'HomeFlow' &&
+      yairPush?.payloadTitle === '⏰ HomeFlow' &&
       (yairPush?.payloadBody || '').includes('[he] Ranger ta chambre'),
       JSON.stringify(yairPush));
 
@@ -2742,6 +2742,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       check('pickup : boutons Android dans la notification + réponse directe SW',
         swJs.text.includes("e.action === 'pickup-yes'") && swJs.text.includes('/pickup-answer')
         && appJs.text.includes('pickupOverlayHtml') && appJs.text.includes('data-pickup-answer'));
+      const serverSrcEmoji = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+      check('notifications : emojis validés par יונתן (titres, boutons, thèmes de tâche)',
+        ['⏰ HomeFlow','📝 HomeFlow','📚 HomeFlow','⚠️ HomeFlow','☔ HomeFlow','🎒 HomeFlow','🔁 HomeFlow','🚨 HomeFlow','🙋 HomeFlow','📌 HomeFlow','🎉','🏆','🛒 HomeFlow','📍 HomeFlow','🗺️ HomeFlow','🔔 HomeFlow','✅ Oui','❌ Non','🛂','💍','🏦','💊','🩺','🏀']
+          .every((x) => serverSrcEmoji.includes(x))
+        && swJs.text.includes('🏠 HomeFlow') && swJs.text.includes('notificationTitle')
+        && ellaNo.json.notificationTitle === '👍 HomeFlow'
+        && yairYes.json.notificationTitle === '✅ HomeFlow'
+        && ellaLateYes.json.notificationTitle === '🙌 HomeFlow');
       await req('/api/tasks/' + pickupId, { method: 'DELETE', token: adminToken });
     }
 

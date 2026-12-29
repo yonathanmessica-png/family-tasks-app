@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-29-158';
+const APP_VERSION = '2026-12-29-159';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -490,16 +490,16 @@ const STR = {
     cantEditTask: 'Tu ne peux modifier que tes propres tâches. Demande à un admin pour celle-ci.', cantDoneTask: 'Seuls les destinataires peuvent cocher cette tâche.',
     cantClaimTask: 'Seuls les destinataires peuvent dire « je m’en occupe ».', claimSingleTask: 'Cette tâche n’a qu’un destinataire, pas besoin de la prendre.',
     alreadyClaimed: 'Cette tâche est déjà prise par {name}.', cantReleaseClaim: 'Seul celui qui s’en occupe (ou un admin) peut la libérer.',
-    adminReassignClaim: 'Seuls les admins peuvent réassigner cette tâche.', claimTitle: 'HomeFlow',
+    adminReassignClaim: 'Seuls les admins peuvent réassigner cette tâche.', claimTitle: '🙋 HomeFlow', assignedTitle: '📌 HomeFlow',
     claimBody: (name, title) => `${title} — ${name} s’en occupe.`,
     assignedBody: (title) => `On t’a assigné : ${title}`,
     pushIncomplete: 'Abonnement push incomplet (endpoint ou clés manquants). Réessaie « Activer les notifications ».',
     notFound: 'Introuvable.', serverError: 'Erreur serveur.',
-    reminderTitle: 'HomeFlow',
-    doneTitle: 'Tâche faite, bravo !', testTitle: 'HomeFlow — test',
+    reminderTitle: '⏰ HomeFlow',
+    doneTitle: '🎉 Tâche faite, bravo !', examDoneTitle: '🏆 Tâche faite, bravo !', testTitle: '🔔 HomeFlow — test',
     testBody: 'Parfait, les notifications marchent sur cet appareil.',
     shoppingFields: 'Écris ce qui manque à la maison.', shoppingNotFound: 'Article introuvable.', shoppingQtyInvalid: 'La quantité doit être un nombre de 1 à 100.',
-    shoppingAddedTitle: 'HomeFlow — Courses',
+    shoppingAddedTitle: '🛒 HomeFlow — Courses',
     shoppingAddedBody: (name, item, store) => `${name} a ajouté : ${item} — ${store}`,
     storeNames: { carrefour: 'Carrefour', rami: 'Rami Levy', other: 'Autre magasin' },
     cantDeleteShopping: 'Seul celui qui a ajouté cet article (ou un admin) peut le supprimer.',
@@ -507,7 +507,7 @@ const STR = {
     cantEditExam: 'Tu ne peux modifier que tes propres contrôles. Demande à un admin pour celui-ci.',
     cantAddExamForOther: 'Tu peux ajouter un contrôle seulement pour toi.',
     examForChildOnly: 'Un contrôle est pour un enfant (Yair, Ella ou Liroy), jamais pour un parent.',
-    examTitle: 'HomeFlow — Contrôles',
+    examTitle: '📝 HomeFlow — Contrôles', homeworkTitle: '📚 HomeFlow — Contrôles',
     examTypeNames: { exam: 'Contrôle', homework: 'Devoir important' },
     examReminderBody: (type, subject, name, when, days) => `${type} de ${subject} pour ${name} — ${when}${days}. Commence à réviser !`,
     examInDays: (n) => n === 0 ? ' (aujourd’hui)' : n === 1 ? ' (demain)' : ` (dans ${n} jours)`,
@@ -517,21 +517,21 @@ const STR = {
     locFamilyOnly: 'Seuls les parents, Ella et Yair peuvent utiliser la localisation famille.',
     locTargetOnly: 'Tu peux demander la position à un autre membre de la famille : Papa, Maman, Yair ou Ella.',
     locInvalid: 'Position invalide. Réessaie dehors ou près d’une fenêtre.',
-    locTitle: 'HomeFlow — Localisation',
+    locTitle: '📍 HomeFlow — Localisation', locSharedTitle: '🗺️ HomeFlow — Localisation',
     locRequestBody: (name) => `${name} te demande où tu es. Ouvre HomeFlow et appuie sur « Partager ma position ».`,
     locSharedBody: (name) => `${name} a partagé sa position. Ouvre HomeFlow pour la voir sur la carte.`,
-    weatherTitle: 'HomeFlow — Pluie aujourd’hui',
+    weatherTitle: '☔ HomeFlow — Pluie aujourd’hui',
     weatherBody: () => 'Il va pleuvoir aujourd’hui à Tel Aviv. Prends un parapluie !',
-    lateHomeworkTitle: 'HomeFlow — Devoir urgent pas encore fait',
+    lateHomeworkTitle: '⚠️ HomeFlow — Devoir urgent pas encore fait',
     lateHomeworkBody: (name, subject, when) => `${name} n’a pas encore coché fait son devoir urgent de ${subject} pour ${when}.`,
     lateHomeworkWhen: (days) => days === 0 ? 'aujourd’hui' : 'demain',
-    pickupTitle: 'HomeFlow — Récupérer Liroy',
+    pickupTitle: '🎒 HomeFlow — Récupérer Liroy', pickupRepeatTitle: '🔁 HomeFlow — Récupérer Liroy',
     pickupQuestion: (title, time) => `Tu vas chercher Liroy ?\n${title} · ${time}`,
-    pickupYes: 'Oui, je m’en occupe', pickupNo: 'Non, pas aujourd’hui',
+    pickupYes: '✅ Oui, je m’en occupe', pickupNo: '❌ Non, pas aujourd’hui',
     pickupMine: 'Parfait, c’est toi qui récupères Liroy.',
     pickupOther: (name) => `${name} s’en occupe, pas besoin.`,
     pickupNoted: 'Noté, merci.',
-    pickupAlertTitle: 'HomeFlow — Liroy à récupérer',
+    pickupAlertTitle: '🚨 HomeFlow — Liroy à récupérer',
     pickupAlertBody: (title, time) => `Personne n’a encore dit oui pour récupérer Liroy.\n${title} · ${time}`,
     forNames: (names) => `pour ${names || 'la famille'}`,
     doneBy: (name) => `fait par ${name}`,
@@ -549,16 +549,16 @@ const STR = {
     cantEditTask: 'אפשר לערוך רק משימות שיצרת. בקש ממנהל לערוך את זו.', cantDoneTask: 'רק הנמענים יכולים לסמן את המשימה הזו.',
     cantClaimTask: 'רק הנמענים יכולים להגיד « אני מטפל בזה ».', claimSingleTask: 'למשימה הזו יש נמען אחד בלבד, אין צורך לקחת אותה.',
     alreadyClaimed: 'המשימה הזו כבר נלקחה על ידי {name}.', cantReleaseClaim: 'רק מי שמטפל בזה (או מנהל) יכול לשחרר אותה.',
-    adminReassignClaim: 'רק מנהלים יכולים להעביר את המשימה הזו למישהו אחר.', claimTitle: 'HomeFlow',
+    adminReassignClaim: 'רק מנהלים יכולים להעביר את המשימה הזו למישהו אחר.', claimTitle: '🙋 HomeFlow', assignedTitle: '📌 HomeFlow',
     claimBody: (name, title, claimer) => `${title} — ${name} ${heVerb(claimer, 'מטפל', 'מטפלת')} בזה.`,
     assignedBody: (title) => `הועבר אליך: ${title}`,
     pushIncomplete: 'המנוי להתראות לא שלם (חסר endpoint או מפתחות). נסה שוב « הפעל התראות ».',
     notFound: 'לא נמצא.', serverError: 'שגיאת שרת.',
-    reminderTitle: 'HomeFlow',
-    doneTitle: 'המשימה בוצעה, כל הכבוד!', testTitle: 'HomeFlow — בדיקה',
+    reminderTitle: '⏰ HomeFlow',
+    doneTitle: '🎉 המשימה בוצעה, כל הכבוד!', examDoneTitle: '🏆 המשימה בוצעה, כל הכבוד!', testTitle: '🔔 HomeFlow — בדיקה',
     testBody: 'מעולה, ההתראות עובדות במכשיר הזה.',
     shoppingFields: 'כתוב מה חסר בבית.', shoppingNotFound: 'המוצר לא נמצא.', shoppingQtyInvalid: 'הכמות חייבת להיות מספר מ־1 עד 100.',
-    shoppingAddedTitle: 'HomeFlow — קניות',
+    shoppingAddedTitle: '🛒 HomeFlow — קניות',
     shoppingAddedBody: (name, item, store, actor) => `${name} ${heVerb(actor, 'הוסיף', 'הוסיפה')}: ${item} — ${store}`,
     storeNames: { carrefour: 'קרפור', rami: 'רמי לוי', other: 'חנות אחרת' },
     cantDeleteShopping: 'רק מי שהוסיף את המוצר הזה (או מנהל) יכול למחוק אותו.',
@@ -566,7 +566,7 @@ const STR = {
     cantEditExam: 'אפשר לערוך רק מבחנים שיצרת. בקש ממנהל לערוך את זה.',
     cantAddExamForOther: 'אפשר להוסיף מבחן רק לעצמך.',
     examForChildOnly: 'מבחן הוא לילד (יאיר, אלה או לירוי), אף פעם לא להורה.',
-    examTitle: 'HomeFlow — מבחנים',
+    examTitle: '📝 HomeFlow — מבחנים', homeworkTitle: '📚 HomeFlow — מבחנים',
     examTypeNames: { exam: 'מבחן', homework: 'עבודת בית להגשה' },
     examReminderBody: (type, subject, name, when, days, child) => `${type} ב${subject} עבור ${name} — ${when}${days}. ${genderOf(child) === 'f' ? 'התחילי' : genderOf(child) === 'm' ? 'התחל' : 'התחל/י'} ללמוד!`,
     examInDays: (n) => n === 0 ? ' (היום)' : n === 1 ? ' (מחר)' : ` (בעוד ${n} ימים)`,
@@ -576,22 +576,22 @@ const STR = {
     locFamilyOnly: 'רק ההורים, אלה ויאיר יכולים להשתמש במיקום המשפחתי.',
     locTargetOnly: 'אפשר לבקש מיקום מחבר אחר במשפחה: אבא, אמא, יאיר או אלה.',
     locInvalid: 'מיקום לא תקין. נסה שוב בחוץ או ליד חלון.',
-    locTitle: 'HomeFlow — מיקום',
+    locTitle: '📍 HomeFlow — מיקום', locSharedTitle: '🗺️ HomeFlow — מיקום',
     locRequestBody: (name, requester, recipient) => `${name} ${heVerb(requester, 'שואל', 'שואלת')} איפה ${genderOf(recipient) === 'f' ? 'את' : genderOf(recipient) === 'm' ? 'אתה' : 'אתה/את'}. ${genderOf(recipient) === 'f' ? 'פתחי' : genderOf(recipient) === 'm' ? 'פתח' : 'פתח/י'} את HomeFlow ו${genderOf(recipient) === 'f' ? 'לחצי' : genderOf(recipient) === 'm' ? 'לחץ' : 'לחץ/י'} על « שתף את המיקום שלי ».`,
     locSharedBody: (name, actor, recipient) => `${name} ${heVerb(actor, 'שיתף', 'שיתפה')} את המיקום. ${genderOf(recipient) === 'f' ? 'פתחי' : genderOf(recipient) === 'm' ? 'פתח' : 'פתח/י'} את HomeFlow כדי לראות אותו על המפה.`,
-    weatherTitle: 'HomeFlow — גשם היום',
+    weatherTitle: '☔ HomeFlow — גשם היום',
     weatherBody: (recipient) => `היום צפוי גשם בתל אביב. ${genderOf(recipient) === 'f' ? 'קחי' : genderOf(recipient) === 'm' ? 'קח' : 'קח/י'} מטרייה!`,
-    lateHomeworkTitle: 'HomeFlow — עבודת בית דחופה עוד לא בוצעה',
+    lateHomeworkTitle: '⚠️ HomeFlow — עבודת בית דחופה עוד לא בוצעה',
     lateHomeworkBody: (name, subject, when, child) => `${name} עוד לא ${heVerb(child, 'סימן', 'סימנה')} שבוצעה עבודת הבית הדחופה ב${subject} ל${when}.`,
     lateHomeworkWhen: (days) => days === 0 ? 'היום' : 'מחר',
-    pickupTitle: 'HomeFlow — לאסוף את לירוי',
+    pickupTitle: '🎒 HomeFlow — לאסוף את לירוי', pickupRepeatTitle: '🔁 HomeFlow — לאסוף את לירוי',
     pickupQuestion: (title, time, recipient) => `${genderOf(recipient) === 'f' ? 'את הולכת' : genderOf(recipient) === 'm' ? 'אתה הולך' : 'אתה/את הולך/ת'} לאסוף את לירוי?\n${title} · ${time}`,
-    pickupYes: (recipient) => `כן, אני ${heVerb(recipient, 'מטפל', 'מטפלת')} בזה`,
-    pickupNo: (recipient) => genderOf(recipient) === 'f' ? 'לא יכולה היום' : genderOf(recipient) === 'm' ? 'לא יכול היום' : 'לא יכול/ה היום',
+    pickupYes: (recipient) => `✅ כן, אני ${heVerb(recipient, 'מטפל', 'מטפלת')} בזה`,
+    pickupNo: (recipient) => '❌ ' + (genderOf(recipient) === 'f' ? 'לא יכולה היום' : genderOf(recipient) === 'm' ? 'לא יכול היום' : 'לא יכול/ה היום'),
     pickupMine: (recipient) => `מעולה, ${genderOf(recipient) === 'f' ? 'את מטפלת' : genderOf(recipient) === 'm' ? 'אתה מטפל' : 'אתה/את מטפל/ת'} בזה.`,
     pickupOther: (name, holder) => `${name} ${heVerb(holder, 'מטפל', 'מטפלת')} בזה, לא צריך.`,
     pickupNoted: 'נרשם, תודה.',
-    pickupAlertTitle: 'HomeFlow — לאסוף את לירוי',
+    pickupAlertTitle: '🚨 HomeFlow — לאסוף את לירוי',
     pickupAlertBody: (title, time) => `עוד לא נמצא מי שיאסוף את לירוי.\n${title} · ${time}`,
     forNames: (names) => `עבור ${names || 'המשפחה'}`,
     doneBy: (name) => `בוצע על ידי ${name}`,
@@ -1965,6 +1965,26 @@ async function pushToUsers(userIds, payload, context = 'push') {
   await saveDb().catch((e) => console.error('pushLog save', e.message));
   return result;
 }
+
+/* Emoji du rappel selon le titre de la tâche (validé par יונתן le
+   2026-12-29) : on cherche dans les titres FR et HE, le premier
+   thème reconnu gagne, sinon ⏰. */
+function taskReminderEmoji(task) {
+  const text = [task.title, task.titles?.fr, task.titles?.he].filter(Boolean).join(' ').toLowerCase();
+  const rules = [
+    ['🛂', /passeport|דרכון/],
+    ['💍', /mariage|חתונה/],
+    ['🏦', /banque|hapoalim|בנק|הפועלים/],
+    ['💊', /médicament|medicament|תרופה|תרופות/],
+    ['🩺', /docteur|médecin|medecin|rendez-vous médical|רופא|רופאה|מכבי/],
+    ['🏀', /basket|כדורסל/],
+    ['🛒', /courses|קניות|supermarché|supermarche/],
+    ['📚', /révision|revision|réviser|reviser|לימודים|ללמוד|חזרה/],
+    ['🎒', /récupérer|recuperer|aller chercher|école|ecole|לאסוף|בית ספר|צהרון/],
+  ];
+  for (const [emoji, re] of rules) if (re.test(text)) return emoji;
+  return '⏰';
+}
 function taskPayload(task, kind, occurrenceDueAt = task.dueAt) {
   return (recipient) => {
     const lang = normLang(recipient?.language);
@@ -1975,7 +1995,7 @@ function taskPayload(task, kind, occurrenceDueAt = task.dueAt) {
       timeZone: 'Asia/Jerusalem',
     });
     const shown = (task.titles && task.titles[lang]) || task.title;
-    return { title: t(lang, kind), body: `${shown} — ${STR[lang].forNames(names)}, ${when}`, url: '/', tag: 'task-' + task.id + '-' + occurrenceDueAt };
+    return { title: kind === 'reminderTitle' ? `${taskReminderEmoji(task)} HomeFlow` : t(lang, kind), body: `${shown} — ${STR[lang].forNames(names)}, ${when}`, url: '/', tag: 'task-' + task.id + '-' + occurrenceDueAt };
   };
 }
 
@@ -2620,7 +2640,7 @@ function examPayload(exam, reminder) {
       weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Jerusalem',
     });
     const subject = (exam.subjects && exam.subjects[l]) || exam.subject;
-    return { title: t(l, 'examTitle'),
+    return { title: t(l, exam.type === 'homework' ? 'homeworkTitle' : 'examTitle'),
       body: STR[l].examReminderBody(STR[l].examTypeNames[exam.type] || exam.type, subject,
         displayName(child, l, recipient), when, STR[l].examInDays(reminder.days), child),
       url: '/', tag: 'exam-' + exam.id + '-' + reminder.kind };
@@ -2887,7 +2907,7 @@ function pickupPayload(task, repeat = false) {
     const yes = l === 'he' ? STR.he.pickupYes(recipient) : STR.fr.pickupYes;
     const no = l === 'he' ? STR.he.pickupNo(recipient) : STR.fr.pickupNo;
     return {
-      title: STR[l].pickupTitle,
+      title: repeat ? STR[l].pickupRepeatTitle : STR[l].pickupTitle,
       body: (repeat ? (l === 'he' ? 'עוד לא ענו — ' : 'Toujours pas de réponse — ') : '')
         + (l === 'he'
           ? STR.he.pickupQuestion(shown, pickupTimeLabel(task, l), recipient)
@@ -3423,7 +3443,7 @@ async function api(req, res, url) {
       if (holder && holder.id !== me.id) {
         st.answers[me.id] = 'yes';
         await saveDb();
-        return sendJson(res, 200, { ok: true, alreadyClaimed: true,
+        return sendJson(res, 200, { ok: true, alreadyClaimed: true, notificationTitle: '🙌 HomeFlow',
           message: lang === 'he'
             ? STR.he.pickupOther(displayName(holder, lang, me), holder)
             : STR.fr.pickupOther(displayName(holder, lang, me)),
@@ -3448,7 +3468,7 @@ async function api(req, res, url) {
             url: '/', tag: 'claim-' + task.id + '-' + task.dueAt };
         }, 'pickup-oui').catch((e) => console.error(e));
       }
-      return sendJson(res, 200, { ok: true, claimed: true,
+      return sendJson(res, 200, { ok: true, claimed: true, notificationTitle: '✅ HomeFlow',
         message: lang === 'he' ? STR.he.pickupMine(me) : STR.fr.pickupMine,
         task: taskForUser(task, lang) });
     }
@@ -3458,7 +3478,7 @@ async function api(req, res, url) {
       await notifyPickupAlert(task).catch((e) => console.error(e));
       await saveDb().catch(() => {});
     }
-    return sendJson(res, 200, { ok: true, answer: 'no',
+    return sendJson(res, 200, { ok: true, answer: 'no', notificationTitle: holder && holder.id !== me.id ? '🙌 HomeFlow' : '👍 HomeFlow',
       message: holder && holder.id !== me.id
         ? (lang === 'he' ? STR.he.pickupOther(displayName(holder, lang, me), holder)
           : STR.fr.pickupOther(displayName(holder, lang, me)))
@@ -3607,7 +3627,7 @@ async function api(req, res, url) {
               url: '/', tag: 'task-' + task.id + '-' + completedOccurrenceDueAt };
           }
           if (assignedBy && recipient?.id === claimer.id) {
-            return { title: t(l, 'claimTitle'), body: STR[l].assignedBody(shown),
+            return { title: t(l, 'assignedTitle'), body: STR[l].assignedBody(shown),
               url: '/', tag: 'claim-' + task.id + '-' + task.dueAt };
           }
           return { title: t(l, 'claimTitle'), body: STR[l].claimBody(displayName(claimer, l, recipient), shown, claimer),
@@ -3943,7 +3963,7 @@ async function api(req, res, url) {
           ...db.users.filter((u) => isAdmin(u)).map((u) => u.id)])].filter((id) => id !== me.id);
         pushToUsers(targets, (recipient) => { const l = normLang(recipient?.language);
           const subject = (exam.subjects && exam.subjects[l]) || exam.subject;
-          return { title: t(l, 'doneTitle'),
+          return { title: t(l, 'examDoneTitle'),
             body: `${STR[l].examTypeNames[exam.type] || exam.type} · ${subject} — ${STR[l].doneBy(displayName(me, l, recipient))}`,
             url: '/', tag: 'exam-done-' + exam.id }; }, 'controle-fait').catch((e) => console.error(e));
       }
@@ -4053,7 +4073,7 @@ async function api(req, res, url) {
       .map((u) => u.id);
     pushToUsers(recipientIds, (recipient) => {
       const l = normLang(recipient?.language);
-      return { title: t(l, 'locTitle'), body: STR[l].locSharedBody(displayName(me, l, recipient), me, recipient),
+      return { title: t(l, 'locSharedTitle'), body: STR[l].locSharedBody(displayName(me, l, recipient), me, recipient),
         url: '/?tab=localisation', tag: 'location-shared-' + me.id };
     }, 'localisation-partagee').catch((e) => console.error('location push', e.message));
     return sendJson(res, 200, { ok: true, position });
