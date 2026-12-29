@@ -2512,6 +2512,35 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           && wpState.tasks[2].titles.he.includes("זאב ז'בוטינסקי 168"),
           JSON.stringify(wpState.tasks.slice(1)));
       }
+      {
+        const { seedMeitarWorkshops, SEED_MEITAR_WORKSHOPS_KEY } = require('./server');
+        const mwState = { users: [
+          { id: 'u-yon', username: 'yonathan', name: 'Yonathan', nameFr: 'Yonathan', nameHe: 'יונתן' },
+        ], tasks: [] };
+        const mFirst = seedMeitarWorkshops(mwState, Date.UTC(2026, 11, 29, 11, 44));
+        const mSecond = seedMeitarWorkshops(mwState, Date.UTC(2026, 11, 29, 11, 45));
+        check('seed ateliers Meitar : 3 tâches idempotentes, Yonathan seul',
+          mFirst === true && mSecond === false && mwState.tasks.length === 3
+          && !!mwState.seeds[SEED_MEITAR_WORKSHOPS_KEY]
+          && mwState.tasks.every((t) => t.assigneeIds.join(',') === 'u-yon' && t.createdBy === 'u-yon'),
+          JSON.stringify(mwState.tasks));
+        check('seed ateliers Meitar : lundis 18, 25 janv. et 1er févr. 2027 20:00 Jérusalem, rappel veille 20:00',
+          mwState.tasks.map((t) => new Date(t.dueAt).toISOString()).join(',')
+            === '2027-01-18T18:00:00.000Z,2027-01-25T18:00:00.000Z,2027-02-01T18:00:00.000Z'
+          && mwState.tasks.every((t) => t.reminderSpecs.join(',') === 'veille')
+          && mwState.tasks.map((t) => new Date(t.reminders[0].at).toISOString()).join(',')
+            === '2027-01-17T18:00:00.000Z,2027-01-24T18:00:00.000Z,2027-01-31T18:00:00.000Z',
+          JSON.stringify(mwState.tasks));
+        check('seed ateliers Meitar : titres FR/HE sans mélange, horaire 20:00-21:30',
+          mwState.tasks.every((t) => t.titles.fr.includes('Meitar')
+            && t.titles.fr.includes('20:00-21:30')
+            && !/[\u0590-\u05FF]/.test(t.titles.fr)
+            && t.titles.he.includes('מיתר')
+            && t.titles.he.includes('שלי חרמץ')
+            && t.titles.he.includes('20:00-21:30')
+            && !/[A-Za-z]/.test(t.titles.he)),
+          JSON.stringify(mwState.tasks.map((t) => t.titles)));
+      }
       const { fixSeededBidiTitles } = require('./server');
       const garbled = { tasks: [{ title: 'Devoirs de 5 : מקרא questions dans le cahier',
         titles: { fr: 'Devoirs de 5 : מקרא questions dans le cahier', he: 'שיעורי בית במקרא: 5 שאלות במחברת' } }] };

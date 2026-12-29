@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-29-156';
+const APP_VERSION = '2026-12-29-157';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -82,6 +82,7 @@ async function loadDb() {
   seedYonathanHapoalim(db);
   seedEllaMathsRetake(db);
   seedWeddingPassportReminders(db);
+  seedMeitarWorkshops(db);
   seedYairGrades(db);
   fixSeededBidiTitles(db);
   fixMilkyShopping(db);
@@ -2484,6 +2485,56 @@ function seedWeddingPassportReminders(state, now = Date.now()) {
   return true;
 }
 
+/* Seed ponctuel demandé par יונתן le 2026-12-29 13:44 : les
+   3 ateliers parents de Meitar (climat de classe de לירוי, animés
+   par שלי חרמץ), lundis 2027-01-18, 2027-01-25 et 2027-02-01 de
+   20:00 à 21:30, dans HomeFlow pour Yonathan seul, rappel la veille
+   à 20:00 Asia/Jerusalem. Idempotent : marqueur + déduplication
+   titre/date. */
+const SEED_MEITAR_WORKSHOPS_KEY = 'meitar-parent-workshops-2027-v1';
+function seedMeitarWorkshops(state, now = Date.now()) {
+  if (!state?.users?.length) return false;
+  state.tasks ||= []; state.seeds ||= {};
+  if (state.seeds[SEED_MEITAR_WORKSHOPS_KEY]) return false;
+  const yonathan = state.users.find((u) =>
+    ['yonathan', 'yonatan', 'jonathan'].includes(normName(u.username))
+    || ['yonathan', 'yonatan', 'jonathan'].includes(normName(u.name))
+    || ['yonathan', 'yonatan', 'jonathan'].includes(normName(u.nameFr))
+    || u.nameHe === 'יונתן');
+  if (!yonathan) return false;
+  const fr = 'Atelier parents sur le climat de classe avec Meitar (20:00-21:30)';
+  const he = 'סדנת הורים לאקלים כיתתי עם מיתר בהנחיית שלי חרמץ (20:00-21:30)';
+  const dueAts = [
+    jerusalemInstant(2027, 1, 18, 20, 0),
+    jerusalemInstant(2027, 1, 25, 20, 0),
+    jerusalemInstant(2027, 2, 1, 20, 0),
+  ];
+  const created = [];
+  for (const dueAt of dueAts) {
+    const exists = state.tasks.some((t) => t.dueAt === dueAt
+      && (t.assigneeIds || []).includes(yonathan.id)
+      && (t.title === fr || t.titles?.fr === fr || t.titles?.he === he));
+    if (exists) continue;
+    const task = {
+      id: uid(), title: fr, titleLang: 'fr',
+      titles: { fr, he },
+      translationPending: [], translationStatus: { fr: 'ok', he: 'ok' },
+      manualTitles: { fr: true, he: true },
+      dueAt, startAt: dueAt, recurrence: null,
+      reminderSpecs: ['veille'],
+      reminders: buildReminders(['veille'], dueAt),
+      done: false, doneBy: null, claim: null,
+      assigneeIds: [yonathan.id],
+      createdBy: yonathan.id, createdAt: now,
+      seedKey: SEED_MEITAR_WORKSHOPS_KEY,
+    };
+    state.tasks.push(task); created.push(task.id);
+  }
+  state.seeds[SEED_MEITAR_WORKSHOPS_KEY] = { at: now, tasks: created };
+  console.log(`[seed] ateliers parents Meitar : ${created.length} tâche(s) ajoutée(s).`);
+  return true;
+}
+
 /* Titres seedés : pas de mélange français/hébreu (demande יונתן
    2026-12-26). En français tout en français (Mikra, secrétariat,
    autorisation), en hébreu tout en hébreu. Corrige aussi l'ancienne
@@ -4103,4 +4154,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, timetablesForUser, timetableChildKey, TIMETABLES, schoolContactsForUser, SCHOOL_CONTACTS, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, seedEllaMathsRetake, SEED_ELLA_MATHS_RETAKE_KEY, seedWeddingPassportReminders, SEED_WEDDING_PASSPORT_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, normalizeShoppingQuantity, legacyShoppingQuantity, backfillShoppingQuantities, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
+module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, timetablesForUser, timetableChildKey, TIMETABLES, schoolContactsForUser, SCHOOL_CONTACTS, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, seedEllaMathsRetake, SEED_ELLA_MATHS_RETAKE_KEY, seedWeddingPassportReminders, SEED_WEDDING_PASSPORT_KEY, seedMeitarWorkshops, SEED_MEITAR_WORKSHOPS_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, normalizeShoppingQuantity, legacyShoppingQuantity, backfillShoppingQuantities, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
