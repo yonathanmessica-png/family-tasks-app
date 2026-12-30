@@ -319,11 +319,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && indexHtml.text.indexOf('<div class="homeflow-splash-title">HomeFlow</div>') > -1
       && indexHtml.text.indexOf('<div class="homeflow-splash-title">HomeFlow</div>') < indexHtml.text.indexOf('<svg viewBox="0 0 512 512"')
       && appJs.text.includes('function hideHomeFlowSplash()')
-      && (appJs.text.match(/hideHomeFlowSplash\(\);/g) || []).length === 3);
-    check('manifest à URL canonique stable (chaîne de mise à jour WebAPK intacte) + icônes v8', indexHtml.text.includes('<link rel="manifest" href="/manifest.webmanifest">') && manifest.json.id === '/' && manifest.json.icons.every((i) => i.src.includes('v=8')));
+      && (appJs.text.match(/hideHomeFlowSplash\(\);/g) || []).length === 4);
+    check('manifest à URL canonique stable (chaîne de mise à jour WebAPK intacte) + icônes v9', indexHtml.text.includes('<link rel="manifest" href="/manifest.webmanifest">') && manifest.json.id === '/' && manifest.json.icons.every((i) => i.src.includes('v=9')));
     const swText180 = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
     check('ouverture sans écran noir : coquille cache-first + logo SVG inline + color-scheme light',
-      swText180.includes('homeflow-v112') && swText180.includes('stale-while-revalidate')
+      swText180.includes('homeflow-v113') && swText180.includes('stale-while-revalidate')
       && swText180.includes("cache.match(e.request")
       && !swText180.includes("e.request.mode === 'navigate' ? 'no-store'")
       && indexHtml.text.includes('<meta name="color-scheme" content="light">')
@@ -338,6 +338,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes('restoreSnapshot();\nloadAll();')
       && appJs.text.includes('saveSnapshot();')
       && appJs.text.includes('clearSnapshot();'));
+    check('ouverture page blanche puis Taches seulement : CSS derriere le splash, preload app.js, aucun reg.update force',
+      indexHtml.text.indexOf('id="homeflow-splash"') > -1
+      && indexHtml.text.indexOf('id="homeflow-splash"') < indexHtml.text.indexOf('id="homeflow-styles"')
+      && indexHtml.text.indexOf('id="homeflow-styles"') < indexHtml.text.indexOf('<div id="app">')
+      && !indexHtml.text.slice(0, indexHtml.text.indexOf('</head>')).includes('rel="stylesheet"')
+      && indexHtml.text.includes('rel="preload" href="/app.js?v=' + health.json.version + '" as="script"')
+      && appJs.text.includes("document.getElementById('homeflow-styles')")
+      && appJs.text.includes('setTimeout(go, 800)')
+      && !appJs.text.includes('.then((reg) => reg.update())'));
     const sw = await req('/sw.js');
     check('service worker servi', sw.status === 200 && sw.text.includes("addEventListener('push'"));
     check('notification : logo couleur en icône et en badge, comme avant',

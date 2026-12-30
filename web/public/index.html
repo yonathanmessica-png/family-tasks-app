@@ -8,8 +8,8 @@
 <meta name="theme-color" content="#ffffff">
 <meta name="color-scheme" content="light">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icons/icon-192.png?v=8">
-<link rel="apple-touch-icon" href="/icons/icon-180.png?v=8">
+<link rel="icon" href="/icons/icon-192.png?v=9">
+<link rel="apple-touch-icon" href="/icons/icon-180.png?v=9">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -27,14 +27,21 @@
     font-weight:800;letter-spacing:-.035em;line-height:1}
   #homeflow-splash svg{width:min(52vw,280px);height:auto;display:block}
 </style>
-<link rel="stylesheet" href="/styles.css?v=2026-12-30-181">
+<link rel="preload" href="/app.js?v=2026-12-30-182" as="script">
 </head>
 <body>
 <div id="homeflow-splash" role="img" aria-label="HomeFlow">
   <div class="homeflow-splash-title">HomeFlow</div>
   <svg viewBox="0 0 512 512" aria-hidden="true"><path d="M116 222 256 118l140 104" fill="none" stroke="#fd0000" stroke-width="66" stroke-linecap="round" stroke-linejoin="round"/><path d="M116 309 256 205l140 104" fill="none" stroke="#fee400" stroke-width="66" stroke-linecap="round" stroke-linejoin="round"/><path d="M116 396 256 292l140 104" fill="none" stroke="#00e147" stroke-width="66" stroke-linecap="round" stroke-linejoin="round"/></svg>
 </div>
+<!-- styles.css APRES le splash (2026-12-30, demande de יונתן :
+     ouverture = page blanche HomeFlow + logo, puis Taches, vite,
+     rien d'autre). Un <link> CSS dans le <head> bloque la premiere
+     image le temps de charger : c'etait l'ecran noir entre l'ancien
+     ecran Android et la page blanche. Ici le splash inline se peint
+     d'abord, le CSS charge derriere lui. -->
+<link rel="stylesheet" id="homeflow-styles" href="/styles.css?v=2026-12-30-182">
 <div id="app"></div>
-<script src="/app.js?v=2026-12-30-181"></script>
+<script src="/app.js?v=2026-12-30-182"></script>
 </body>
 </html>

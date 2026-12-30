@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-30-181';
+const APP_VERSION = '2026-12-30-182';
 const $app = document.getElementById('app');
 /* Écran d’ouverture blanc validé le 2026-12-30 : il reste jusqu’au
    premier vrai écran (connexion ou appli), puis disparaît. La barre
@@ -8,6 +8,20 @@ const $app = document.getElementById('app');
 function hideHomeFlowSplash() {
   const splash = document.getElementById('homeflow-splash');
   if (!splash) return;
+  /* styles.css charge derriere le splash (sinon ecran noir avant la
+     page blanche) : on ne retire le splash que CSS pret, sinon les
+     Taches apparaitraient sans style. Plafond 800 ms : jamais bloquer
+     l'ouverture sur un CSS lent, la page blanche puis Taches, vite. */
+  const link = document.getElementById('homeflow-styles');
+  if (link && !link.sheet && !hideHomeFlowSplash.waited) {
+    hideHomeFlowSplash.waited = true;
+    let done = false;
+    const go = () => { if (!done) { done = true; hideHomeFlowSplash(); } };
+    link.addEventListener('load', go, { once: true });
+    link.addEventListener('error', go, { once: true });
+    setTimeout(go, 800);
+    return;
+  }
   splash.remove();
   applyVisualSettings(me?.visual || VISUAL_DEFAULTS);
 }
@@ -3609,8 +3623,10 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('online', () => syncPushSubscription({ force: true }));
 if ('serviceWorker' in navigator) {
+  /* Pas de reg.update() force au demarrage : le navigateur verifie le
+     service worker a la navigation, et l'ouverture doit rester la
+     plus courte possible (page blanche, puis Taches). */
   navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
-    .then((reg) => reg.update())
     .catch((e) => console.error('SW', e));
   navigator.serviceWorker.addEventListener('message', async (e) => {
     if (e.data?.type === 'push-subscription-changed' && e.data.subscription && token) {
