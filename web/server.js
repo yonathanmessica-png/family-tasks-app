@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-30-167';
+const APP_VERSION = '2026-12-30-168';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -2671,7 +2671,7 @@ function seedLiamBirthday(state, now = Date.now()) {
    Asia/Jerusalem pour toute la famille, chaque année, notification
    seule (agenda vert, hors liste Tâches, aucun bouton). Idempotent :
    marqueur + déduplication titre/date par anniversaire. */
-const SEED_SELECTED_BIRTHDAYS_KEY = 'selected-birthdays-20261230-v1';
+const SEED_SELECTED_BIRTHDAYS_KEY = 'selected-birthdays-20261230-v2';
 const SELECTED_BIRTHDAYS = [
   { fr: "Anniversaire de Ruben Messica aujourd'hui", he: 'יום הולדת לרובן מסיקה היום', month: 2, day: 16 },
   { fr: "Anniversaire d'Eliel Zion aujourd'hui", he: 'יום הולדת לאליאל ציון היום', month: 3, day: 9 },
@@ -2679,6 +2679,8 @@ const SELECTED_BIRTHDAYS = [
   { fr: "Anniversaire de tonton Mika aujourd'hui", he: 'יום הולדת לדוד מיקה היום', month: 8, day: 2 },
   { fr: "Anniversaire de Lirane aujourd'hui", he: 'יום הולדת ללירן היום', month: 9, day: 3 },
   { fr: "Anniversaire de tonton Arié Zion aujourd'hui", he: 'יום הולדת לדוד אריה ציון היום', month: 11, day: 4 },
+  { fr: "Anniversaire de Mamie Babette aujourd'hui", he: 'יום הולדת לסבתא בבט היום', month: 12, day: 8 },
+  { fr: "Anniversaire de Mamie Jojo aujourd'hui", he: "יום הולדת לסבתא ג'וג'ו היום", month: 12, day: 10 },
   { fr: "Anniversaire de Yaron aujourd'hui", he: 'יום הולדת לירון היום', month: 12, day: 15 },
   { fr: "Anniversaire d'Elie Messica aujourd'hui", he: 'יום הולדת לאלי מסיקה היום', month: 12, day: 21 },
 ];

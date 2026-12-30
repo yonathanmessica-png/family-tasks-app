@@ -2653,16 +2653,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         ], tasks: [] };
         const sbFirst = seedSelectedBirthdays(sbState, Date.UTC(2026, 11, 30, 19, 4));
         const sbSecond = seedSelectedBirthdays(sbState, Date.UTC(2026, 11, 30, 19, 5));
-        check('seed anniversaires choisis : 8 tâches idempotentes, toute la famille',
-          sbFirst === true && sbSecond === false && sbState.tasks.length === 8
-          && SELECTED_BIRTHDAYS.length === 8
+        check('seed anniversaires choisis : 10 tâches idempotentes, toute la famille',
+          sbFirst === true && sbSecond === false && sbState.tasks.length === 10
+          && SELECTED_BIRTHDAYS.length === 10
           && !!sbState.seeds[SEED_SELECTED_BIRTHDAYS_KEY]
           && sbState.tasks.every((t) => t.assigneeIds.join(',') === 'u1,u2,u3,u4,u5'
             && t.seedKey === SEED_SELECTED_BIRTHDAYS_KEY),
           JSON.stringify(sbState.tasks.map((t) => t.titles)));
         check('seed anniversaires choisis : dates 2027, 15:00 Jérusalem, rappel exact, annuel',
           sbState.tasks.map((t) => new Date(t.dueAt).toISOString()).join(',')
-            === '2027-02-16T13:00:00.000Z,2027-03-09T13:00:00.000Z,2027-07-30T12:00:00.000Z,2027-08-02T12:00:00.000Z,2027-09-03T12:00:00.000Z,2027-11-04T13:00:00.000Z,2027-12-15T13:00:00.000Z,2027-12-21T13:00:00.000Z'
+            === '2027-02-16T13:00:00.000Z,2027-03-09T13:00:00.000Z,2027-07-30T12:00:00.000Z,2027-08-02T12:00:00.000Z,2027-09-03T12:00:00.000Z,2027-11-04T13:00:00.000Z,2027-12-08T13:00:00.000Z,2027-12-10T13:00:00.000Z,2027-12-15T13:00:00.000Z,2027-12-21T13:00:00.000Z'
           && sbState.tasks.every((t) => t.reminderSpecs.join(',') === 'exact'
             && t.reminders[0].at === t.dueAt
             && t.recurrence.type === 'yearly'
@@ -2671,10 +2671,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           JSON.stringify(sbState.tasks.map((t) => [t.titles.fr, new Date(t.dueAt).toISOString(), t.recurrence])));
         check('seed anniversaires choisis : noms FR/HE exacts demandés',
           sbState.tasks.map((t) => t.titles.he).join('|')
-            === 'יום הולדת לרובן מסיקה היום|יום הולדת לאליאל ציון היום|יום הולדת לשרה מסיקה היום|יום הולדת לדוד מיקה היום|יום הולדת ללירן היום|יום הולדת לדוד אריה ציון היום|יום הולדת לירון היום|יום הולדת לאלי מסיקה היום'
+            === 'יום הולדת לרובן מסיקה היום|יום הולדת לאליאל ציון היום|יום הולדת לשרה מסיקה היום|יום הולדת לדוד מיקה היום|יום הולדת ללירן היום|יום הולדת לדוד אריה ציון היום|יום הולדת לסבתא בבט היום|יום הולדת לסבתא ג\'וג\'ו היום|יום הולדת לירון היום|יום הולדת לאלי מסיקה היום'
           && sbState.tasks[3].titles.fr.includes('tonton Mika')
           && sbState.tasks[4].titles.fr.includes('Lirane')
-          && sbState.tasks[5].titles.fr.includes('tonton Arié Zion'),
+          && sbState.tasks[5].titles.fr.includes('tonton Arié Zion')
+          && sbState.tasks[6].titles.fr.includes('Mamie Babette')
+          && sbState.tasks[7].titles.fr.includes('Mamie Jojo'),
           JSON.stringify(sbState.tasks.map((t) => t.titles)));
         check('anniversaires choisis : notification seule, hors Tâches, visibles agenda famille',
           sbState.tasks.every((t) => t.notificationOnly === true && t.claim === null
