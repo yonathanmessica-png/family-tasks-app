@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-30-169';
+const APP_VERSION = '2026-12-30-170';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -2666,20 +2666,22 @@ function seedLiamBirthday(state, now = Date.now()) {
 }
 
 
-/* Seed demandé par יונתן le 2026-12-30 21:02-21:04 : anniversaires
+/* Seed demandé par יונתן le 2026-12-30 21:02-21:11 : anniversaires
    choisis dans son agenda contacts, rappel le jour même à 15:00
    Asia/Jerusalem pour toute la famille, chaque année, notification
    seule (agenda vert, hors liste Tâches, aucun bouton). Idempotent :
    marqueur + déduplication titre/date par anniversaire. */
-const SEED_SELECTED_BIRTHDAYS_KEY = 'selected-birthdays-20261230-v3';
+const SEED_SELECTED_BIRTHDAYS_KEY = 'selected-birthdays-20261230-v4';
 const SELECTED_BIRTHDAYS = [
   { fr: "Anniversaire de Papy Freddy aujourd'hui", he: 'יום הולדת לסבא פרדי היום', month: 2, day: 12 },
   { fr: "Anniversaire de Ruben Messica aujourd'hui", he: 'יום הולדת לרובן מסיקה היום', month: 2, day: 16 },
   { fr: "Anniversaire d'Eliel Zion aujourd'hui", he: 'יום הולדת לאליאל ציון היום', month: 3, day: 9 },
+  { fr: "Anniversaire de Tata Vava aujourd'hui", he: 'יום הולדת לדודה וונשה היום', month: 3, day: 18 },
   { fr: "Anniversaire de Sarah Messica aujourd'hui", he: 'יום הולדת לשרה מסיקה היום', month: 7, day: 30 },
   { fr: "Anniversaire de tonton Mika aujourd'hui", he: 'יום הולדת לדוד מיקה היום', month: 8, day: 2 },
   { fr: "Anniversaire de Lirane aujourd'hui", he: 'יום הולדת ללירן היום', month: 9, day: 3 },
   { fr: "Anniversaire de tonton Arié Zion aujourd'hui", he: 'יום הולדת לדוד אריה ציון היום', month: 11, day: 4 },
+  { fr: "Anniversaire de Tata Dalia aujourd'hui", he: 'יום הולדת לדודה דליה היום', month: 11, day: 28 },
   { fr: "Anniversaire de Mamie Babette aujourd'hui", he: 'יום הולדת לסבתא בבט היום', month: 12, day: 8 },
   { fr: "Anniversaire de Mamie Jojo aujourd'hui", he: "יום הולדת לסבתא ג'וג'ו היום", month: 12, day: 10 },
   { fr: "Anniversaire de Yaron aujourd'hui", he: 'יום הולדת לירון היום', month: 12, day: 15 },
