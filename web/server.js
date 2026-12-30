@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-30-178';
+const APP_VERSION = '2026-12-30-179';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -4493,7 +4493,7 @@ const server = http.createServer(async (req, res) => {
     const target = path.join(PUBLIC_DIR, file);
     res.writeHead(200, {
       'Content-Type': MIME[path.extname(target)] || 'application/octet-stream',
-      'Cache-Control': 'no-cache, must-revalidate',
+      'Cache-Control': (file === '/index.html' || file === '/manifest.webmanifest' || file === '/sw.js') ? 'no-store' : 'no-cache, must-revalidate',
     });
     fs.createReadStream(target).pipe(res);
   } catch (err) {

@@ -1,7 +1,7 @@
 /* Service worker — cache app shell + réception Web Push. */
-const CACHE = 'homeflow-v109';
-const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest',
-  '/icons/icon-192.png?v=6', '/icons/icon-512.png?v=6'];
+const CACHE = 'homeflow-v110';
+const SHELL = ['/', '/index.html', '/styles.css?v=2026-12-30-179', '/app.js?v=2026-12-30-179', '/manifest.webmanifest?v=179',
+  '/icons/icon-192.png?v=7', '/icons/icon-512.png?v=7'];
 
 self.addEventListener('message', (e) => { if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); });
 self.addEventListener('install', (e) => {
@@ -28,7 +28,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   e.respondWith(
-    fetch(e.request, { cache: 'no-cache' })
+    fetch(e.request, { cache: e.request.mode === 'navigate' ? 'no-store' : 'no-cache' })
       .then((res) => {
         if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
         return res;

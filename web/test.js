@@ -317,9 +317,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && indexHtml.text.includes('<meta name="theme-color" content="#ffffff">')
       && indexHtml.text.includes('#homeflow-splash{position:fixed;inset:0;z-index:9999;background:#fff')
       && indexHtml.text.indexOf('<div class="homeflow-splash-title">HomeFlow</div>') > -1
-      && indexHtml.text.indexOf('<div class="homeflow-splash-title">HomeFlow</div>') < indexHtml.text.indexOf('<img src="/icons/icon-512.png?v=6"')
+      && indexHtml.text.indexOf('<div class="homeflow-splash-title">HomeFlow</div>') < indexHtml.text.indexOf('<img src="/icons/icon-512.png?v=7"')
       && appJs.text.includes('function hideHomeFlowSplash()')
       && (appJs.text.match(/hideHomeFlowSplash\(\);/g) || []).length === 3);
+    check('manifest versionné pour forcer Android à relire le splash blanc', indexHtml.text.includes('/manifest.webmanifest?v=179') && manifest.json.id === '/');
     const sw = await req('/sw.js');
     check('service worker servi', sw.status === 200 && sw.text.includes("addEventListener('push'"));
     check('notification : logo couleur en icône et en badge, comme avant',
