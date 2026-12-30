@@ -2620,6 +2620,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
             && stylesBirthday.includes('width:7px;height:7px;min-width:7px;min-height:7px;max-width:7px;max-height:7px')
             && stylesBirthday.includes('.cal-dot.big{width:10px;height:10px')
             && !stylesBirthday.includes('.cal-dot.big{width:14px'));
+          check('agenda semaine/mois : 7 colonnes strictement égales minmax(0,1fr)',
+            (stylesBirthday.match(/repeat\(7,minmax\(0,1fr\)\)/g) || []).length === 3
+            && stylesBirthday.includes('.cal-week-day{display:flex')
+            && stylesBirthday.includes('min-width:0;width:100%;max-width:100%;overflow:hidden;margin:0')
+            && !stylesBirthday.includes('grid-template-columns:repeat(7,1fr)'));
+          check('agenda : toujours vue semaine actuelle a l entree, comme premiere photo',
+            appJsBirthday.includes("let calView = 'week'")
+            && appJsBirthday.includes("if (tab === 'calendrier') { calView = 'week'; calWeekOffset = 0; calWeekSelectedDay = null; calSelected = null; }"));
         }
         /* Migration : Liam déjà en ligne avec un claim -> notification seule. */
         lbState.tasks[0].notificationOnly = false;

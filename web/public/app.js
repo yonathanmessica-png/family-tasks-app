@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-30-165';
+const APP_VERSION = '2026-12-30-166';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -1167,7 +1167,13 @@ function render() {
       <button data-tab="profil" class="${tab === 'profil' ? 'on' : ''}"><span class="ico">${icon('bell')}</span>${t('tabProfile')}</button>
     </div></nav>`;
   document.querySelectorAll('nav.tabs button').forEach((b) =>
-    b.addEventListener('click', async () => { tab = b.dataset.tab; if (tab !== 'ajouter') { editingTask = null; editingExam = null; } else if (!editingTask && !editingExam) addMode = 'task'; setMsg(null); render(); window.scrollTo(0, 0);
+    b.addEventListener('click', async () => { tab = b.dataset.tab; if (tab !== 'ajouter') { editingTask = null; editingExam = null; } else if (!editingTask && !editingExam) addMode = 'task';
+      /* Agenda toujours comme la première photo de יונתן
+         (2026-12-30) : à chaque entrée, vue Semaine, semaine
+         actuelle, aujourd'hui choisi. Mois/Liste restent
+         accessibles pendant la visite. */
+      if (tab === 'calendrier') { calView = 'week'; calWeekOffset = 0; calWeekSelectedDay = null; calSelected = null; }
+      setMsg(null); render(); window.scrollTo(0, 0);
       if (tab === 'courses') { try { shopping = (await api('/api/shopping')).items || []; render(); translatePendingShoppingFromPhone(); } catch (_) {} }
       if (tab === 'controles') { try { exams = (await api('/api/exams')).exams || []; grades = (await api('/api/grades').catch(() => ({ grades: [] }))).grades || []; timetables = (await api('/api/timetables').catch(() => ({ timetables: [] }))).timetables || []; schoolContacts = (await api('/api/school-contacts').catch(() => ({ contacts: [] }))).contacts || []; render(); translatePendingExamsFromPhone(); } catch (_) {} }
       if (tab === 'localisation') { try { locations = (await api('/api/locations')).locations || []; render(); } catch (_) {} } }));
