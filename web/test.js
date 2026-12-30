@@ -2680,7 +2680,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           JSON.stringify(sbState.tasks.map((t) => [t.titles.fr, new Date(t.dueAt).toISOString(), t.recurrence])));
         check('seed anniversaires choisis : noms FR/HE exacts demandés',
           sbState.tasks.map((t) => t.titles.he).join('|')
-            === 'יום הולדת לסבא פרדי היום|יום הולדת לרובן מסיקה היום|יום הולדת לאליאל ציון היום|יום הולדת לדודה וונשה היום|יום הולדת לשרה מסיקה היום|יום הולדת לדוד מיקה היום|יום הולדת ללירן היום|יום הולדת לדוד אריה ציון היום|יום הולדת לדודה דליה היום|יום הולדת לסבתא בבט היום|יום הולדת לסבתא ג\'וג\'ו היום|יום הולדת לירון היום|יום הולדת לאלי מסיקה היום'
+            === 'יום הולדת לסבא פרדי היום|יום הולדת לרובן מסיקה היום|יום הולדת לאליאל ציון היום|יום הולדת לדודה וונשה היום|יום הולדת לשרה מסיקה היום|יום הולדת לדוד מיקה היום|יום הולדת ללירן היום|יום הולדת לדוד אריה ציון היום|יום הולדת לדודה דליה היום|יום הולדת לסבתא בבט היום|יום הולדת לסבתא ג\'וג\'ו היום|יום הולדת של ירון היום|יום הולדת לאלי מסיקה היום'
           && sbState.tasks[0].titles.fr.includes('Papy Freddy')
           && sbState.tasks[5].titles.fr.includes('tonton Mika')
           && sbState.tasks[6].titles.fr.includes('Lirane')
@@ -2696,6 +2696,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
             && sbState.users.every((u) => canSeeTask(t, u))
             && reminderTargetsForTask(t, t.reminders[0], sbState.users).join(',') === 'u1,u2,u3,u4,u5'),
           JSON.stringify(sbState.tasks));
+        /* Migration : ancienne forme ambiguë du 15 déc. (« לירון »,
+           lue Liron) -> « של ירון », Yaron sans ambiguïté, idempotent. */
+        const yaronTask = sbState.tasks.find((t) => t.recurrence.month === 12 && t.recurrence.day === 15);
+        yaronTask.titles.he = 'יום הולדת לירון היום';
+        check('anniversaire 15 déc. : Yaron ירון pas Liron, migration של ירון',
+          seedSelectedBirthdays(sbState) === true
+          && yaronTask.titles.fr === "Anniversaire de Yaron aujourd'hui"
+          && yaronTask.titles.he === 'יום הולדת של ירון היום'
+          && isBirthdayTask(yaronTask)
+          && seedSelectedBirthdays(sbState) === false,
+          JSON.stringify(yaronTask.titles));
       }
       const { fixSeededBidiTitles } = require('./server');
       const garbled = { tasks: [{ title: 'Devoirs de 5 : מקרא questions dans le cahier',

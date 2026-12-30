@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-30-171';
+const APP_VERSION = '2026-12-30-172';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -354,7 +354,7 @@ function isNotificationOnlyTask(task) {
    « Anniversaire de … » / « יום הולדת ל… » pour ne pas transformer
    « acheter un cadeau d'anniversaire » en notification seule. */
 function isBirthdayTitle(title) {
-  return /^\s*(anniversaire de\s|יום הולדת ל)/i.test(String(title || ''));
+  return /^\s*(anniversaire de\s|יום הולדת (?:ל|של\s))/i.test(String(title || ''));
 }
 /* Anniversaires dans l'agenda seulement (יונתן 2026-12-30 20:48) :
    point vert au Calendrier, notification à toute la famille, mais
@@ -2684,7 +2684,7 @@ const SELECTED_BIRTHDAYS = [
   { fr: "Anniversaire de Tata Dalia aujourd'hui", he: 'יום הולדת לדודה דליה היום', month: 11, day: 28 },
   { fr: "Anniversaire de Mamie Babette aujourd'hui", he: 'יום הולדת לסבתא בבט היום', month: 12, day: 8 },
   { fr: "Anniversaire de Mamie Jojo aujourd'hui", he: "יום הולדת לסבתא ג'וג'ו היום", month: 12, day: 10 },
-  { fr: "Anniversaire de Yaron aujourd'hui", he: 'יום הולדת לירון היום', month: 12, day: 15 },
+  { fr: "Anniversaire de Yaron aujourd'hui", he: 'יום הולדת של ירון היום', month: 12, day: 15 },
   { fr: "Anniversaire d'Elie Messica aujourd'hui", he: 'יום הולדת לאלי מסיקה היום', month: 12, day: 21 },
 ];
 function seedSelectedBirthdays(state, now = Date.now()) {
@@ -2701,6 +2701,18 @@ function seedSelectedBirthdays(state, now = Date.now()) {
       || state.tasks.find((t) => t.dueAt === dueAt
         && (t.title === b.fr || t.titles?.fr === b.fr || t.titles?.he === b.he));
     if (existing) {
+      /* Correction 2026-12-30 : 15 déc. = Yaron / ירון, pas Liron.
+         « לירון » (ל + ירון) se lisait comme Liron ; la forme
+         « יום הולדת של ירון היום » rend le nom sans ambiguïté.
+         On réimpose les titres exacts FR/HE sur l'entrée déjà en ligne. */
+      if (existing.title !== b.fr || existing.titles?.fr !== b.fr || existing.titles?.he !== b.he) {
+        existing.title = b.fr; existing.titleLang = 'fr';
+        existing.titles = { fr: b.fr, he: b.he };
+        existing.manualTitles = { fr: true, he: true };
+        existing.translationPending = [];
+        existing.translationStatus = { fr: 'ok', he: 'ok' };
+        changed = true;
+      }
       if (!existing.seedKey) { existing.seedKey = SEED_SELECTED_BIRTHDAYS_KEY; changed = true; }
       if (existing.notificationOnly !== true) { existing.notificationOnly = true; changed = true; }
       if (existing.claim) { existing.claim = null; changed = true; }

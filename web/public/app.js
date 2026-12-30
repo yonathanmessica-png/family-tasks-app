@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-30-171';
+const APP_VERSION = '2026-12-30-172';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -1003,7 +1003,7 @@ async function refresh() {
 function isBirthdayTask(task) {
   if (!task || task.notificationOnly !== true) return false;
   return [task.title, task.titleOriginal, task.titles?.fr, task.titles?.he]
-    .some((title) => /^\s*(anniversaire de\s|יום הולדת ל)/i.test(String(title || '')));
+    .some((title) => /^\s*(anniversaire de\s|יום הולדת (?:ל|של\s))/i.test(String(title || '')));
 }
 function displayTasks() {
   return tasks.filter((task) => !isBirthdayTask(task));
@@ -2899,7 +2899,7 @@ function renderAdd() {
         title, dueAt: due.getTime(), assigneeIds: [...selected], allFamily,
         reminderSpecs: [...selectedReminders], recurrence,
         notificationOnly: editing?.notificationOnly === true
-          || /^\s*(anniversaire de\s|יום הולדת ל)/i.test(title),
+          || /^\s*(anniversaire de\s|יום הולדת (?:ל|של\s))/i.test(title),
       };
       if (editing && isAdmin()) {
         /* N'envoyer que les titres réellement corrigés, sinon un nouveau
