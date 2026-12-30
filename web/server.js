@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-30-173';
+const APP_VERSION = '2026-12-30-174';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -2788,18 +2788,18 @@ function seedLiamBirthday(state, now = Date.now()) {
 const SEED_SELECTED_BIRTHDAYS_KEY = 'selected-birthdays-20261230-v4';
 const SELECTED_BIRTHDAYS = [
   { fr: "Anniversaire de Papy Freddy aujourd'hui", he: 'יום הולדת לסבא פרדי היום', month: 2, day: 12 },
-  { fr: "Anniversaire de Ruben Messica aujourd'hui", he: 'יום הולדת לרובן מסיקה היום', month: 2, day: 16 },
-  { fr: "Anniversaire d'Eliel Zion aujourd'hui", he: 'יום הולדת לאליאל ציון היום', month: 3, day: 9 },
+  { fr: "Anniversaire de Ruben aujourd'hui", he: 'יום הולדת לרובן היום', month: 2, day: 16 },
+  { fr: "Anniversaire d'Eliel aujourd'hui", he: 'יום הולדת לאליאל היום', month: 3, day: 9 },
   { fr: "Anniversaire de Tata Vava aujourd'hui", he: 'יום הולדת לדודה וונשה היום', month: 3, day: 18 },
-  { fr: "Anniversaire de Sarah Messica aujourd'hui", he: 'יום הולדת לשרה מסיקה היום', month: 7, day: 30 },
+  { fr: "Anniversaire de Sarah aujourd'hui", he: 'יום הולדת לשרה היום', month: 7, day: 30 },
   { fr: "Anniversaire de tonton Mika aujourd'hui", he: 'יום הולדת לדוד מיקה היום', month: 8, day: 2 },
   { fr: "Anniversaire de Lirane aujourd'hui", he: 'יום הולדת ללירן היום', month: 9, day: 3 },
-  { fr: "Anniversaire de tonton Arié Zion aujourd'hui", he: 'יום הולדת לדוד אריה ציון היום', month: 11, day: 4 },
+  { fr: "Anniversaire de tonton Arié aujourd'hui", he: 'יום הולדת לדוד אריה היום', month: 11, day: 4 },
   { fr: "Anniversaire de Tata Dalia aujourd'hui", he: 'יום הולדת לדודה דליה היום', month: 11, day: 28 },
   { fr: "Anniversaire de Mamie Babette aujourd'hui", he: 'יום הולדת לסבתא בבט היום', month: 12, day: 8 },
   { fr: "Anniversaire de Mamie Jojo aujourd'hui", he: "יום הולדת לסבתא ג'וג'ו היום", month: 12, day: 10 },
   { fr: "Anniversaire de Yaron aujourd'hui", he: 'יום הולדת של ירון היום', month: 12, day: 15 },
-  { fr: "Anniversaire d'Elie Messica aujourd'hui", he: 'יום הולדת לאלי מסיקה היום', month: 12, day: 21 },
+  { fr: "Anniversaire d'Elie aujourd'hui", he: 'יום הולדת לאלי היום', month: 12, day: 21 },
 ];
 function seedSelectedBirthdays(state, now = Date.now()) {
   if (!state?.users?.length) return false;
@@ -2810,8 +2810,13 @@ function seedSelectedBirthdays(state, now = Date.now()) {
   for (const b of SELECTED_BIRTHDAYS) {
     const recurrence = { type: 'yearly', month: b.month, day: b.day };
     const dueAt = firstOccurrence(jerusalemInstant(2027, b.month, b.day, 15, 0), recurrence);
+    /* Retrouver aussi les anciennes entrées déjà en ligne dont le
+       titre contenait le nom de famille (Messica/Zion, מסיקה/ציון,
+       retirés le 2026-12-30) : même seed + même date annuelle. */
     const existing = state.tasks.find((t) => t.seedKey === SEED_SELECTED_BIRTHDAYS_KEY
-      && (t.title === b.fr || t.titles?.fr === b.fr || t.titles?.he === b.he))
+      && ((t.recurrence?.type === 'yearly' && t.recurrence.month === b.month && t.recurrence.day === b.day)
+        || t.dueAt === dueAt
+        || t.title === b.fr || t.titles?.fr === b.fr || t.titles?.he === b.he))
       || state.tasks.find((t) => t.dueAt === dueAt
         && (t.title === b.fr || t.titles?.fr === b.fr || t.titles?.he === b.he));
     if (existing) {

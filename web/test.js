@@ -2701,11 +2701,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           JSON.stringify(sbState.tasks.map((t) => [t.titles.fr, new Date(t.dueAt).toISOString(), t.recurrence])));
         check('seed anniversaires choisis : noms FR/HE exacts demandés',
           sbState.tasks.map((t) => t.titles.he).join('|')
-            === 'יום הולדת לסבא פרדי היום|יום הולדת לרובן מסיקה היום|יום הולדת לאליאל ציון היום|יום הולדת לדודה וונשה היום|יום הולדת לשרה מסיקה היום|יום הולדת לדוד מיקה היום|יום הולדת ללירן היום|יום הולדת לדוד אריה ציון היום|יום הולדת לדודה דליה היום|יום הולדת לסבתא בבט היום|יום הולדת לסבתא ג\'וג\'ו היום|יום הולדת של ירון היום|יום הולדת לאלי מסיקה היום'
+            === 'יום הולדת לסבא פרדי היום|יום הולדת לרובן היום|יום הולדת לאליאל היום|יום הולדת לדודה וונשה היום|יום הולדת לשרה היום|יום הולדת לדוד מיקה היום|יום הולדת ללירן היום|יום הולדת לדוד אריה היום|יום הולדת לדודה דליה היום|יום הולדת לסבתא בבט היום|יום הולדת לסבתא ג\'וג\'ו היום|יום הולדת של ירון היום|יום הולדת לאלי היום'
           && sbState.tasks[0].titles.fr.includes('Papy Freddy')
           && sbState.tasks[5].titles.fr.includes('tonton Mika')
           && sbState.tasks[6].titles.fr.includes('Lirane')
-          && sbState.tasks[7].titles.fr.includes('tonton Arié Zion')
+          && sbState.tasks[7].titles.fr === "Anniversaire de tonton Arié aujourd'hui"
           && sbState.tasks[9].titles.fr.includes('Mamie Babette')
           && sbState.tasks[10].titles.fr.includes('Mamie Jojo')
           && sbState.tasks[3].titles.fr.includes('Tata Vava')
@@ -2728,6 +2728,27 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           && isBirthdayTask(yaronTask)
           && seedSelectedBirthdays(sbState) === false,
           JSON.stringify(yaronTask.titles));
+        /* Migration : anciens titres avec noms de famille
+           (Messica/Zion, מסיקה/ציון) -> prénom seul FR/HE, sans doublon. */
+        const legacyNames = [
+          [2, 16, "Anniversaire de Ruben Messica aujourd'hui", 'יום הולדת לרובן מסיקה היום'],
+          [3, 9, "Anniversaire d'Eliel Zion aujourd'hui", 'יום הולדת לאליאל ציון היום'],
+          [7, 30, "Anniversaire de Sarah Messica aujourd'hui", 'יום הולדת לשרה מסיקה היום'],
+          [11, 4, "Anniversaire de tonton Arié Zion aujourd'hui", 'יום הולדת לדוד אריה ציון היום'],
+          [12, 21, "Anniversaire d'Elie Messica aujourd'hui", 'יום הולדת לאלי מסיקה היום'],
+        ];
+        for (const [m, d, fr, he] of legacyNames) {
+          const t = sbState.tasks.find((x) => x.recurrence.month === m && x.recurrence.day === d);
+          t.title = fr; t.titles = { fr, he };
+        }
+        check('anniversaires : noms de famille Zion/Messica retires FR/HE, migration sans doublon',
+          seedSelectedBirthdays(sbState) === true
+          && sbState.tasks.length === 13
+          && sbState.tasks.every((t) => !/Messica|Zion|מסיקה|ציון/.test(t.title + ' ' + t.titles.fr + ' ' + t.titles.he))
+          && sbState.tasks.find((t) => t.recurrence.month === 2 && t.recurrence.day === 16).titles.fr === "Anniversaire de Ruben aujourd'hui"
+          && sbState.tasks.find((t) => t.recurrence.month === 11 && t.recurrence.day === 4).titles.he === 'יום הולדת לדוד אריה היום'
+          && seedSelectedBirthdays(sbState) === false,
+          JSON.stringify(sbState.tasks.map((t) => t.titles)));
       }
       const { fixSeededBidiTitles } = require('./server');
       const garbled = { tasks: [{ title: 'Devoirs de 5 : מקרא questions dans le cahier',
