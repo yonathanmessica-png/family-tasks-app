@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-30-176';
+const APP_VERSION = '2026-12-30-177';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -4373,8 +4373,10 @@ async function api(req, res, url) {
   }
   if (p === '/api/locations/share' && method === 'POST') {
     if (!isLocationFamily(me)) return errJson(res, 403, lang, 'locFamilyOnly');
-    /* Partage spontané autorisé : chacun peut partager même sans
-       demande, toute la famille du cercle est prévenue. */
+    /* Règle יונתן 2026-12-30 : la demande ne prévient que la personne
+       demandée ; le partage ne prévient que celui/ceux qui l'ont
+       demandé ; un partage spontané, sans demande en attente, ne
+       prévient personne. La position reste visible dans l'app. */
     const lat = Number(body.lat), lng = Number(body.lng), accuracy = Number(body.accuracy);
     if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180
         || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 10000) {
@@ -4382,20 +4384,27 @@ async function api(req, res, url) {
     }
     const position = { lat, lng, accuracy: Math.round(accuracy), at: Date.now() };
     db.locations[me.id] = position; // dernière position gardée, rafraîchie à chaque partage, pas d'historique
+    /* Demandeurs en attente capturés AVANT de clore les demandes :
+       ce sont les seuls destinataires de la notification de partage. */
+    const recipientIds = [...new Set(db.locationRequests
+      .filter((r) => r.toId === me.id && r.status === 'pending' && r.fromId !== me.id)
+      .map((r) => r.fromId))]
+      .filter((id) => isLocationFamily(db.users.find((u) => u.id === id)));
     for (const r of db.locationRequests) {
       if (r.toId === me.id && r.status === 'pending') { r.status = 'done'; r.doneAt = Date.now(); }
     }
     db.locationRequests = db.locationRequests.slice(-20);
     await saveDb();
-    const recipientIds = db.users
-      .filter((u) => u.id !== me.id && isLocationFamily(u))
-      .map((u) => u.id);
-    pushToUsers(recipientIds, (recipient) => {
-      const l = normLang(recipient?.language);
-      return { title: t(l, 'locSharedTitle'), body: STR[l].locSharedBody(displayName(me, l, recipient), me, recipient),
-        url: '/?tab=localisation', tag: 'location-shared-' + me.id };
-    }, 'localisation-partagee').catch((e) => console.error('location push', e.message));
-    return sendJson(res, 200, { ok: true, position });
+    let pushed = 0, devices = 0;
+    if (recipientIds.length) {
+      const result = await pushToUsers(recipientIds, (recipient) => {
+        const l = normLang(recipient?.language);
+        return { title: t(l, 'locSharedTitle'), body: STR[l].locSharedBody(displayName(me, l, recipient), me, recipient),
+          url: '/?tab=localisation', tag: 'location-shared-' + me.id };
+      }, 'localisation-partagee').catch((e) => { console.error('location push', e.message); return { sent: 0, devices: 0 }; });
+      pushed = result.sent || 0; devices = result.devices || 0;
+    }
+    return sendJson(res, 200, { ok: true, position, notified: recipientIds.length, pushed, devices });
   }
   if (p === '/api/push/status' && (method === 'GET' || method === 'POST')) {
     const mine = db.pushSubs.filter((s) => s.userId === me.id);

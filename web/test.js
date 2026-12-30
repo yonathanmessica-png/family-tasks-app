@@ -426,6 +426,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('localisation : coordonnées invalides refusées', locBad.status === 400);
     const locShare = await req('/api/locations/share', { method: 'POST', token: yairToken, body: { lat: 32.0853, lng: 34.7818, accuracy: 12.4 } });
     check('localisation : Yair partage, précision arrondie', locShare.status === 200 && locShare.json.position.accuracy === 12);
+    /* Règle יונתן 2026-12-30 : demande -> seule la personne demandée ;
+       partage -> seul le demandeur (ici Papa), pas Ella ni Maman. */
+    const locUsersAfterShare = await req('/api/users', { token: adminToken });
+    const lastPushOf = (id) => locUsersAfterShare.json.users.find((u) => u.id === id)?.lastPush || null;
+    check('localisation notifs : demande à Yair seul, partage prévenu à Papa seul',
+      locShare.json.notified === 1
+      && lastPushOf(yairId)?.context === 'localisation-demande'
+      && lastPushOf(adminIdLoc)?.context === 'localisation-partagee'
+      && lastPushOf(ellaId)?.context !== 'localisation-partagee'
+      && !String(locUsersAfterShare.json.users.find((u) => u.name === 'Maman')?.lastPush?.context || '').startsWith('localisation-'),
+      JSON.stringify({ notified: locShare.json.notified, users: locUsersAfterShare.json.users.map((u) => [u.name, u.lastPush?.context || null]) }));
     const locAdmin1 = await req('/api/locations', { token: adminToken });
     const yairLoc = locAdmin1.json.locations.find((l) => l.userId === yairId);
     check('localisation : admin voit la position, demande terminée',
@@ -443,9 +454,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('localisation : Ella et Yair demandent le même parent sans s’effacer',
       locReqEllaParent.status === 200 && locReqYairParent2.status === 200
       && locAdminTwoReq.json.locations.find((l) => l.userId === adminIdLoc).pendingRequests.length === 2);
-    await req('/api/locations/share', { method: 'POST', token: adminToken, body: { lat: 32.07, lng: 34.77, accuracy: 15 } });
+    const locShareTwoReq = await req('/api/locations/share', { method: 'POST', token: adminToken, body: { lat: 32.07, lng: 34.77, accuracy: 15 } });
+    check('localisation notifs : Ella et Yair ont demandé Papa, les deux seuls sont prévenus du partage',
+      locShareTwoReq.status === 200 && locShareTwoReq.json.notified === 2);
+    const locPushBeforeSpontaneous = (await req('/api/users', { token: adminToken })).json.users
+      .map((u) => [u.id, u.lastPush?.at || 0, u.lastPush?.context || null]);
     const locShareNoReq = await req('/api/locations/share', { method: 'POST', token: yairToken, body: { lat: 32.09, lng: 34.79, accuracy: 20 } });
-    check('localisation : partage spontané sans demande admin autorisé', locShareNoReq.status === 200);
+    const locPushAfterSpontaneous = (await req('/api/users', { token: adminToken })).json.users
+      .map((u) => [u.id, u.lastPush?.at || 0, u.lastPush?.context || null]);
+    check('localisation : partage spontané sans demande autorisé mais aucune notification',
+      locShareNoReq.status === 200 && locShareNoReq.json.notified === 0
+      && JSON.stringify(locPushAfterSpontaneous) === JSON.stringify(locPushBeforeSpontaneous));
     await req('/api/locations/request', { method: 'POST', token: adminToken, body: { userId: yairId } });
     const locShare2 = await req('/api/locations/share', { method: 'POST', token: yairToken, body: { lat: 32.09, lng: 34.79, accuracy: 20 } });
     const locAdmin2 = await req('/api/locations', { token: adminToken });
@@ -472,7 +491,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('localisation : demandes des autres non exposées (Yair ne voit pas la demande Papa->Maman)',
       locPrivacy.json.locations.find((l) => l.userId === mamanIdLoc).pendingRequests.length === 0
       && locPrivacy.json.locations.find((l) => l.userId === yairId).pendingRequests.some((r) => r.fromId === ellaId));
-    await req('/api/locations/share', { method: 'POST', token: mamanLoginLoc.json.token, body: { lat: 32.08, lng: 34.78, accuracy: 18 } });
+    const locShareMaman = await req('/api/locations/share', { method: 'POST', token: mamanLoginLoc.json.token, body: { lat: 32.08, lng: 34.78, accuracy: 18 } });
+    check('localisation notifs : Maman partage, seul Papa qui l’a demandée est prévenu',
+      locShareMaman.status === 200 && locShareMaman.json.notified === 1);
     const locAllSeeMaman = await Promise.all([adminToken, yairToken, ellaLoginLoc.json.token]
       .map((token) => req('/api/locations', { token })));
     check('localisation : Maman partagée visible par Papa, Yair et Ella',
@@ -497,7 +518,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes("genderOf(me) === 'f' ? 'את'")
       && serverJsPush.includes('locRequestBody(displayName(me, l, recipient), me, recipient)')
       && serverJsPush.includes('canRequestLocation')
-      && serverJsPush.includes('u.id !== me.id && isLocationFamily(u)'));
+      && serverJsPush.includes("pushToUsers([target.id]")
+      && serverJsPush.includes("r.toId === me.id && r.status === 'pending' && r.fromId !== me.id")
+      && serverJsPush.includes('if (recipientIds.length)'));
     check('localisation famille : Waze pour un parent vers tout membre, Moovit pour un enfant vers tout membre, Google Maps toujours',
       appJs.text.includes("locWaze: 'Aller avec Waze'") && appJs.text.includes("locWaze: 'לנסוע עם Waze'")
       && appJs.text.includes("locMoovit: 'Aller avec Moovit'") && appJs.text.includes("locMoovit: 'לנסוע עם Moovit'")
