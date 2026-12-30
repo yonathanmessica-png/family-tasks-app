@@ -317,10 +317,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && indexHtml.text.includes('<meta name="theme-color" content="#ffffff">')
       && indexHtml.text.includes('#homeflow-splash{position:fixed;inset:0;z-index:9999;background:#fff')
       && indexHtml.text.indexOf('<div class="homeflow-splash-title">HomeFlow</div>') > -1
-      && indexHtml.text.indexOf('<div class="homeflow-splash-title">HomeFlow</div>') < indexHtml.text.indexOf('<img src="/icons/icon-512.png?v=7"')
+      && indexHtml.text.indexOf('<div class="homeflow-splash-title">HomeFlow</div>') < indexHtml.text.indexOf('<svg viewBox="0 0 512 512"')
       && appJs.text.includes('function hideHomeFlowSplash()')
       && (appJs.text.match(/hideHomeFlowSplash\(\);/g) || []).length === 3);
-    check('manifest versionné pour forcer Android à relire le splash blanc', indexHtml.text.includes('/manifest.webmanifest?v=179') && manifest.json.id === '/');
+    check('manifest à URL canonique stable (chaîne de mise à jour WebAPK intacte) + icônes v8', indexHtml.text.includes('<link rel="manifest" href="/manifest.webmanifest">') && manifest.json.id === '/' && manifest.json.icons.every((i) => i.src.includes('v=8')));
+    const swText180 = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
+    check('ouverture sans écran noir : coquille cache-first + logo SVG inline + color-scheme light',
+      swText180.includes('homeflow-v111') && swText180.includes('stale-while-revalidate')
+      && swText180.includes("cache.match(e.request")
+      && !swText180.includes("e.request.mode === 'navigate' ? 'no-store'")
+      && indexHtml.text.includes('<meta name="color-scheme" content="light">')
+      && indexHtml.text.includes('stroke="#fd0000"') && indexHtml.text.includes('stroke="#fee400"') && indexHtml.text.includes('stroke="#00e147"')
+      && !indexHtml.text.includes('<img src="/icons/icon-512.png'));
     const sw = await req('/sw.js');
     check('service worker servi', sw.status === 200 && sw.text.includes("addEventListener('push'"));
     check('notification : logo couleur en icône et en badge, comme avant',

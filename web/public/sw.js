@@ -1,7 +1,7 @@
 /* Service worker — cache app shell + réception Web Push. */
-const CACHE = 'homeflow-v110';
-const SHELL = ['/', '/index.html', '/styles.css?v=2026-12-30-179', '/app.js?v=2026-12-30-179', '/manifest.webmanifest?v=179',
-  '/icons/icon-192.png?v=7', '/icons/icon-512.png?v=7'];
+const CACHE = 'homeflow-v111';
+const SHELL = ['/', '/index.html', '/styles.css?v=2026-12-30-180', '/app.js?v=2026-12-30-180', '/manifest.webmanifest',
+  '/icons/icon-192.png?v=8', '/icons/icon-512.png?v=8'];
 
 self.addEventListener('message', (e) => { if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); });
 self.addEventListener('install', (e) => {
@@ -27,14 +27,23 @@ self.addEventListener('fetch', (e) => {
     }));
     return;
   }
-  e.respondWith(
-    fetch(e.request, { cache: e.request.mode === 'navigate' ? 'no-store' : 'no-cache' })
-      .then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
-        return res;
-      })
-      .catch(() => caches.match(e.request).then((r) => r || caches.match('/index.html')))
-  );
+  /* Coquille servie depuis le cache d'abord (stale-while-revalidate) :
+     premier affichage immédiat = écran blanc HomeFlow, sans l'écran
+     noir d'attente réseau entre le splash Android et la page.
+     Le réseau rafraîchit le cache en arrière-plan ; checkForUpdate()
+     dans app.js recharge une fois si le serveur a une version plus
+     récente. Les données /api/ restent toujours réseau (ci-dessus). */
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const cached = await cache.match(e.request, { ignoreSearch: e.request.mode === 'navigate' })
+      || (e.request.mode === 'navigate' ? await cache.match('/index.html') : null);
+    const network = fetch(e.request, { cache: 'no-cache' })
+      .then((res) => { if (res.ok) cache.put(e.request, res.clone()); return res; })
+      .catch(() => null);
+    if (cached) { e.waitUntil(network); return cached; }
+    const res = await network;
+    return res || cache.match('/index.html');
+  })());
 });
 self.addEventListener('push', (e) => {
   let data = { title: '🏠 HomeFlow', body: 'Petit rappel de la famille.', url: '/' };
