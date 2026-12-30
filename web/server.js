@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-30-172';
+const APP_VERSION = '2026-12-30-173';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -887,6 +887,7 @@ const RAMI_CATALOG_EXCEPTIONS = {
 };
 function ramiCategoryForCatalogEntry(entry) {
   if (!entry) return null;
+  if (entry[3]) return entry[3];
   if (RAMI_CATALOG_EXCEPTIONS[entry[0]]) return RAMI_CATALOG_EXCEPTIONS[entry[0]];
   const i = PRODUCT_CATALOG.indexOf(entry);
   if (i < 0) return null;
@@ -1003,9 +1004,9 @@ const PRODUCT_PHOTO_DICT = [
      automatiquement est en plus vérifiée pixel par pixel avant
      affichage (voir isWhiteBackgroundPhoto), sinon rejetée. */
   [/מיונז|mayonnaise/, 'https://images.openfoodfacts.org/images/products/729/011/460/0941/front_en.15.400.jpg'],
-  [/קולה|coca|cola/, 'https://images.openfoodfacts.org/images/products/729/000/028/4316/front_he.16.400.jpg'],
+  [/קולה|\bcoca\b|\bcola\b/, 'https://images.openfoodfacts.org/images/products/729/000/028/4316/front_he.16.400.jpg'],
   [/טחינה|tahini/, 'https://images.openfoodfacts.org/images/products/729/607/353/0381/front_he.3.400.jpg'],
-  [/ציפס|chips/, 'https://m.pricez.co.il/ProductPictures/7290008753111.jpg'],
+  [/ציפס(?!\s*קפוא)|(?<!tortillas )\bchips\b/, 'https://m.pricez.co.il/ProductPictures/7290008753111.jpg'],
   /* Cahier école (יונתן, 2026-12-29) : חוברת חצי חלקה A4 ajoutée
      sans photo. מחברת חכמה A4 חצי/חצי vendue en Israël
      (toysandpop.co.il), fond blanc vérifié pixel par pixel
@@ -1073,6 +1074,15 @@ const PRODUCT_PHOTO_BY_CATALOG = {
   'gel douche': 'https://m.pricez.co.il/ProductPictures/7290108358087.jpg',
   'démaquillant': 'https://m.pricez.co.il/ProductPictures/3600541029323.jpg',
   'crème solaire': 'https://m.pricez.co.il/ProductPictures/7290015848862.jpg',
+  /* Pesto encore sans photo (יונתן, 2026-12-30 21:59) : il n'était
+     même pas au catalogue, donc ni nom FR/HE normalisé, ni photo
+     garantie, et la recherche auto ne trouvait aucun candidat
+     israélien fond blanc. Pot de pesto vendu chez Rami Levy en
+     Israël (code-barres 7290002862468), fond blanc vérifié pixel
+     par pixel (100 % bords blancs, 4 coins blancs). Par catalogue
+     exact : pesto = פסטו, FR = HE, backfill de l'article déjà en
+     liste. */
+  pesto: 'https://img.rami-levy.co.il/product/7290002862468/large.jpg',
 };
 const PRODUCT_SEARCH_TERMS = [
   [/חלב|\blait\b|\bmilk\b/, 'milk'], [/ביצים|oeufs|œufs|\beggs?\b/, 'eggs'],
@@ -1083,7 +1093,7 @@ const PRODUCT_SEARCH_TERMS = [
   [/תפוח|\bpomme\b|apple/, 'apple'], [/תפוז|orange/, 'orange'],
   [/בצל|oignon|onion/, 'onion'], [/גזר|carotte|carrot/, 'carrot'],
   [/פסטה|pates|pasta/, 'pasta'], [/אורז|\briz\b|rice/, 'rice'],
-  [/טונה|\bthon\b|tuna/, 'tuna'], [/קולה|coca|cola/, 'coca cola'],
+  [/טונה|\bthon\b|tuna/, 'tuna'], [/קולה|\bcoca\b|\bcola\b/, 'coca cola'],
   [/שוקולד|chocolat|chocolate/, 'chocolate'], [/עוף|poulet|chicken/, 'chicken'],
   [/מים|\beau\b|water/, 'mineral water'], [/מיץ|\bjus\b|juice/, 'juice'],
   [/קפה|cafe|coffee/, 'coffee'], [/סוכר|sucre|sugar/, 'sugar'],
@@ -1112,6 +1122,99 @@ function productNamesText(item) {
    dictionnaire direct quand connu, sinon Open Food Facts, affichage
    contain sur fond blanc), seule l'URL est stockée. */
 const PRODUCT_CATALOG = [["banane","בננה","banana"],["fraise","תות","strawberry"],["pomme","תפוח","apple"],["poire","אגס","pear"],["orange","תפוז","orange"],["citron","לימון","lemon"],["clémentine","קלמנטינה","clementine"],["pamplemousse","אשכולית","grapefruit"],["raisin","ענבים","grapes"],["pastèque","אבטיח","watermelon"],["melon","מלון","melon"],["pêche","אפרסק","peach"],["abricot","משמש","apricot"],["prune","שזיף","plum"],["cerise","דובדבן","cherry"],["kiwi","קיווי","kiwi"],["mangue","מנגו","mango"],["ananas","אננס","pineapple"],["avocat","אבוקדו","avocado"],["grenade","רימון","pomegranate"],["figue","תאנה","fig"],["datte","תמר","dates"],["tomate","עגבניה","tomato"],["tomate cerise","עגבניות שרי","cherry tomato"],["concombre","מלפפון","cucumber"],["poivron","פלפל","bell pepper"],["poivron rouge","פלפל אדום","red pepper"],["oignon","בצל","onion"],["oignon rouge","בצל סגול","red onion"],["ail","שום","garlic"],["pomme de terre","תפוח אדמה","potato"],["patate douce","בטטה","sweet potato"],["carotte","גזר","carrot"],["courgette","קישוא","zucchini"],["aubergine","חציל","eggplant"],["fenouil","שומר","fennel"],["céleri","סלרי","celery"],["poireau","כרישה","leek"],["chou","כרוב","cabbage"],["chou-fleur","כרובית","cauliflower"],["brocoli","ברוקולי","broccoli"],["laitue","חסה","lettuce"],["salade","סלט","salad"],["épinards","תרד","spinach"],["persil","פטרוזיליה","parsley"],["coriandre","כוסברה","coriander"],["menthe","נענע","mint"],["basilic","בזיליקום","basil"],["aneth","שמיר","dill"],["champignon","פטריות","mushroom"],["maïs","תירס","corn"],["petits pois","אפונה","peas"],["haricots verts","שעועית ירוקה","green beans"],["betterave","סלק","beetroot"],["radis","צנון","radish"],["navet","לפת","turnip"],["courge","דלעת","pumpkin"],["potiron","דלעת","pumpkin"],["gingembre","גינגר","ginger"],["piment","פלפל חריף","chili pepper"],["olive","זיתים","olives"],["lait","חלב","milk"],["lait écrémé","חלב דל שומן","skim milk"],["yaourt","יוגורט","yogurt"],["yaourt grec","יוגורט יווני","greek yogurt"],["fromage","גבינה","cheese"],["fromage blanc","גבינה לבנה","white cheese"],["cottage","קוטג","cottage cheese"],["mozzarella","מוצרלה","mozzarella"],["parmesan","פרמזן","parmesan"],["emmental","אמנטל","emmental"],["gouda","גאודה","gouda"],["feta","פטה","feta"],["chèvre","גבינת עיזים","goat cheese"],["beurre","חמאה","butter"],["crème fraîche","שמנת חמוצה","sour cream"],["crème liquide","שמנת מתוקה","cream"],["milky","מילקי","milky"],["danette","דניאלה","chocolate pudding"],["pudding","פודינג","pudding"],["glace","גלידה","ice cream"],["œufs","ביצים","eggs"],["houmous","חומוס","hummus"],["tahini","טחינה","tahini"],["labneh","לאבנה","labneh"],["ricotta","ריקוטה","ricotta"],["mascarpone","מסקרפונה","mascarpone"],["margarine","מרגרינה","margarine"],["lait de soja","חלב סויה","soy milk"],["lait d'avoine","חלב שיבולת שועל","oat milk"],["tofu","טופו","tofu"],["poulet","עוף","chicken"],["blanc de poulet","חזה עוף","chicken breast"],["cuisses de poulet","כרעיים","chicken thighs"],["ailes de poulet","כנפיים","chicken wings"],["dinde","הודו","turkey"],["escalope","שניצל","schnitzel"],["viande hachée","בשר טחון","ground beef"],["bœuf","בשר בקר","beef"],["steak","סטייק","steak"],["agneau","כבש","lamb"],["saucisses","נקניקיות","sausages"],["saucisson","סלמי","salami"],["pastrami","פסטרמה","pastrami"],["jambon","שינקן","ham"],["poisson","דג","fish"],["saumon","סלמון","salmon"],["thon","טונה","canned tuna"],["thon frais","טונה טריה","fresh tuna"],["dorade","דניס","sea bream"],["bar","לברק","sea bass"],["sardines","סרדינים","sardines"],["anchois","אנשובי","anchovies"],["crevettes","שרימפס","shrimp"],["calamar","קלמרי","squid"],["couscous","קוסקוס","couscous"],["ptitim","פתיתים","ptitim"],["pâtes","פסטה","pasta"],["spaghetti","ספגטי","spaghetti"],["penne","פנה","penne"],["macaroni","מקרוני","macaroni"],["nouilles","אטריות","noodles"],["riz","אורז","rice"],["riz basmati","אורז בסמטי","basmati rice"],["riz complet","אורז מלא","brown rice"],["semoule","סולת","semolina"],["boulgour","בורגול","bulgur"],["quinoa","קינואה","quinoa"],["lentilles","עדשים","lentils"],["pois chiches","חומוס","chickpeas"],["haricots blancs","שעועית לבנה","white beans"],["haricots rouges","שעועית אדומה","red beans"],["farine","קמח","flour"],["sucre","סוכר","sugar"],["sucre roux","סוכר חום","brown sugar"],["sel","מלח","salt"],["huile","שמן","oil"],["huile d'olive","שמן זית","olive oil"],["huile de tournesol","שמן חמניות","sunflower oil"],["huile de canola","שמן קנולה","canola oil"],["vinaigre","חומץ","vinegar"],["thon en boîte","טונה בשימורים","canned tuna"],["maïs en boîte","תירס בשימורים","canned corn"],["tomates concassées","עגבניות מרוסקות","crushed tomatoes"],["concentré de tomate","רסק עגבניות","tomato paste"],["pois chiches en boîte","חומוס בשימורים","canned chickpeas"],["céréales","דגני בוקר","cereal"],["corn flakes","קורנפלקס","corn flakes"],["avoine","שיבולת שועל","oats"],["muesli","מוזלי","muesli"],["granola","גרנולה","granola"],["miel","דבש","honey"],["confiture","ריבה","jam"],["pâte à tartiner","ממרח שוקולד","chocolate spread"],["nutella","נוטלה","nutella"],["beurre de cacahuète","חמאת בוטנים","peanut butter"],["café","קפה","coffee"],["café soluble","קפה נמס","instant coffee"],["thé","תה","tea"],["tisane","תה צמחים","herbal tea"],["cacao","קקאו","cocoa"],["levure","שמרים","yeast"],["levure chimique","אבקת אפיה","baking powder"],["vanille","וניל","vanilla"],["cannelle","קינמון","cinnamon"],["paprika","פפריקה","paprika"],["curcuma","כורכום","turmeric"],["cumin","כמון","cumin"],["poivre noir","פלפל שחור","black pepper"],["origan","אורגנו","oregano"],["thym","טימין","thyme"],["romarin","רוזמרין","rosemary"],["laurier","עלי דפנה","bay leaves"],["curry","קארי","curry"],["harissa","אריסה","harissa"],["ketchup","קטשופ","ketchup"],["mayonnaise","מיונז","mayonnaise"],["moutarde","חרדל","mustard"],["sauce soja","רוטב סויה","soy sauce"],["sauce piquante","רוטב חריף","hot sauce"],["pain","לחם","bread"],["pain complet","לחם מלא","whole wheat bread"],["baguette","בגט","baguette"],["pain hamburger","לחם המבורגר","hamburger bun"],["pain de mie","לחם פרוס","sliced bread"],["pita","פיתה","pita"],["tortilla","טורטיה","tortilla"],["croissant","קרואסון","croissant"],["brioche","בריוש","brioche"],["gâteau","עוגה","cake"],["biscuits","עוגיות","cookies"],["crackers","קרקרים","crackers"],["eau","מים","water"],["eau gazeuse","מים מוגזים","sparkling water"],["soda","סודה","soda"],["coca","קולה","coca cola"],["coca zéro","קולה זירו","coke zero"],["jus d'orange","מיץ תפוזים","orange juice"],["jus de pomme","מיץ תפוחים","apple juice"],["limonade","לימונדה","lemonade"],["bière","בירה","beer"],["vin rouge","יין אדום","red wine"],["vin blanc","יין לבן","white wine"],["champagne","שמפניה","champagne"],["boisson énergisante","משקה אנרגיה","energy drink"],["sirop","סירופ","syrup"],["chips","ציפס","chips"],["bamba","במבה","bamba"],["bissli","ביסלי","bissli"],["cacahuètes","בוטנים","peanuts"],["noix","אגוזים","walnuts"],["amandes","שקדים","almonds"],["noisettes","אגוזי לוז","hazelnuts"],["pistaches","פיסטוקים","pistachios"],["noix de cajou","קשיו","cashews"],["graines de tournesol","גרעינים","sunflower seeds"],["popcorn","פופקורן","popcorn"],["chocolat","שוקולד","chocolate"],["chocolat noir","שוקולד מריר","dark chocolate"],["chocolat au lait","שוקולד חלב","milk chocolate"],["bonbons","ממתקים","candy"],["chewing-gum","מסטיק","chewing gum"],["gaufrettes","ופלים","wafers"],["barres de céréales","חטיפי דגנים","cereal bars"],["frites surgelées","ציפס קפוא","frozen fries"],["pizza surgelée","פיצה קפואה","frozen pizza"],["légumes surgelés","ירקות קפואים","frozen vegetables"],["petits pois surgelés","אפונה קפואה","frozen peas"],["maïs surgelé","תירס קפוא","frozen corn"],["brocoli surgelé","ברוקולי קפוא","frozen broccoli"],["poisson pané","דג מצופה","breaded fish"],["boulettes","קציצות","meatballs"],["falafel","פלאפל","falafel"],["burekas","בורקס","burekas"],["malawach","מלאווח","malawach"],["jachnun","גחנון","jachnun"],["papier toilette","נייר טואלט","toilet paper"],["essuie-tout","מגבות נייר","paper towels"],["mouchoirs","טישו","tissues"],["lingettes","מגבונים","wipes"],["sacs poubelle","שקיות אשפה","trash bags"],["papier aluminium","נייר אלומיניום","aluminum foil"],["film alimentaire","ניילון נצמד","plastic wrap"],["papier cuisson","נייר אפיה","baking paper"],["lessive","אבקת כביסה","laundry detergent"],["adoucissant","מרכך כביסה","fabric softener"],["liquide vaisselle","נוזל כלים","dish soap"],["pastilles lave-vaisselle","טבליות מדיח","dishwasher tablets"],["nettoyant sol","חומר ניקוי רצפה","floor cleaner"],["eau de javel","אקונומיקה","bleach"],["désinfectant","חומר חיטוי","disinfectant"],["éponges","ספוגים","sponges"],["savon","סבון","soap"],["savon liquide","סבון נוזלי","liquid soap"],["shampoing","שמפו","shampoo"],["après-shampoing","מרכך שיער","conditioner"],["gel douche","ג׳ל רחצה","shower gel"],["dentifrice","משחת שיניים","toothpaste"],["brosse à dents","מברשת שיניים","toothbrush"],["fil dentaire","חוט דנטלי","dental floss"],["bain de bouche","מי פה","mouthwash"],["déodorant","דאודורנט","deodorant"],["parfum","בושם","perfume"],["crème visage","קרם פנים","face cream"],["crème hydratante","קרם לחות","moisturizer"],["crème solaire","קרם הגנה","sunscreen"],["lait démaquillant","חלב פנים","cleansing milk"],["démaquillant","מסיר איפור","makeup remover"],["lingettes démaquillantes","מגבוני איפור","makeup wipes"],["coton","צמר גפן","cotton"],["disques de coton","פדים להסרת איפור","cotton pads"],["coton-tiges","מקלוני אוזניים","cotton swabs"],["maquillage","איפור","makeup"],["mascara","מסקרה","mascara"],["rouge à lèvres","שפתון","lipstick"],["fond de teint","מייקאפ","foundation"],["poudre","פודרה","face powder"],["fard à paupières","צללית","eyeshadow"],["eyeliner","אייליינר","eyeliner"],["vernis à ongles","לק","nail polish"],["dissolvant","מסיר לק","nail polish remover"],["crème pour les mains","קרם ידיים","hand cream"],["baume à lèvres","שפתון לחות","lip balm"],["rasoirs","סכיני גילוח","razors"],["mousse à raser","קצף גילוח","shaving foam"],["serviettes hygiéniques","תחבושות","sanitary pads"],["tampons","טמפונים","tampons"],["protège-slips","תחתוניות","panty liners"],["couches bébé","חיתולים","diapers"],["lingettes bébé","מגבוני תינוק","baby wipes"],["lait infantile","תמ״ל","baby formula"],["petits pots bébé","מחית תינוקות","baby food"],["croquettes chien","אוכל לכלבים","dog food"],["croquettes chat","אוכל לחתולים","cat food"],["litière chat","חול חתולים","cat litter"],["piles","סוללות","batteries"],["ampoules","נורות","light bulbs"],["bougies","נרות","candles"],["allumettes","גפרורים","matches"],["briquet","מצית","lighter"],["chou rouge","כרוב אדום","red cabbage"],["artichaut","ארטישוק","artichoke"],["asperges","אספרגוס","asparagus"],["chou de Bruxelles","כרוב ניצנים","brussels sprouts"],["endive","אנדיב","endive"],["roquette","רוקט","arugula"],["kaki","אפרסמון","persimmon"],["litchi","ליצי","lychee"],["myrtilles","אוכמניות","blueberries"],["framboises","פטל","raspberries"],["mûres","אוסנה","blackberries"],["noix de coco","קוקוס","coconut"],["sardines en boîte","סרדינים בשימורים","canned sardines"],["maquereau","מקרל","mackerel"],["foie de volaille","כבד עוף","chicken liver"],["salami","סלמי","salami"],["fromage râpé","גבינה מגורדת","grated cheese"],["crème dessert","מעדן","dessert cream"],["yaourt à boire","משקה יוגורט","drinking yogurt"],["pancakes","פנקייק","pancakes"],["gaufres","וופל","waffles"],["bouillon cube","קוביות מרק","stock cubes"],["soupe en sachet","מרק נמס","instant soup"],["nouilles instantanées","מנה חמה","instant noodles"],["riz soufflé","פצפוצי אורז","puffed rice"],["tortillas chips","נאצוס","nachos"],["salsa","סלסה","salsa"],["guacamole","גואקמולי","guacamole"],["olives vertes","זיתים ירוקים","green olives"],["olives noires","זיתים שחורים","black olives"],["cornichons","מלפפונים חמוצים","pickles"],["câpres","צלפים","capers"],["anchois en boîte","אנשובי בשימורים","canned anchovies"],["lait concentré","חלב מרוכז","condensed milk"],["crème de coco","קרם קוקוס","coconut cream"],["lait de coco","חלב קוקוס","coconut milk"],["farine complète","קמח מלא","whole wheat flour"],["semoule fine","סולת דקה","fine semolina"],["couscous complet","קוסקוס מלא","whole wheat couscous"],["petits écoliers","פטיט אקולייר","petit ecolier chocolate biscuits"],["pâtes complètes","פסטה מלאה","whole wheat pasta"]];
+
+/* Extension catalogue (יונתן, 2026-12-30 21:59 : « encore le pesto
+   sans photo, tu ne peux pas ajouter tous les produits du super ? »).
+   Un supermarché compte des dizaines de milliers de références :
+   impossible de garantir un packshot par référence. On fait les
+   deux choses utiles : (1) catalogue générique porté de 341 à 500
+   produits FR/HE couvrant les rayons entiers (sauces dont pesto,
+   conserves, frais, viande/poisson, congelé, pain, sec, boissons,
+   snacks, maison/école), chacun avec son rayon Rami Levy en 4e
+   élément ; (2) tout autre nom tapé part en recherche automatique
+   Israël + fond blanc vérifié (voir searchProductPhoto). */
+PRODUCT_CATALOG.push(
+  ["pesto","פסטו","pesto","canned"],["sauce tomate","רוטב עגבניות","tomato sauce","canned"],
+  ["sauce pizza","רוטב פיצה","pizza sauce","canned"],["sauce pour pâtes","רוטב לפסטה","pasta sauce","canned"],
+  ["sauce barbecue","רוטב ברביקיו","barbecue sauce","canned"],["sauce teriyaki","רוטב טריאקי","teriyaki sauce","canned"],
+  ["sauce chili douce","רוטב צילי מתוק","sweet chili sauce","canned"],["sriracha","סריראצה","sriracha","canned"],
+  ["tabasco","טבסקו","tabasco","canned"],["vinaigrette","רוטב לסלט","salad dressing","canned"],
+  ["pâte de curry","מחית קארי","curry paste","canned"],["tapenade","ממרח זיתים","olive tapenade","canned"],
+  ["chutney","צאטני","chutney","canned"],["sauce aux champignons","רוטב פטריות","mushroom sauce","canned"],
+  ["sauce à l'ail","רוטב שום","garlic sauce","canned"],["sauce tartare","רוטב טרטר","tartar sauce","canned"],
+  ["sauce cocktail","רוטב קוקטייל","cocktail sauce","canned"],["sauce hollandaise","רוטב הולנדייז","hollandaise sauce","canned"],
+  ["sauce béchamel","רוטב בשמל","bechamel sauce","canned"],["sauce fromagère","רוטב גבינה","cheese sauce","canned"],
+  ["champignons en boîte","פטריות בשימורים","canned mushrooms","canned"],["haricots verts en boîte","שעועית ירוקה בשימורים","canned green beans","canned"],
+  ["petits pois en boîte","אפונה בשימורים","canned peas","canned"],["olives dénoyautées","זיתים מגולענים","pitted olives","canned"],
+  ["thon à l'huile d'olive","טונה בשמן זית","tuna in olive oil","canned"],["sardines à l'huile","סרדינים בשמן","sardines in oil","canned"],
+  ["ananas en boîte","אננס בשימורים","canned pineapple","canned"],["pêches en boîte","אפרסקים בשימורים","canned peaches","canned"],
+  ["poivrons grillés","פלפלים קלויים","roasted peppers","canned"],["aubergine grillée","חציל קלוי","roasted eggplant","canned"],
+  ["matbucha","מטבוחה","matbucha","canned"],["salade d'aubergines","סלט חצילים","eggplant salad","canned"],
+  ["citron vert","ליים","lime","produce"],["mandarine","מנדרינה","mandarin","produce"],
+  ["nectarine","נקטרינה","nectarine","produce"],["oignon nouveau","בצל ירוק","spring onion","produce"],
+  ["poivron jaune","פלפל צהוב","yellow pepper","produce"],["poivron vert","פלפל ירוק","green pepper","produce"],
+  ["potimarron","דלעת ערמונים","red kuri squash","produce"],["chou blanc","כרוב לבן","white cabbage","produce"],
+  ["chou chinois","כרוב סיני","chinese cabbage","produce"],["kale","קייל","kale","produce"],
+  ["mâche","חסת טלה","lambs lettuce","produce"],["ciboulette","עירית","chives","produce"],
+  ["sauge","מרווה","sage","produce"],["estragon","טרגון","tarragon","produce"],
+  ["champignons portobello","פטריות פורטובלו","portobello mushrooms","produce"],["pleurotes","פטריות אויסטר","oyster mushrooms","produce"],
+  ["shiitake","שיטאקי","shiitake","produce"],["concombre libanais","מלפפון לבנוני","lebanese cucumber","produce"],
+  ["laitue romaine","חסה רומית","romaine lettuce","produce"],["citronnelle","למון גראס","lemongrass","produce"],
+  ["lait entier","חלב מלא","whole milk","dairy"],["lait sans lactose","חלב ללא לקטוז","lactose free milk","dairy"],
+  ["yaourt nature","יוגורט טבעי","plain yogurt","dairy"],["yaourt aux fruits","יוגורט פירות","fruit yogurt","dairy"],
+  ["skyr","סקיר","skyr","dairy"],["fromage jaune","גבינה צהובה","yellow cheese","dairy"],
+  ["fromage bulgare","גבינה בולגרית","bulgarian cheese","dairy"],["halloumi","חלומי","halloumi","dairy"],
+  ["camembert","קממבר","camembert","dairy"],["brie","ברי","brie","dairy"],
+  ["fromage bleu","גבינה כחולה","blue cheese","dairy"],["cheddar","צדר","cheddar","dairy"],
+  ["crème chantilly","קצפת","whipped cream","dairy"],["kéfir","קפיר","kefir","dairy"],
+  ["beurre salé","חמאה מלוחה","salted butter","dairy"],["lait chocolaté","שוקו","chocolate milk","dairy"],
+  ["flan","פלאן","flan","dairy"],["riz au lait","אורז בחלב","rice pudding","dairy"],
+  ["poulet entier","עוף שלם","whole chicken","meat"],["filets de poulet","פילה עוף","chicken fillets","meat"],
+  ["nuggets de poulet","נאגטס עוף","chicken nuggets","meat"],["hamburger de bœuf","המבורגר בקר","beef burger","meat"],
+  ["entrecôte","אנטריקוט","entrecote","meat"],["veau","עגל","veal","meat"],
+  ["porc","חזיר","pork","meat"],["bacon","בייקון","bacon","meat"],
+  ["pepperoni","פפרוני","pepperoni","meat"],["mortadelle","מורטדלה","mortadella","meat"],
+  ["dinde fumée","הודו מעושן","smoked turkey","meat"],["saumon fumé","סלמון מעושן","smoked salmon","meat"],
+  ["truite","פורל","trout","meat"],["cabillaud","קוד","cod","meat"],
+  ["merlu","בקלה","hake","meat"],["sole","סול","sole fish","meat"],
+  ["tilapia","אמנון","tilapia","meat"],["fruits de mer","פירות ים","seafood","meat"],
+  ["bâtonnets glacés","ארטיקים","ice pops","frozen"],["sorbet","סורבה","sorbet","frozen"],
+  ["épinards surgelés","תרד קפוא","frozen spinach","frozen"],["haricots verts surgelés","שעועית ירוקה קפואה","frozen green beans","frozen"],
+  ["fruits rouges surgelés","פירות יער קפואים","frozen berries","frozen"],["pâte feuilletée","בצק עלים","puff pastry","frozen"],
+  ["pâte brisée","בצק פריך","shortcrust pastry","frozen"],["pâte à pizza","בצק פיצה","pizza dough","frozen"],
+  ["schnitzel surgelé","שניצל קפוא","frozen schnitzel","frozen"],["edamame","אדממה","edamame","frozen"],
+  ["bourekas au fromage","בורקס גבינה","cheese bourekas","frozen"],["glace à la vanille","גלידת וניל","vanilla ice cream","frozen"],
+  ["pain de seigle","לחם שיפון","rye bread","bread"],["pain aux céréales","לחם דגנים","multigrain bread","bread"],
+  ["lafa","לאפה","lafa","bread"],["bagel","בייגל","bagel","bread"],
+  ["pain au chocolat","מאפה שוקולד","chocolate pastry","bread"],["donut","דונאט","donut","bread"],
+  ["cheesecake","עוגת גבינה","cheesecake","bread"],["brownie","בראוני","brownie","bread"],
+  ["biscottes","צנימים","rusks","bread"],["muffin au chocolat","מאפין שוקולד","chocolate muffin","bread"],
+  ["fécule de maïs","קורנפלור","cornstarch","dry"],["chapelure","פירורי לחם","breadcrumbs","dry"],
+  ["flocons d'avoine","שיבולת שועל","rolled oats","dry"],["graines de chia","זרעי ציה","chia seeds","dry"],
+  ["graines de lin","זרעי פשתן","flax seeds","dry"],["graines de courge","גרעיני דלעת","pumpkin seeds","dry"],
+  ["sésame","שומשום","sesame","dry"],["noix de pécan","אגוזי פקאן","pecans","dry"],
+  ["fruits secs","פירות יבשים","dried fruit","dry"],["compote de pommes","רסק תפוחים","apple sauce","dry"],
+  ["nouilles de riz","אטריות אורז","rice noodles","dry"],["nouilles udon","אטריות אודון","udon noodles","dry"],
+  ["lasagnes","לזניה","lasagna sheets","dry"],["gnocchi","ניוקי","gnocchi","dry"],
+  ["raviolis","רביולי","ravioli","dry"],["tortellini","טורטליני","tortellini","dry"],
+  ["orge","גריסים","barley","dry"],["sarrasin","כוסמת","buckwheat","dry"],
+  ["jus de raisin","מיץ ענבים","grape juice","drinks"],["jus de mangue","מיץ מנגו","mango juice","drinks"],
+  ["jus multifruits","מיץ פירות","mixed fruit juice","drinks"],["thé glacé","תה קר","iced tea","drinks"],
+  ["café glacé","קפה קר","iced coffee","drinks"],["boisson à l'amande","משקה שקדים","almond drink","drinks"],
+  ["tonic","טוניק","tonic water","drinks"],["bière sans alcool","בירה ללא אלכוהול","non alcoholic beer","drinks"],
+  ["vin rosé","יין רוזה","rose wine","drinks"],["arak","ערק","arak","drinks"],
+  ["pretzels","בייגלה","pretzels","snacks"],["marshmallow","מרשמלו","marshmallow","snacks"],
+  ["réglisse","ליקריץ","licorice","snacks"],["sucettes","סוכריות על מקל","lollipops","snacks"],
+  ["chocolat blanc","שוקולד לבן","white chocolate","snacks"],["dragées","סוכריות שקדים","sugared almonds","snacks"],
+  ["cacahuètes grillées","בוטנים קלויים","roasted peanuts","snacks"],["barres chocolatées","חטיפי שוקולד","chocolate bars","snacks"],
+  ["nettoyant vitres","מנקה חלונות","glass cleaner","household"],["nettoyant salle de bain","מנקה אמבטיה","bathroom cleaner","household"],
+  ["sacs congélation","שקיות הקפאה","freezer bags","household"],["pansements","פלסטרים","bandages","household"],
+  ["brosse à cheveux","מברשת שיער","hair brush","household"],["serviettes en papier","מפיות","paper napkins","household"],
+  ["assiettes jetables","צלחות חד פעמיות","disposable plates","household"],["gobelets jetables","כוסות חד פעמיות","disposable cups","household"],
+  ["cahier","מחברת","notebook","household"],["stylos","עטים","pens","household"],
+  ["crayons","עפרונות","pencils","household"],["feutres","טושים","markers","household"],
+  ["colle","דבק","glue","household"]
+);
 /* Correspondance catalogue auditée (יונתן, 2026-12-26 23:41) :
    l'ancien matching par sous-chaîne donnait de faux produits
    (« coton tige » -> « coton » -> photo Mocca, « veau » -> « eau »,
@@ -1137,7 +1240,7 @@ const PRODUCT_ALIASES = [
   ['שוקולד למריחה', 'pâte à tartiner'], ['ממרח נוטלה', 'nutella'],
   ['papier wc', 'papier toilette'], ['נייר שירותים', 'papier toilette'],
   ['liquide vaisselle', 'liquide vaisselle'], ['סבון כלים', 'liquide vaisselle'],
-  ['fromage rape', 'fromage râpé'], ['גבינה צהובה', 'fromage'],
+  ['fromage rape', 'fromage râpé'], ['ממרח פסטו', 'pesto'], ['רוטב פסטו', 'pesto'], ['sauce pesto', 'pesto'], ['barbecue', 'sauce barbecue'],
 ];
 function productTokens(text) {
   return normalizeProductName(text).split(' ').filter(Boolean).map((tok) => {
@@ -1347,6 +1450,17 @@ function backfillShoppingPhotos(database) {
       item.imageUrl = null; item.photoLookupAt = 0; item.photoWhiteCheckedUrl = null; changed++;
     }
     else if (url && item.store !== 'carrefour' && item.imageUrl !== url) { item.imageUrl = url; item.photoWhiteCheckedUrl = url; item.photoStore = item.store; changed++; }
+    else if (!url && /729\/000\/028\/4316/.test(item.imageUrl || '')
+        && !['coca', 'coca zéro'].includes(catalogProduct(item)?.[0])) {
+      // Ancienne fausse photo Coca sur « chocolat » (cho-COLA-t,
+      // corrigé 2026-12-30) : effacée, recherche relancée.
+      item.imageUrl = null; item.photoLookupAt = 0; item.photoWhiteCheckedUrl = null; changed++;
+    }
+    else if (!url && /7290008753111/.test(item.imageUrl || '')
+        && catalogProduct(item)?.[0] !== 'chips') {
+      // Ancienne photo chips sur tortillas chips / frites surgelées.
+      item.imageUrl = null; item.photoLookupAt = 0; item.photoWhiteCheckedUrl = null; changed++;
+    }
     else if (!validProductImageUrl(item.imageUrl)) item.imageUrl = null;
     else if (!url && item.store !== 'carrefour' && isForeignProductPhotoUrl(item.imageUrl)) {
       // Produit étranger (ex. couscous français, ketchup 871) :
@@ -1450,7 +1564,7 @@ async function searchProductPhoto(item) {
   const host = productSearchHost(item);
   for (const query of productSearchQueries(item)) {
     const url = 'https://' + host + '/cgi/search.pl?search_terms=' + encodeURIComponent(query.slice(0, 80))
-      + '&search_simple=1&action=process&json=1&page_size=20'
+      + '&search_simple=1&action=process&json=1&page_size=50'
       + '&fields=code,product_name,generic_name,brands,image_front_small_url,image_url,countries_tags';
     let data = await fetchJson(url, 2200);
     if (!data) data = await fetchJson(url, 2200); // les bases Open*Facts renvoient parfois 503, un retry suffit souvent
@@ -1478,7 +1592,7 @@ async function searchProductPhoto(item) {
     candidates.sort((a, b) => b.score - a.score);
     // Fond blanc vérifié : on essaie les meilleurs candidats, le
     // premier packshot fond blanc gagne ; aucun fond coloré/rivière.
-    for (const cand of candidates.slice(0, 8)) {
+    for (const cand of candidates.slice(0, 12)) {
       if (await isWhiteBackgroundPhotoUrl(cand.url)) return cand.url;
     }
   }
@@ -1491,7 +1605,7 @@ async function findProductPhoto(item) {
   if (dict && item?.store !== 'carrefour') return dict;
   if (!db) return (await searchProductPhoto(item)) || dict;
   db.productPhotoCache ||= {};
-  const key = ('v5-' + (item?.store || 'other') + ':' + productNamesText(item)).slice(0, 120);
+  const key = ('v6-' + (item?.store || 'other') + ':' + productNamesText(item)).slice(0, 120);
   if (!key) return null;
   const cached = db.productPhotoCache[key];
   const ttl = cached?.url ? 30 * 86400000 : 3600000; // échec réseau : réessayer dans 1 h, pas demain

@@ -1361,8 +1361,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
        Carrefour garde l'ancien ordre (boissons d'abord). */
     const { PRODUCT_CATALOG: RAMI_CATALOG, ramiCategoryForCatalogEntry, ramiCategoryForItem, RAMI_CATEGORIES } = require('./server');
     const catalogCats = RAMI_CATALOG.map((e) => ramiCategoryForCatalogEntry(e));
-    check('courses Rami : les 341 produits du catalogue sont classés dans un rayon Rami',
-      RAMI_CATALOG.length === 341 && catalogCats.every((c) => RAMI_CATEGORIES.includes(c)),
+    check('courses Rami : les 500 produits du catalogue sont classés dans un rayon Rami',
+      RAMI_CATALOG.length === 500 && catalogCats.every((c) => RAMI_CATEGORIES.includes(c)),
       JSON.stringify(catalogCats.reduce((a, c) => ({ ...a, [c]: (a[c] || 0) + 1 }), {})));
     check('courses Rami : classement FR/HE (sauce tomate, huile, gâteau, glace, œufs...)',
       ramiCategoryForItem({ name: 'sauce tomate' }) === 'canned'
@@ -1584,6 +1584,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && dictionaryProductPhoto({ name: 'גבינה לבנה' }).includes('7290000048185')
       && dictionaryProductPhoto({ name: 'fromage' }) !== dictionaryProductPhoto({ name: 'fromage blanc' })
       && whiteCheeseAudit.shopping[0].imageUrl === dictionaryProductPhoto({ name: 'גבינה לבנה' }));
+    /* Pesto sans photo encore (יונתן, 2026-12-30 21:59) : absent du
+       catalogue avant. Maintenant au catalogue FR/HE, photo pot
+       israélien 729 fond blanc garantie, backfill article existant,
+       rayon conserves/sauces chez Rami. Et le chocolat ne reçoit
+       plus la photo Coca (cho-COLA-t). */
+    const pestoAudit = { shopping: [{ name: 'pesto', store: 'rami', imageUrl: null },
+      { name: 'פסטו', store: 'other', imageUrl: null },
+      { name: 'chocolat', store: 'rami', imageUrl: 'https://images.openfoodfacts.org/images/products/729/000/028/4316/front_he.16.400.jpg' }] };
+    backfillShoppingPhotos(pestoAudit);
+    check('courses pesto/פסטו : catalogue 500, photo israélienne 729 fond blanc FR=HE + backfill, chocolat sans photo Coca',
+      catalogProduct({ name: 'pesto' })[1] === 'פסטו'
+      && catalogProduct({ name: 'ממרח פסטו' })[0] === 'pesto'
+      && dictionaryProductPhoto({ name: 'pesto' }) === dictionaryProductPhoto({ name: 'פסטו' })
+      && dictionaryProductPhoto({ name: 'pesto' }).includes('7290002862468')
+      && pestoAudit.shopping[0].imageUrl.includes('7290002862468')
+      && pestoAudit.shopping[1].imageUrl.includes('7290002862468')
+      && !dictionaryProductPhoto({ name: 'chocolat' })
+      && !dictionaryProductPhoto({ name: 'שוקולד' })
+      && pestoAudit.shopping[2].imageUrl === null
+      && !!dictionaryProductPhoto({ name: 'coca' }));
     check('courses photos garanties restaurées Israël FR=HE, non trouvées expliquées sans garantie étrangère',
       [['ketchup', 'קטשופ'], ['confiture', 'ריבה'], ['papier toilette', 'נייר טואלט'],
         ['essuie-tout', 'מגבות נייר'], ['shampoing', 'שמפו'], ['gel douche', 'ג׳ל רחצה'],
@@ -1594,8 +1614,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && !dictionaryProductPhoto({ name: 'disques de coton' })
       && !dictionaryProductPhoto({ name: 'mascara' })
       && !dictionaryProductPhoto({ name: 'rouge à lèvres' }));
-    check('courses photos : catalogue supermarché FR/HE 300-500 produits (341) + fenouil/coton/maquillage/pâtes',
-      PRODUCT_CATALOG.length >= 300 && PRODUCT_CATALOG.length <= 500
+    check('courses photos : catalogue supermarché FR/HE 500 produits + fenouil/coton/maquillage/pâtes/pesto',
+      PRODUCT_CATALOG.length === 500
       && catalogProduct({ name: 'fenouil' })[1] === 'שומר'
       && catalogProduct({ name: 'שומר' })[0] === 'fenouil'
       && catalogProduct({ name: 'disques de coton' })[2] === 'cotton pads'
@@ -1633,8 +1653,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       catalogProduct({ name: 'coton tige' })[0] === 'coton-tiges'
       && catalogProduct({ name: 'coton' })[0] === 'coton'
       && catalogProduct({ name: 'disques de coton' })[0] === 'disques de coton'
-      && catalogProduct({ name: 'veau' }) === null
-      && catalogProduct({ name: 'barbecue' }) === null
+      && catalogProduct({ name: 'veau' })[0] === 'veau'
+      && catalogProduct({ name: 'barbecue' })[0] === 'sauce barbecue'
+      && catalogProduct({ name: 'bar' })[0] === 'bar'
       && catalogProduct({ name: 'pomme de terre' })[0] === 'pomme de terre'
       && catalogProduct({ name: 'תפוחי אדמה' })[0] === 'pomme de terre'
       && catalogProduct({ name: 'תותים' })[0] === 'fraise'
