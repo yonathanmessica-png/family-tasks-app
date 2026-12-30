@@ -2555,7 +2555,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       }
       {
         const { seedLiamBirthday, SEED_LIAM_BIRTHDAY_KEY, nextOccurrence, taskReminderEmoji,
-          isNotificationOnlyTask, isBirthdayTitle, canSeeTask, reminderTargetsForTask } = require('./server');
+          isNotificationOnlyTask, isBirthdayTitle, isBirthdayTask, isTaskDisplayed, canSeeTask, reminderTargetsForTask } = require('./server');
         const lbState = { users: [
           { id: 'u1', username: 'yonathan', name: 'Yonathan' },
           { id: 'u2', username: 'deborah', name: 'Deborah' },
@@ -2578,15 +2578,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           && new Date(nextOccurrence(lbState.tasks[0].dueAt, lbState.tasks[0].recurrence)).toISOString() === '2028-01-02T13:00:00.000Z'
           && taskReminderEmoji(lbState.tasks[0]) === '🎂',
           JSON.stringify(lbState.tasks[0]));
-        check('anniversaire Liam : notification seule, aucun claim, visible par toute la famille',
+        check('anniversaire Liam : masqué à l’écran, notification toute la famille gardée',
           isNotificationOnlyTask(lbState.tasks[0])
           && lbState.tasks[0].claim === null
           && lbState.users.every((u) => canSeeTask(lbState.tasks[0], u))
           && reminderTargetsForTask(lbState.tasks[0], lbState.tasks[0].reminders[0], lbState.users).join(',') === 'u1,u2,u3,u4,u5'
           && isBirthdayTitle("Anniversaire de Liam aujourd'hui")
           && isBirthdayTitle('יום הולדת לליאם היום')
-          && !isBirthdayTitle("Acheter un cadeau d'anniversaire pour Liam"),
+          && !isBirthdayTitle("Acheter un cadeau d'anniversaire pour Liam")
+          && isBirthdayTask(lbState.tasks[0])
+          && isTaskDisplayed(lbState.tasks[0]) === false
+          && isTaskDisplayed({ title: "Acheter un cadeau d'anniversaire pour Liam", notificationOnly: false }) === true
+          && isTaskDisplayed({ title: 'יום הולדת לליאם היום', titles: { fr: "Anniversaire de Liam aujourd'hui", he: 'יום הולדת לליאם היום' }, notificationOnly: true }) === false,
           JSON.stringify(lbState.tasks[0]));
+        {
+          const appJsBirthday = fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8');
+          const serverJsBirthday = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+          check('anniversaires : aucun affichage Tâches/Calendrier/compteurs, API filtrée',
+            appJsBirthday.includes('function displayTasks()')
+            && appJsBirthday.includes('const shown = displayTasks();')
+            && appJsBirthday.includes('for (const task of displayTasks())')
+            && appJsBirthday.includes('displayTasks().find((x) => x.id === calSelected.id)')
+            && serverJsBirthday.includes('canSeeTask(task, me) && isTaskDisplayed(task)'));
+        }
         /* Migration : Liam déjà en ligne avec un claim -> notification seule. */
         lbState.tasks[0].notificationOnly = false;
         lbState.tasks[0].claim = { userId: 'u4', occurrenceDueAt: lbState.tasks[0].dueAt, at: 1 };

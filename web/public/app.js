@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-30-162';
+const APP_VERSION = '2026-12-30-163';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -996,10 +996,24 @@ async function refresh() {
 /* En-tête compact partout + filtre avatar (maquette validée par
    יונתן le 2026-12-27 21:09) : petit logo en haut à gauche,
    HomeFlow en petit, titre de l'écran sur la même ligne. */
+/* Anniversaires masqués à l'écran (יונתן 2026-12-30 20:44) :
+   notification seulement, aucun affichage Tâches/Calendrier/compteurs
+   pour l'instant ; affichage géré ailleurs plus tard. Le serveur ne
+   les envoie déjà plus dans /api/tasks, ceci protège aussi un ancien
+   état en cache sur le téléphone. */
+function isBirthdayTask(task) {
+  if (!task || task.notificationOnly !== true) return false;
+  return [task.title, task.titleOriginal, task.titles?.fr, task.titles?.he]
+    .some((title) => /^\s*(anniversaire de\s|יום הולדת ל)/i.test(String(title || '')));
+}
+function displayTasks() {
+  return tasks.filter((task) => !isBirthdayTask(task));
+}
 function screenHeaderInfo() {
   if (tab === 'taches') {
-    const todo = tasks.filter((task) => !task.done).length;
-    return { title: t('tasksTitle'), badge: tasks.length ? t('todoCount', { n: todo }) : '' };
+    const shown = displayTasks();
+    const todo = shown.filter((task) => !task.done).length;
+    return { title: t('tasksTitle'), badge: shown.length ? t('todoCount', { n: todo }) : '' };
   }
   if (tab === 'calendrier') return { title: t('calendarTitle'), badge: '' };
   if (tab === 'controles') {
@@ -1362,10 +1376,11 @@ function renderTasks() {
     return task.assigneeIds.includes(id)
       || (task.claim && task.claim.userId === id && claimDueAt === task.dueAt);
   };
-  const visible = taskFilterUserId ? tasks.filter((task) => taskMatchesPerson(task, taskFilterUserId)) : tasks;
+  const shown = displayTasks();
+  const visible = taskFilterUserId ? shown.filter((task) => taskMatchesPerson(task, taskFilterUserId)) : shown;
   const todo = visible.filter((task) => !task.done).length;
   const sec = taskSections(visible);
-  const taskCountFor = (id) => tasks.filter((task) => !task.done && (!id || taskMatchesPerson(task, id))).length;
+  const taskCountFor = (id) => shown.filter((task) => !task.done && (!id || taskMatchesPerson(task, id))).length;
   el.innerHTML = `
     ${isAdmin() ? avatarFilterHtml('tasks', [me, ...sortFamily(users).filter((u) => u.id !== me.id)].filter(Boolean), taskFilterUserId, taskCountFor) : ''}
     ${isAdmin() ? avatarFilterSummaryHtml('tasks', taskFilterUserId, todo) : ''}
@@ -1417,7 +1432,7 @@ function occurrencesInRange(task, rangeStart, days) {
 function occurrencesInWeek(task, weekStart) { return occurrencesInRange(task, weekStart, 7); }
 function calItemsForDay(day) {
   const items = [];
-  for (const task of tasks) {
+  for (const task of displayTasks()) {
     for (const occ of occurrencesInRange(task, day, 1)) items.push({ task, occ });
   }
   return items.sort((a, b) => a.occ - b.occ);
@@ -1627,7 +1642,7 @@ function renderCalendar() {
   const el = document.getElementById('tab-content');
   const fmtDay = (d) => d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
   const today = new Date(); const todayStr = today.toDateString();
-  const selectedTask = calSelected ? tasks.find((x) => x.id === calSelected.id) : null;
+  const selectedTask = calSelected ? displayTasks().find((x) => x.id === calSelected.id) : null;
   const switcher = `<div class="seg-auth cal-switch" role="group" aria-label="${esc(t('calendarTitle'))}">
     ${[['month','calViewMonth'],['week','calViewWeek'],['list','calViewList']].map(([v,k]) =>
       `<button type="button" data-cal-view="${v}" class="${calView === v ? 'on' : ''}">${esc(t(k))}</button>`).join('')}
