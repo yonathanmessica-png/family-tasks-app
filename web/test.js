@@ -2683,16 +2683,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         ], tasks: [] };
         const sbFirst = seedSelectedBirthdays(sbState, Date.UTC(2026, 11, 30, 19, 4));
         const sbSecond = seedSelectedBirthdays(sbState, Date.UTC(2026, 11, 30, 19, 5));
-        check('seed anniversaires choisis : 13 tâches idempotentes, toute la famille',
-          sbFirst === true && sbSecond === false && sbState.tasks.length === 13
-          && SELECTED_BIRTHDAYS.length === 13
+        check('seed anniversaires choisis : 14 tâches idempotentes, toute la famille',
+          sbFirst === true && sbSecond === false && sbState.tasks.length === 14
+          && SELECTED_BIRTHDAYS.length === 14
           && !!sbState.seeds[SEED_SELECTED_BIRTHDAYS_KEY]
           && sbState.tasks.every((t) => t.assigneeIds.join(',') === 'u1,u2,u3,u4,u5'
             && t.seedKey === SEED_SELECTED_BIRTHDAYS_KEY),
           JSON.stringify(sbState.tasks.map((t) => t.titles)));
         check('seed anniversaires choisis : dates 2027, 15:00 Jérusalem, rappel exact, annuel',
           sbState.tasks.map((t) => new Date(t.dueAt).toISOString()).join(',')
-            === '2027-02-12T13:00:00.000Z,2027-02-16T13:00:00.000Z,2027-03-09T13:00:00.000Z,2027-03-18T13:00:00.000Z,2027-07-30T12:00:00.000Z,2027-08-02T12:00:00.000Z,2027-09-03T12:00:00.000Z,2027-11-04T13:00:00.000Z,2027-11-28T13:00:00.000Z,2027-12-08T13:00:00.000Z,2027-12-10T13:00:00.000Z,2027-12-15T13:00:00.000Z,2027-12-21T13:00:00.000Z'
+            === '2027-02-12T13:00:00.000Z,2027-02-16T13:00:00.000Z,2027-03-09T13:00:00.000Z,2027-03-18T13:00:00.000Z,2027-06-14T12:00:00.000Z,2027-07-30T12:00:00.000Z,2027-08-02T12:00:00.000Z,2027-09-03T12:00:00.000Z,2027-11-04T13:00:00.000Z,2027-11-28T13:00:00.000Z,2027-12-08T13:00:00.000Z,2027-12-10T13:00:00.000Z,2027-12-15T13:00:00.000Z,2027-12-21T13:00:00.000Z'
           && sbState.tasks.every((t) => t.reminderSpecs.join(',') === 'exact'
             && t.reminders[0].at === t.dueAt
             && t.recurrence.type === 'yearly'
@@ -2701,15 +2701,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           JSON.stringify(sbState.tasks.map((t) => [t.titles.fr, new Date(t.dueAt).toISOString(), t.recurrence])));
         check('seed anniversaires choisis : noms FR/HE exacts demandés',
           sbState.tasks.map((t) => t.titles.he).join('|')
-            === 'יום הולדת לסבא פרדי היום|יום הולדת לרובן היום|יום הולדת לאליאל היום|יום הולדת לדודה וונשה היום|יום הולדת לשרה היום|יום הולדת לדוד מיקה היום|יום הולדת ללירן היום|יום הולדת לדוד אריה היום|יום הולדת לדודה דליה היום|יום הולדת לסבתא בבט היום|יום הולדת לסבתא ג\'וג\'ו היום|יום הולדת של ירון היום|יום הולדת לאלי היום'
+            === 'יום הולדת לסבא פרדי היום|יום הולדת לרובן היום|יום הולדת לאליאל היום|יום הולדת לדודה וונשה היום|יום הולדת של יונה היום|יום הולדת לשרה היום|יום הולדת לדוד מיקה היום|יום הולדת ללירן היום|יום הולדת לדוד אריה היום|יום הולדת לדודה דליה היום|יום הולדת לסבתא בבט היום|יום הולדת לסבתא ג\'וג\'ו היום|יום הולדת של ירון היום|יום הולדת לאלי היום'
           && sbState.tasks[0].titles.fr.includes('Papy Freddy')
-          && sbState.tasks[5].titles.fr.includes('tonton Mika')
-          && sbState.tasks[6].titles.fr.includes('Lirane')
-          && sbState.tasks[7].titles.fr === "Anniversaire de tonton Arié aujourd'hui"
-          && sbState.tasks[9].titles.fr.includes('Mamie Babette')
-          && sbState.tasks[10].titles.fr.includes('Mamie Jojo')
+          && sbState.tasks[4].titles.fr === "Anniversaire de Yona aujourd'hui"
+          && sbState.tasks[6].titles.fr.includes('tonton Mika')
+          && sbState.tasks[7].titles.fr.includes('Lirane')
+          && sbState.tasks[8].titles.fr === "Anniversaire de tonton Arié aujourd'hui"
+          && sbState.tasks[10].titles.fr.includes('Mamie Babette')
+          && sbState.tasks[11].titles.fr.includes('Mamie Jojo')
           && sbState.tasks[3].titles.fr.includes('Tata Vava')
-          && sbState.tasks[8].titles.fr.includes('Tata Dalia'),
+          && sbState.tasks[9].titles.fr.includes('Tata Dalia'),
           JSON.stringify(sbState.tasks.map((t) => t.titles)));
         check('anniversaires choisis : notification seule, hors Tâches, visibles agenda famille',
           sbState.tasks.every((t) => t.notificationOnly === true && t.claim === null
@@ -2746,11 +2747,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         }
         check('anniversaires : noms de famille Zion/Messica retires FR/HE, migration sans doublon',
           seedSelectedBirthdays(sbState) === true
-          && sbState.tasks.length === 13
+          && sbState.tasks.length === 14
           && sbState.tasks.every((t) => !/Messica|Zion|מסיקה|ציון/.test(t.title + ' ' + t.titles.fr + ' ' + t.titles.he))
           && sbState.tasks.find((t) => t.recurrence.month === 2 && t.recurrence.day === 16).titles.fr === "Anniversaire de Ruben aujourd'hui"
           && sbState.tasks.find((t) => t.recurrence.month === 11 && t.recurrence.day === 4).titles.he === 'יום הולדת לדוד אריה היום'
           && seedSelectedBirthdays(sbState) === false,
+          JSON.stringify(sbState.tasks.map((t) => t.titles)));
+        /* Ajout 2026-12-30 22:16 : Yona le 14 juin, sur une base
+           déjà en ligne en v4 sans Yona -> créé une seule fois. */
+        sbState.tasks = sbState.tasks.filter((t) => !(t.recurrence.month === 6 && t.recurrence.day === 14));
+        sbState.seeds = { 'selected-birthdays-20261230-v4': { at: 1, tasks: [] } };
+        check('anniversaire Yona 14 juin : ajout sur base live v4, 15:00 annuel famille, idempotent',
+          seedSelectedBirthdays(sbState) === true
+          && sbState.tasks.length === 14
+          && sbState.tasks.filter((t) => t.recurrence.month === 6 && t.recurrence.day === 14).length === 1
+          && sbState.tasks.find((t) => t.recurrence.month === 6 && t.recurrence.day === 14).titles.fr === "Anniversaire de Yona aujourd'hui"
+          && sbState.tasks.find((t) => t.recurrence.month === 6 && t.recurrence.day === 14).titles.he === 'יום הולדת של יונה היום'
+          && new Date(sbState.tasks.find((t) => t.recurrence.month === 6 && t.recurrence.day === 14).dueAt).toISOString() === '2027-06-14T12:00:00.000Z'
+          && seedSelectedBirthdays(sbState) === false
+          && sbState.tasks.length === 14,
           JSON.stringify(sbState.tasks.map((t) => t.titles)));
       }
       const { fixSeededBidiTitles } = require('./server');

@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-30-175';
+const APP_VERSION = '2026-12-30-176';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -2780,17 +2780,18 @@ function seedLiamBirthday(state, now = Date.now()) {
 }
 
 
-/* Seed demandé par יונתן le 2026-12-30 21:02-21:11 : anniversaires
+/* Seed demandé par יונתן le 2026-12-30 21:02-22:16 : anniversaires
    choisis dans son agenda contacts, rappel le jour même à 15:00
    Asia/Jerusalem pour toute la famille, chaque année, notification
    seule (agenda vert, hors liste Tâches, aucun bouton). Idempotent :
    marqueur + déduplication titre/date par anniversaire. */
-const SEED_SELECTED_BIRTHDAYS_KEY = 'selected-birthdays-20261230-v4';
+const SEED_SELECTED_BIRTHDAYS_KEY = 'selected-birthdays-20261230-v5';
 const SELECTED_BIRTHDAYS = [
   { fr: "Anniversaire de Papy Freddy aujourd'hui", he: 'יום הולדת לסבא פרדי היום', month: 2, day: 12 },
   { fr: "Anniversaire de Ruben aujourd'hui", he: 'יום הולדת לרובן היום', month: 2, day: 16 },
   { fr: "Anniversaire d'Eliel aujourd'hui", he: 'יום הולדת לאליאל היום', month: 3, day: 9 },
   { fr: "Anniversaire de Tata Vava aujourd'hui", he: 'יום הולדת לדודה וונשה היום', month: 3, day: 18 },
+  { fr: "Anniversaire de Yona aujourd'hui", he: 'יום הולדת של יונה היום', month: 6, day: 14 },
   { fr: "Anniversaire de Sarah aujourd'hui", he: 'יום הולדת לשרה היום', month: 7, day: 30 },
   { fr: "Anniversaire de tonton Mika aujourd'hui", he: 'יום הולדת לדוד מיקה היום', month: 8, day: 2 },
   { fr: "Anniversaire de Lirane aujourd'hui", he: 'יום הולדת ללירן היום', month: 9, day: 3 },
