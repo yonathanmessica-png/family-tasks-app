@@ -2740,6 +2740,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         for (const [m, d, fr, he] of legacyNames) {
           const t = sbState.tasks.find((x) => x.recurrence.month === m && x.recurrence.day === d);
           t.title = fr; t.titles = { fr, he };
+          /* Bug réel 2026-12-30 : les entrées en ligne portent un
+             ancien seedKey (v1/v2), pas le v4 courant. */
+          t.seedKey = 'selected-birthdays-20261230-v2';
         }
         check('anniversaires : noms de famille Zion/Messica retires FR/HE, migration sans doublon',
           seedSelectedBirthdays(sbState) === true

@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-30-174';
+const APP_VERSION = '2026-12-30-175';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -2813,12 +2813,15 @@ function seedSelectedBirthdays(state, now = Date.now()) {
     /* Retrouver aussi les anciennes entrées déjà en ligne dont le
        titre contenait le nom de famille (Messica/Zion, מסיקה/ציון,
        retirés le 2026-12-30) : même seed + même date annuelle. */
-    const existing = state.tasks.find((t) => t.seedKey === SEED_SELECTED_BIRTHDAYS_KEY
-      && ((t.recurrence?.type === 'yearly' && t.recurrence.month === b.month && t.recurrence.day === b.day)
-        || t.dueAt === dueAt
-        || t.title === b.fr || t.titles?.fr === b.fr || t.titles?.he === b.he))
-      || state.tasks.find((t) => t.dueAt === dueAt
-        && (t.title === b.fr || t.titles?.fr === b.fr || t.titles?.he === b.he));
+    /* Les entrées créées par les versions précédentes portent un
+       ancien seedKey (v1/v2/v3) : les retrouver par préfixe + date
+       annuelle, sinon la migration des titres ne les atteint jamais
+       (bug signalé le 2026-12-30 : Elie/Ruben gardaient « Messica »).
+       Repli : même échéance exacte + titre d'anniversaire. */
+    const existing = state.tasks.find((t) => typeof t.seedKey === 'string'
+      && t.seedKey.startsWith('selected-birthdays-20261230')
+      && t.recurrence?.type === 'yearly' && t.recurrence.month === b.month && t.recurrence.day === b.day)
+      || state.tasks.find((t) => t.dueAt === dueAt && isBirthdayTask(t));
     if (existing) {
       /* Correction 2026-12-30 : 15 déc. = Yaron / ירון, pas Liron.
          « לירון » (ל + ירון) se lisait comme Liron ; la forme
@@ -2832,7 +2835,7 @@ function seedSelectedBirthdays(state, now = Date.now()) {
         existing.translationStatus = { fr: 'ok', he: 'ok' };
         changed = true;
       }
-      if (!existing.seedKey) { existing.seedKey = SEED_SELECTED_BIRTHDAYS_KEY; changed = true; }
+      if (existing.seedKey !== SEED_SELECTED_BIRTHDAYS_KEY) { existing.seedKey = SEED_SELECTED_BIRTHDAYS_KEY; changed = true; }
       if (existing.notificationOnly !== true) { existing.notificationOnly = true; changed = true; }
       if (existing.claim) { existing.claim = null; changed = true; }
       if (JSON.stringify(existing.recurrence) !== JSON.stringify(recurrence)) {
