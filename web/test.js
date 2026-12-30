@@ -1267,12 +1267,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes('occurrencesInRange')
       && !appJs.text.includes('addTaskNote')
       && !appJs.text.includes('Aucune notification à la création'));
-    check('app.js : calendrier lisible points bleu tâche orange contrôle rose courses FR/HE',
+    check('app.js : calendrier lisible points bleu tâche orange contrôle vert anniversaire, courses hors agenda FR/HE',
       (appJs.text.match(/calLegendTask:/g) || []).length === 2
       && (appJs.text.match(/calLegendExam:/g) || []).length === 2
-      && (appJs.text.match(/calLegendShop:/g) || []).length === 2
+      && (appJs.text.match(/calLegendBirthday:/g) || []).length === 2
       && appJs.text.includes('calDotsHtml') && appJs.text.includes('calEssentialHtml')
-      && appJs.text.includes('cal-dot task') && appJs.text.includes('cal-dot exam') && appJs.text.includes('cal-dot shop'));
+      && appJs.text.includes('cal-dot task') && appJs.text.includes('cal-dot exam')
+      && appJs.text.includes('cal-dot birthday')
+      && !appJs.text.includes('calLegendShop') && !appJs.text.includes('calShopCount')
+      && !appJs.text.includes('cal-dot shop') && !appJs.text.includes('cal-timeline-row shop')
+      && appJs.text.includes('tabShopping'));
     check('app.js : calendrier proposition A semaine d’abord, timeline, bandeau contrôle demain FR/HE',
       (appJs.text.match(/calExamTomorrow:/g) || []).length === 2
       && (appJs.text.match(/calHomeworkTomorrow:/g) || []).length === 2
@@ -2608,11 +2612,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
             && appJsBirthday.includes('...calBirthdayItemsForDay(day)')
             && serverJsBirthday.includes('db.tasks.filter((task) => canSeeTask(task, me)).sort')
             && !serverJsBirthday.includes('canSeeTask(task, me) && isTaskDisplayed(task)'));
-          check('agenda : ronds bleu/orange/vert/rose même taille, détail réduit à 10px',
+          check('agenda : ronds bleu/orange/vert même taille, détail réduit à 10px, pas de rond courses',
             stylesBirthday.includes('.cal-dot.task{background:#0176d3}')
             && stylesBirthday.includes('.cal-dot.exam{background:#f59e0b}')
             && stylesBirthday.includes('.cal-dot.birthday{background:#00a651}')
-            && stylesBirthday.includes('.cal-dot.shop{background:#ec407a}')
+            && !stylesBirthday.includes('.cal-dot.shop')
             && stylesBirthday.includes('width:7px;height:7px;min-width:7px;min-height:7px;max-width:7px;max-height:7px')
             && stylesBirthday.includes('.cal-dot.big{width:10px;height:10px')
             && !stylesBirthday.includes('.cal-dot.big{width:14px'));

@@ -372,11 +372,11 @@ input[dir="ltr"]{text-align:left}
 .cal-dots{display:inline-flex;gap:3px;align-items:center;justify-content:center;min-height:8px;line-height:1}
 /* Tous les ronds de l'agenda exactement même taille (יונתן
    2026-12-30 : le bleu tâche paraissait trop grand) : bleu tâche,
-   orange contrôle, vert anniversaire, rose courses. */
+   orange contrôle, vert anniversaire. Courses hors agenda. */
 .cal-dot{width:7px;height:7px;min-width:7px;min-height:7px;max-width:7px;max-height:7px;
   aspect-ratio:1;border-radius:50%;display:block;flex:0 0 7px;padding:0;border:0}
 .cal-dot.task{background:#0176d3}.cal-dot.exam{background:#f59e0b}
-.cal-dot.birthday{background:#00a651}.cal-dot.shop{background:#ec407a}
+.cal-dot.birthday{background:#00a651}
 .cal-dot.big{width:10px;height:10px;min-width:10px;min-height:10px;max-width:10px;max-height:10px;flex-basis:10px}
 .cal-item.birthday{cursor:default;border-inline-start:4px solid #00a651}
 .cal-essential-row.birthday{border-inline-start:4px solid #00a651}
