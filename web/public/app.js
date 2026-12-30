@@ -1,7 +1,16 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-30-177';
+const APP_VERSION = '2026-12-30-178';
 const $app = document.getElementById('app');
+/* Écran d’ouverture blanc validé le 2026-12-30 : il reste jusqu’au
+   premier vrai écran (connexion ou appli), puis disparaît. La barre
+   du téléphone redevient alors bleue le jour / noire le soir. */
+function hideHomeFlowSplash() {
+  const splash = document.getElementById('homeflow-splash');
+  if (!splash) return;
+  splash.remove();
+  applyVisualSettings(me?.visual || VISUAL_DEFAULTS);
+}
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
    titre qui commence en latin, pour que « Devoirs de מקרא : 5 questions »
@@ -420,7 +429,7 @@ function applyVisualSettings(v) {
   root.dataset.themePreference = visual.theme;
   root.dataset.theme = resolvedVisualTheme(visual.theme);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', root.dataset.theme === 'dark' ? '#0b0b0d' : '#0176d3');
+  if (meta) meta.setAttribute('content', document.getElementById('homeflow-splash') ? '#ffffff' : root.dataset.theme === 'dark' ? '#0b0b0d' : '#0176d3');
   return visual;
 }
 applyVisualSettings(VISUAL_DEFAULTS);
@@ -700,6 +709,7 @@ async function renderAuth() {
     bindEyes(); bindLangToggle(renderAuth);
     document.getElementById('auth-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(true, true); });
     bindInstallBtn();
+    hideHomeFlowSplash();
     return;
   }
 
@@ -743,6 +753,7 @@ async function renderAuth() {
   }));
   document.getElementById('auth-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(register, false); });
   bindInstallBtn();
+  hideHomeFlowSplash();
 }
 
 async function submitAuth(register, firstAdmin) {
@@ -1190,6 +1201,7 @@ function render() {
   else renderProfile();
   const pickupHtml = pickupOverlayHtml();
   if (pickupHtml) { $app.insertAdjacentHTML('beforeend', pickupHtml); bindPickupOverlay(); }
+  hideHomeFlowSplash();
 }
 
 function dayLabel(ts) {

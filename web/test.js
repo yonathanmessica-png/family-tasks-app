@@ -311,6 +311,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const manifest = await req('/manifest.webmanifest');
     check('manifest servi', manifest.status === 200 && manifest.json.display === 'standalone' && manifest.json.icons.length >= 2);
     check('manifest : marque HomeFlow', manifest.json.name === 'HomeFlow' && manifest.json.short_name === 'HomeFlow');
+    const indexHtml = await req('/');
+    check('ouverture : fond entièrement blanc, HomeFlow au-dessus du logo, rien d’autre',
+      manifest.json.background_color === '#ffffff' && manifest.json.theme_color === '#ffffff'
+      && indexHtml.text.includes('<meta name="theme-color" content="#ffffff">')
+      && indexHtml.text.includes('#homeflow-splash{position:fixed;inset:0;z-index:9999;background:#fff')
+      && indexHtml.text.indexOf('<div class="homeflow-splash-title">HomeFlow</div>') > -1
+      && indexHtml.text.indexOf('<div class="homeflow-splash-title">HomeFlow</div>') < indexHtml.text.indexOf('<img src="/icons/icon-512.png?v=6"')
+      && appJs.text.includes('function hideHomeFlowSplash()')
+      && (appJs.text.match(/hideHomeFlowSplash\(\);/g) || []).length === 3);
     const sw = await req('/sw.js');
     check('service worker servi', sw.status === 200 && sw.text.includes("addEventListener('push'"));
     check('notification : logo couleur en icône et en badge, comme avant',
