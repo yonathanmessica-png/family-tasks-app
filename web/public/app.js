@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-30-180';
+const APP_VERSION = '2026-12-30-181';
 const $app = document.getElementById('app');
 /* Écran d’ouverture blanc validé le 2026-12-30 : il reste jusqu’au
    premier vrai écran (connexion ou appli), puis disparaît. La barre
@@ -474,6 +474,40 @@ let authMode = 'login';
 let openMemberId = null; // Paramètres accordéon : un seul profil ouvert à la fois
 let taskFilterUserId = null, examFilterUserId = null; // Filtre avatar 1 tap (validé 2026-12-27 21:09)
 let deferredInstall = null;
+
+/* Ouverture rapide (יונתן 2026-12-30 23:38, « catastrophe » : ancien
+   écran, noir, blanc, encore blanc, très long) : on réaffiche
+   instantanément le dernier état connu de CE téléphone, puis le
+   réseau rafraîchit en arrière-plan. Un seul splash, très court.
+   Pas de code famille ni de positions dans le cache local. */
+const SNAPSHOT_KEY = 'homeflow-snapshot-v1';
+let snapshotShown = false, userInteracted = false;
+window.addEventListener('pointerdown', () => { userInteracted = true; }, { passive: true });
+window.addEventListener('keydown', () => { userInteracted = true; });
+function saveSnapshot() {
+  if (!me) return;
+  try {
+    localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({
+      me, users, tasks, shopping, exams, grades, timetables, schoolContacts,
+    }));
+  } catch (_) { /* quota plein : l'ouverture réseau reste le repli */ }
+}
+function clearSnapshot() { try { localStorage.removeItem(SNAPSHOT_KEY); } catch (_) {} }
+function restoreSnapshot() {
+  try {
+    const snap = JSON.parse(localStorage.getItem(SNAPSHOT_KEY) || 'null');
+    if (!snap || !snap.me || !snap.me.id) return false;
+    me = snap.me; users = snap.users || []; tasks = snap.tasks || [];
+    shopping = snap.shopping || []; exams = snap.exams || [];
+    grades = snap.grades || []; timetables = snap.timetables || [];
+    schoolContacts = snap.schoolContacts || []; locations = [];
+    applyVisualSettings(me.visual);
+    setLang(me.language || lang);
+    snapshotShown = true;
+    render(); // masque le splash tout de suite, données fraîches ensuite
+    return true;
+  } catch (_) { return false; }
+}
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; if (me) render(); });
 
 async function api(path, opts = {}) {
@@ -850,21 +884,39 @@ async function syncPushSubscription({ force = false } = {}) {
 }
 async function loadAll() {
   try {
-    const meData = await api('/api/me');
+    /* Tous les appels en parallèle, jamais en série : en série, le
+       splash blanc restait affiché le temps de 8 allers-retours. */
+    const [meData, u, tasksData, shoppingData, examsData, gradesData,
+      timetablesData, contactsData, locationsData] = await Promise.all([
+      api('/api/me'),
+      api('/api/users', { timeoutMs: 15000 }),
+      api('/api/tasks'),
+      api('/api/shopping'),
+      api('/api/exams'),
+      api('/api/grades').catch(() => ({ grades: [] })),
+      api('/api/timetables').catch(() => ({ timetables: [] })),
+      api('/api/school-contacts').catch(() => ({ contacts: [] })),
+      api('/api/locations').catch(() => ({ locations: [] })),
+    ]);
     if (meData.token) { token = meData.token; localStorage.setItem('famille-token', token); }
     me = meData.user;
     applyVisualSettings(me.visual);
     setLang(me.language || 'fr');
-    const u = await api('/api/users', { timeoutMs: 15000 }); users = sortFamily(u.users); inviteCode = u.inviteCode;
-    tasks = (await api('/api/tasks')).tasks;
-    shopping = (await api('/api/shopping')).items || [];
-    exams = (await api('/api/exams')).exams || [];
-    grades = (await api('/api/grades').catch(() => ({ grades: [] }))).grades || [];
-    timetables = (await api('/api/timetables').catch(() => ({ timetables: [] }))).timetables || [];
-    schoolContacts = (await api('/api/school-contacts').catch(() => ({ contacts: [] }))).contacts || [];
-    locations = (await api('/api/locations').catch(() => ({ locations: [] }))).locations || [];
+    users = sortFamily(u.users); inviteCode = u.inviteCode;
+    tasks = tasksData.tasks;
+    shopping = shoppingData.items || [];
+    exams = examsData.exams || [];
+    grades = gradesData.grades || [];
+    timetables = timetablesData.timetables || [];
+    schoolContacts = contactsData.contacts || [];
+    locations = locationsData.locations || [];
     loadAll.retriedWithoutToken = false;
-    render();
+    saveSnapshot();
+    /* Si l'état en cache est déjà à l'écran et que la personne a
+       commencé à toucher/écrire, ne pas re-rendre sous ses doigts :
+       les données fraîches apparaîtront à la prochaine navigation. */
+    if (!snapshotShown || !userInteracted) render();
+    snapshotShown = false;
     syncPushSubscription();
   } catch (err) {
     /* Pendant un redéploiement Render, l'API peut répondre 502/503 ou
@@ -876,7 +928,7 @@ async function loadAll() {
       // sans token avant de déconnecter l'enfant.
       loadAll.retriedWithoutToken = true; token = ''; localStorage.removeItem('famille-token');
       setTimeout(loadAll, 300);
-    } else if (err.status === 401) { loadAll.retriedWithoutToken = false; token = ''; localStorage.removeItem('famille-token'); me = null; applyVisualSettings(VISUAL_DEFAULTS); renderAuth(); }
+    } else if (err.status === 401) { loadAll.retriedWithoutToken = false; token = ''; localStorage.removeItem('famille-token'); clearSnapshot(); snapshotShown = false; me = null; applyVisualSettings(VISUAL_DEFAULTS); renderAuth(); }
     else setTimeout(loadAll, 4000);
   }
 }
@@ -990,14 +1042,22 @@ async function translatePendingExamsFromPhone() {
   } finally { translatingExams = false; }
 }
 async function refresh() {
-  const u = await api('/api/users', { timeoutMs: 15000 }); users = sortFamily(u.users); inviteCode = u.inviteCode;
-  tasks = (await api('/api/tasks')).tasks;
-  shopping = (await api('/api/shopping')).items || [];
-  exams = (await api('/api/exams')).exams || [];
-  locations = (await api('/api/locations').catch(() => ({ locations: [] }))).locations || [];
+  const [u, tasksData, shoppingData, examsData, locationsData] = await Promise.all([
+    api('/api/users', { timeoutMs: 15000 }),
+    api('/api/tasks'),
+    api('/api/shopping'),
+    api('/api/exams'),
+    api('/api/locations').catch(() => ({ locations: [] })),
+  ]);
+  users = sortFamily(u.users); inviteCode = u.inviteCode;
+  tasks = tasksData.tasks;
+  shopping = shoppingData.items || [];
+  exams = examsData.exams || [];
+  locations = locationsData.locations || [];
   me = userById(me.id) || me;
   applyVisualSettings(me.visual);
   if (me.language && me.language !== lang) setLang(me.language);
+  saveSnapshot();
   translatePendingTitlesFromPhone();
   translatePendingShoppingFromPhone();
   translatePendingExamsFromPhone();
@@ -3054,7 +3114,7 @@ function bindSelfSettings(el) {
   }));
   document.getElementById('logout')?.addEventListener('click', async () => {
     try { await api('/api/logout', { method: 'POST', body: {} }); } catch (_) {}
-    token = ''; localStorage.removeItem('famille-token'); me = null; applyVisualSettings(VISUAL_DEFAULTS); authMode = 'login'; setMsg(null); renderAuth();
+    token = ''; localStorage.removeItem('famille-token'); clearSnapshot(); me = null; applyVisualSettings(VISUAL_DEFAULTS); authMode = 'login'; setMsg(null); renderAuth();
   });
   updatePushStatus();
   document.getElementById('push-btn')?.addEventListener('click', enablePush);
@@ -3537,34 +3597,18 @@ async function testPush(e) {
 }
 
 /* ---------------- Démarrage ---------------- */
-/* Mise à jour forcée : si le serveur sert une version plus récente que
-   celle chargée sur ce téléphone, on recharge une seule fois (garde
-   anti-boucle par version) pour ne jamais rester bloqué sur un cache. */
-async function checkForUpdate() {
-  try {
-    const res = await fetch('/api/health', { cache: 'no-store' });
-    const data = await res.json();
-    if (data.version && data.version !== APP_VERSION
-        && sessionStorage.getItem('qfq-reloaded-for') !== data.version) {
-      sessionStorage.setItem('qfq-reloaded-for', data.version);
-      location.reload();
-    }
-  } catch (_) { /* hors ligne : on garde la version actuelle */ }
-}
-checkForUpdate();
+/* Mises à jour SANS rechargement (יונתן 2026-12-30 23:38) : avant,
+   checkForUpdate() et controllerchange rechargeaient la page pendant
+   l'ouverture, d'où la séquence ancien écran → noir → blanc → encore
+   blanc, très longue. Maintenant : aucun reload automatique. Le
+   service worker met la coquille à jour en arrière-plan
+   (stale-while-revalidate) et la nouvelle version s'applique à la
+   prochaine ouverture, en un seul splash court. */
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { checkForUpdate(); syncPushSubscription({ force: true }); }
+  if (!document.hidden) syncPushSubscription({ force: true });
 });
 window.addEventListener('online', () => syncPushSubscription({ force: true }));
 if ('serviceWorker' in navigator) {
-  let reloadingForSw = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloadingForSw) return;
-    if (sessionStorage.getItem('qfq-sw-reloaded') === APP_VERSION) return;
-    reloadingForSw = true;
-    sessionStorage.setItem('qfq-sw-reloaded', APP_VERSION);
-    location.reload();
-  });
   navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
     .then((reg) => reg.update())
     .catch((e) => console.error('SW', e));
@@ -3579,4 +3623,6 @@ if ('serviceWorker' in navigator) {
   });
 }
 navigator.storage?.persist?.().catch(() => {});
+/* Dernier état connu d'abord (instantané, splash masqué), réseau ensuite. */
+restoreSnapshot();
 loadAll();

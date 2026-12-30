@@ -1,6 +1,6 @@
 /* Service worker — cache app shell + réception Web Push. */
-const CACHE = 'homeflow-v111';
-const SHELL = ['/', '/index.html', '/styles.css?v=2026-12-30-180', '/app.js?v=2026-12-30-180', '/manifest.webmanifest',
+const CACHE = 'homeflow-v112';
+const SHELL = ['/', '/index.html', '/styles.css?v=2026-12-30-181', '/app.js?v=2026-12-30-181', '/manifest.webmanifest',
   '/icons/icon-192.png?v=8', '/icons/icon-512.png?v=8'];
 
 self.addEventListener('message', (e) => { if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); });
@@ -30,9 +30,10 @@ self.addEventListener('fetch', (e) => {
   /* Coquille servie depuis le cache d'abord (stale-while-revalidate) :
      premier affichage immédiat = écran blanc HomeFlow, sans l'écran
      noir d'attente réseau entre le splash Android et la page.
-     Le réseau rafraîchit le cache en arrière-plan ; checkForUpdate()
-     dans app.js recharge une fois si le serveur a une version plus
-     récente. Les données /api/ restent toujours réseau (ci-dessus). */
+     Le réseau rafraîchit le cache en arrière-plan ; la nouvelle
+     version s'applique à la prochaine ouverture, sans reload pendant
+     l'ouverture (séquence de splashs dénoncée le 2026-12-30).
+     Les données /api/ restent toujours réseau (ci-dessus). */
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const cached = await cache.match(e.request, { ignoreSearch: e.request.mode === 'navigate' })

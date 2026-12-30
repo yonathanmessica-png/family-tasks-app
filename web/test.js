@@ -323,12 +323,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('manifest à URL canonique stable (chaîne de mise à jour WebAPK intacte) + icônes v8', indexHtml.text.includes('<link rel="manifest" href="/manifest.webmanifest">') && manifest.json.id === '/' && manifest.json.icons.every((i) => i.src.includes('v=8')));
     const swText180 = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
     check('ouverture sans écran noir : coquille cache-first + logo SVG inline + color-scheme light',
-      swText180.includes('homeflow-v111') && swText180.includes('stale-while-revalidate')
+      swText180.includes('homeflow-v112') && swText180.includes('stale-while-revalidate')
       && swText180.includes("cache.match(e.request")
       && !swText180.includes("e.request.mode === 'navigate' ? 'no-store'")
       && indexHtml.text.includes('<meta name="color-scheme" content="light">')
       && indexHtml.text.includes('stroke="#fd0000"') && indexHtml.text.includes('stroke="#fee400"') && indexHtml.text.includes('stroke="#00e147"')
       && !indexHtml.text.includes('<img src="/icons/icon-512.png'));
+    check('ouverture rapide un seul splash : aucun reload auto, appels parallèles, dernier état instantané',
+      !appJs.text.includes('location.reload()')
+      && !appJs.text.includes('async function checkForUpdate')
+      && !appJs.text.includes("addEventListener('controllerchange'")
+      && appJs.text.includes('await Promise.all([')
+      && appJs.text.includes("const SNAPSHOT_KEY = 'homeflow-snapshot-v1'")
+      && appJs.text.includes('restoreSnapshot();\nloadAll();')
+      && appJs.text.includes('saveSnapshot();')
+      && appJs.text.includes('clearSnapshot();'));
     const sw = await req('/sw.js');
     check('service worker servi', sw.status === 200 && sw.text.includes("addEventListener('push'"));
     check('notification : logo couleur en icône et en badge, comme avant',
