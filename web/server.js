@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-30-163';
+const APP_VERSION = '2026-12-30-164';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -355,16 +355,18 @@ function isNotificationOnlyTask(task) {
 function isBirthdayTitle(title) {
   return /^\s*(anniversaire de\s|יום הולדת ל)/i.test(String(title || ''));
 }
-/* Anniversaires masqués à l'écran (יונתן 2026-12-30 20:44) :
-   notification seulement, aucun affichage dans Tâches ni Calendrier
-   pour l'instant ; leur affichage sera géré ailleurs plus tard.
-   La tâche reste en base, ses rappels/notifications partent toujours
-   à toute la famille (le planificateur lit db.tasks directement). */
+/* Anniversaires dans l'agenda seulement (יונתן 2026-12-30 20:48) :
+   point vert au Calendrier, notification à toute la famille, mais
+   jamais dans la liste Tâches ni ses compteurs. L'API les envoie
+   donc au téléphone pour l'agenda ; le client les exclut de
+   l'écran Tâches (displayTasks) et n'affiche aucun bouton dessus. */
 function isBirthdayTask(task) {
   if (!isNotificationOnlyTask(task)) return false;
   const titles = [task.title, task.titles?.fr, task.titles?.he];
   return titles.some((title) => isBirthdayTitle(title));
 }
+/* Affiché dans la liste Tâches (l'agenda, lui, montre aussi les
+   anniversaires en vert). */
 function isTaskDisplayed(task) {
   return !isBirthdayTask(task);
 }
@@ -3459,7 +3461,7 @@ async function api(req, res, url) {
           .catch((e) => console.error('[translation]', e.message));
       }
     }
-    const tasks = db.tasks.filter((task) => canSeeTask(task, me) && isTaskDisplayed(task)).sort((a, b) => a.dueAt - b.dueAt).map((task) => taskForUser(task, lang));
+    const tasks = db.tasks.filter((task) => canSeeTask(task, me)).sort((a, b) => a.dueAt - b.dueAt).map((task) => taskForUser(task, lang));
     return sendJson(res, 200, { tasks });
   }
   if (p === '/api/tasks' && method === 'POST') {

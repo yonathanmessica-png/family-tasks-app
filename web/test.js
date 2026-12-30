@@ -2578,7 +2578,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           && new Date(nextOccurrence(lbState.tasks[0].dueAt, lbState.tasks[0].recurrence)).toISOString() === '2028-01-02T13:00:00.000Z'
           && taskReminderEmoji(lbState.tasks[0]) === '🎂',
           JSON.stringify(lbState.tasks[0]));
-        check('anniversaire Liam : masqué à l’écran, notification toute la famille gardée',
+        check('anniversaire Liam : hors liste Tâches, notification toute la famille gardée',
           isNotificationOnlyTask(lbState.tasks[0])
           && lbState.tasks[0].claim === null
           && lbState.users.every((u) => canSeeTask(lbState.tasks[0], u))
@@ -2594,12 +2594,28 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         {
           const appJsBirthday = fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8');
           const serverJsBirthday = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
-          check('anniversaires : aucun affichage Tâches/Calendrier/compteurs, API filtrée',
+          const stylesBirthday = fs.readFileSync(path.join(__dirname, 'public', 'styles.css'), 'utf8');
+          check('anniversaires : agenda vert seulement, hors Tâches/compteurs, API envoie pour agenda',
             appJsBirthday.includes('function displayTasks()')
             && appJsBirthday.includes('const shown = displayTasks();')
             && appJsBirthday.includes('for (const task of displayTasks())')
             && appJsBirthday.includes('displayTasks().find((x) => x.id === calSelected.id)')
-            && serverJsBirthday.includes('canSeeTask(task, me) && isTaskDisplayed(task)'));
+            && appJsBirthday.includes('function calBirthdayItemsForDay(day)')
+            && appJsBirthday.includes('cal-dot birthday')
+            && appJsBirthday.includes("calLegendBirthday: 'Anniversaire'")
+            && appJsBirthday.includes("calLegendBirthday: 'יום הולדת'")
+            && appJsBirthday.includes("rec.type === 'yearly'")
+            && appJsBirthday.includes('...calBirthdayItemsForDay(day)')
+            && serverJsBirthday.includes('db.tasks.filter((task) => canSeeTask(task, me)).sort')
+            && !serverJsBirthday.includes('canSeeTask(task, me) && isTaskDisplayed(task)'));
+          check('agenda : ronds bleu/orange/vert/rose même taille, détail réduit à 10px',
+            stylesBirthday.includes('.cal-dot.task{background:#0176d3}')
+            && stylesBirthday.includes('.cal-dot.exam{background:#f59e0b}')
+            && stylesBirthday.includes('.cal-dot.birthday{background:#00a651}')
+            && stylesBirthday.includes('.cal-dot.shop{background:#ec407a}')
+            && stylesBirthday.includes('width:7px;height:7px;min-width:7px;min-height:7px;max-width:7px;max-height:7px')
+            && stylesBirthday.includes('.cal-dot.big{width:10px;height:10px')
+            && !stylesBirthday.includes('.cal-dot.big{width:14px'));
         }
         /* Migration : Liam déjà en ligne avec un claim -> notification seule. */
         lbState.tasks[0].notificationOnly = false;

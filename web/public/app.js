@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-30-163';
+const APP_VERSION = '2026-12-30-164';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -99,7 +99,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     shopCleared: 'Articles achetés enlevés de la liste.', shopDeleted: 'Article enlevé de la liste.',
     shopConfirmDelete: 'Enlever cet article de la liste ?', shopToBuy: '{n} à acheter',
     claimBtn: 'Je m’en occupe', pickupQuestion: 'Tu vas chercher Liroy ?', pickupYes: 'Oui, je m’en occupe', pickupNo: 'Non, pas aujourd’hui', pickupClose: 'Fermer', claimedBy: '{name} s’en occupe', claimRelease: 'Je ne m’en occupe plus', claimAssign: 'Assigner à…', claimNobody: 'Personne', claimYou: 'Tu t’en occupes',
-    calPrev: 'Semaine précédente', calNext: 'Semaine suivante', calThisWeek: 'Cette semaine', calEmptyDay: 'Rien', calDetail: 'Détail de la tâche', calViewMonth: 'Mois', calViewWeek: 'Semaine', calViewList: 'Liste', calPrevMonth: 'Mois précédent', calNextMonth: 'Mois suivant', calThisMonth: 'Ce mois', calListEmpty: 'Aucune tâche à venir.', calLegendTask: 'Tâche', calLegendExam: 'Contrôle', calLegendShop: 'Courses', calShopToBuy: '{n} à acheter', calExamTomorrow: 'Contrôle demain', calHomeworkTomorrow: 'Devoir important demain',
+    calPrev: 'Semaine précédente', calNext: 'Semaine suivante', calThisWeek: 'Cette semaine', calEmptyDay: 'Rien', calDetail: 'Détail de la tâche', calViewMonth: 'Mois', calViewWeek: 'Semaine', calViewList: 'Liste', calPrevMonth: 'Mois précédent', calNextMonth: 'Mois suivant', calThisMonth: 'Ce mois', calListEmpty: 'Aucune tâche à venir.', calLegendTask: 'Tâche', calLegendExam: 'Contrôle', calLegendBirthday: 'Anniversaire', calLegendShop: 'Courses', calShopToBuy: '{n} à acheter', calExamTomorrow: 'Contrôle demain', calHomeworkTomorrow: 'Devoir important demain',
     today: 'Aujourd’hui', tomorrow: 'Demain', overdue: 'En retard', secLater: 'Plus tard', secPastDone: 'Passées et faites', secExamPastDone: 'Passés et faits', tapToChoose: 'Appuie pour changer',
     secWhat: 'La tâche', secWho: 'Pour qui ?', secWhen: 'Quand, et à quel rythme ?', secReminders: 'Les rappels',
     reminderExact: 'À l’heure même', reminderM10: '10 min avant', reminderM15: '15 min avant',
@@ -281,7 +281,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     shopCleared: 'המוצרים שנקנו הוסרו מהרשימה.', shopDeleted: 'המוצר הוסר מהרשימה.',
     shopConfirmDelete: 'להסיר את המוצר הזה מהרשימה?', shopToBuy: '{n} לקנות',
     claimBtn: 'אני מטפל בזה', pickupQuestionM: 'אתה הולך לאסוף את לירוי?', pickupQuestionF: 'את הולכת לאסוף את לירוי?', pickupYesM: 'כן, אני מטפל בזה', pickupYesF: 'כן, אני מטפלת בזה', pickupNoM: 'לא יכול היום', pickupNoF: 'לא יכולה היום', pickupClose: 'סגור', claimedBy: '{name} מטפל בזה', claimRelease: 'אני כבר לא מטפל בזה', claimAssign: 'להעביר אל…', claimNobody: 'אף אחד', claimYou: 'אתה מטפל בזה',
-    calPrev: 'שבוע קודם', calNext: 'שבוע הבא', calThisWeek: 'השבוע', calEmptyDay: 'אין כלום', calDetail: 'פרטי המשימה', calViewMonth: 'חודש', calViewWeek: 'שבוע', calViewList: 'רשימה', calPrevMonth: 'חודש קודם', calNextMonth: 'חודש הבא', calThisMonth: 'החודש', calListEmpty: 'אין משימות קרובות.', calLegendTask: 'משימה', calLegendExam: 'מבחן', calLegendShop: 'קניות', calShopToBuy: '{n} לקנות', calExamTomorrow: 'מבחן מחר', calHomeworkTomorrow: 'עבודת בית להגשה מחר',
+    calPrev: 'שבוע קודם', calNext: 'שבוע הבא', calThisWeek: 'השבוע', calEmptyDay: 'אין כלום', calDetail: 'פרטי המשימה', calViewMonth: 'חודש', calViewWeek: 'שבוע', calViewList: 'רשימה', calPrevMonth: 'חודש קודם', calNextMonth: 'חודש הבא', calThisMonth: 'החודש', calListEmpty: 'אין משימות קרובות.', calLegendTask: 'משימה', calLegendExam: 'מבחן', calLegendBirthday: 'יום הולדת', calLegendShop: 'קניות', calShopToBuy: '{n} לקנות', calExamTomorrow: 'מבחן מחר', calHomeworkTomorrow: 'עבודת בית להגשה מחר',
     today: 'היום', tomorrow: 'מחר', overdue: 'באיחור', secLater: 'בהמשך', secPastDone: 'עברו ובוצעו', secExamPastDone: 'עברו ובוצעו', tapToChoose: 'לחץ כדי לשנות',
     secWhat: 'המשימה', secWho: 'עבור מי?', secWhen: 'מתי, ובאיזה קצב?', secReminders: 'התזכורות',
     reminderExact: 'בדיוק בזמן', reminderM10: '10 דקות לפני', reminderM15: '15 דקות לפני',
@@ -996,11 +996,10 @@ async function refresh() {
 /* En-tête compact partout + filtre avatar (maquette validée par
    יונתן le 2026-12-27 21:09) : petit logo en haut à gauche,
    HomeFlow en petit, titre de l'écran sur la même ligne. */
-/* Anniversaires masqués à l'écran (יונתן 2026-12-30 20:44) :
-   notification seulement, aucun affichage Tâches/Calendrier/compteurs
-   pour l'instant ; affichage géré ailleurs plus tard. Le serveur ne
-   les envoie déjà plus dans /api/tasks, ceci protège aussi un ancien
-   état en cache sur le téléphone. */
+/* Anniversaires dans l'agenda seulement (יונתן 2026-12-30 20:48) :
+   point vert au Calendrier (semaine/mois/liste), notification à
+   toute la famille, mais jamais dans la liste Tâches, ses compteurs
+   ni le filtre avatar, et aucun bouton Je m'en occupe / Fait. */
 function isBirthdayTask(task) {
   if (!task || task.notificationOnly !== true) return false;
   return [task.title, task.titleOriginal, task.titles?.fr, task.titles?.he]
@@ -1008,6 +1007,9 @@ function isBirthdayTask(task) {
 }
 function displayTasks() {
   return tasks.filter((task) => !isBirthdayTask(task));
+}
+function birthdayTasks() {
+  return tasks.filter((task) => isBirthdayTask(task));
 }
 function screenHeaderInfo() {
   if (tab === 'taches') {
@@ -1425,6 +1427,10 @@ function occurrencesInRange(task, rangeStart, days) {
       const last = new Date(day.getFullYear(), day.getMonth() + 1, 0).getDate();
       match = day.getDate() === Math.min(rec.day, last);
     }
+    else if (rec.type === 'yearly') {
+      const last = new Date(day.getFullYear(), rec.month, 0).getDate();
+      match = day.getMonth() === rec.month - 1 && day.getDate() === Math.min(rec.day, last);
+    }
     if (match) out.push(day.getTime());
   }
   return out;
@@ -1437,8 +1443,16 @@ function calItemsForDay(day) {
   }
   return items.sort((a, b) => a.occ - b.occ);
 }
-/* Proposition 2 validée 2026-12-26 : calendrier lisible, points de
-   couleur bleu tâche / orange contrôle / rose courses, jour choisi
+function calBirthdayItemsForDay(day) {
+  const items = [];
+  for (const task of birthdayTasks()) {
+    for (const occ of occurrencesInRange(task, day, 1)) items.push({ task, occ });
+  }
+  return items.sort((a, b) => a.occ - b.occ);
+}
+/* Proposition 2 validée 2026-12-26, anniversaires verts ajoutés
+   2026-12-30 : points bleu tâche / orange contrôle / vert
+   anniversaire / rose courses, tous exactement même taille, jour choisi
    = seulement l'essentiel en dessous. Courses sans date : point
    rose aujourd'hui s'il reste des articles à acheter. */
 function calExamsForDay(day) {
@@ -1455,6 +1469,7 @@ function calDotsHtml(day) {
   const dots = [];
   if (calItemsForDay(day).length) dots.push('<span class="cal-dot task" title="' + esc(t('calLegendTask')) + '"></span>');
   if (calExamsForDay(day).length) dots.push('<span class="cal-dot exam" title="' + esc(t('calLegendExam')) + '"></span>');
+  if (calBirthdayItemsForDay(day).length) dots.push('<span class="cal-dot birthday" title="' + esc(t('calLegendBirthday')) + '"></span>');
   if (calShopCount(day)) dots.push('<span class="cal-dot shop" title="' + esc(t('calLegendShop')) + '"></span>');
   return dots.length ? `<span class="cal-dots">${dots.join('')}</span>` : '<span class="cal-dots empty"></span>';
 }
@@ -1462,12 +1477,14 @@ function calLegendHtml() {
   return `<div class="cal-legend">
     <span><span class="cal-dot task"></span>${esc(t('calLegendTask'))}</span>
     <span><span class="cal-dot exam"></span>${esc(t('calLegendExam'))}</span>
+    <span><span class="cal-dot birthday"></span>${esc(t('calLegendBirthday'))}</span>
     <span><span class="cal-dot shop"></span>${esc(t('calLegendShop'))}</span>
   </div>`;
 }
 function calEssentialHtml(day, fmtDay, todayStr) {
   const items = calItemsForDay(day);
   const dayExams = calExamsForDay(day);
+  const dayBirthdays = calBirthdayItemsForDay(day);
   const shopN = calShopCount(day);
   const dayName = (STR[lang].weekdaysLong || STR.fr.weekdaysLong)[day.getDay()];
   const rows = [];
@@ -1485,6 +1502,13 @@ function calEssentialHtml(day, fmtDay, todayStr) {
     rows.push(`<div class="cal-essential-row ${exam.done ? 'done' : ''}">
       <span class="cal-dot exam big"></span><span class="cal-time">${esc(exam.time || '')}</span>
       <span class="cal-essential-title" dir="auto">${child ? esc(displayName(child)) + ' · ' : ''}${esc(exam.type === 'homework' ? t('examTypeHomework') : t('examTypeExam'))} · ${bidiText(exam.subject)}</span>
+    </div>`);
+  }
+  for (const { task, occ } of dayBirthdays) {
+    const time = new Date(occ).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+    rows.push(`<div class="cal-essential-row birthday">
+      <span class="cal-dot birthday big"></span><span class="cal-time">${esc(time)}</span>
+      <span class="cal-essential-title" dir="auto">🎂 ${bidiText(task.title)}</span>
     </div>`);
   }
   if (shopN) rows.push(`<div class="cal-essential-row">
@@ -1532,6 +1556,9 @@ function calTimelineHtml(day, fmtDay, todayStr) {
     }
     entries.push({ kind: 'exam', exam, occ: sort, sort });
   }
+  for (const { task, occ } of calBirthdayItemsForDay(day)) {
+    entries.push({ kind: 'birthday', task, occ, sort: occ });
+  }
   const shopN = calShopCount(day);
   entries.sort((a, b) => a.sort - b.sort);
   const dayName = (STR[lang].weekdaysLong || STR.fr.weekdaysLong)[day.getDay()];
@@ -1546,6 +1573,18 @@ function calTimelineHtml(day, fmtDay, todayStr) {
           <span class="cal-timeline-title" dir="auto">${esc(exam.type === 'homework' ? t('examTypeHomework') : t('examTypeExam'))} · ${bidiText(exam.subject)}</span>
           <span class="cal-timeline-who">${child ? avatar(child, true) + esc(displayName(child)) : ''}</span>
         </span>
+      </div>`;
+    }
+    if (entry.kind === 'birthday') {
+      const { task, occ } = entry;
+      const time = new Date(occ).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+      return `<div class="cal-timeline-row birthday" style="--bar:#00a651">
+        <span class="cal-timeline-time">${esc(time)}</span>
+        <span class="cal-timeline-bar" aria-hidden="true"></span>
+        <span class="cal-timeline-main">
+          <span class="cal-timeline-title" dir="auto">🎂 ${bidiText(task.title)}</span>
+        </span>
+        ${task.recurrence ? `<span class="recur-badge cal" title="${esc(t('recurringBadge'))}" aria-label="${esc(t('recurringBadge'))}">${icon('repeat')}</span>` : ''}
       </div>`;
     }
     const { task, occ } = entry;
@@ -1592,6 +1631,15 @@ function calDayCardHtml(day, items, fmtDay, todayStr) {
     <div class="cal-day-head"><span>${esc(dayName)}</span><span class="cal-date">${esc(fmtDay(day))}</span>
     ${day.toDateString() === todayStr ? `<span class="badge">${esc(t('today'))}</span>` : ''}</div>
     ${items.length === 0 ? `<p class="cal-empty">${esc(t('calEmptyDay'))}</p>` : items.map(({ task, occ }) => {
+      if (isBirthdayTask(task)) {
+        const time = new Date(occ).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+        return `<div class="cal-item birthday">
+          <span class="cal-dot birthday big"></span>
+          <span class="cal-time">${esc(time)}</span>
+          <span class="cal-item-main"><span class="cal-item-title" dir="auto">🎂 ${bidiText(task.title)}</span></span>
+          ${task.recurrence ? `<span class="recur-badge cal" title="${esc(t('recurringBadge'))}" aria-label="${esc(t('recurringBadge'))}">${icon('repeat')}</span>` : ''}
+        </div>`;
+      }
       const assignees = users.filter((u) => task.assigneeIds.includes(u.id));
       const claimer = (task.claim && task.claim.occurrenceDueAt === occ) ? userById(task.claim.userId) : null;
       const time = new Date(occ).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
@@ -1681,7 +1729,7 @@ function renderCalendar() {
     const items = [];
     for (let i = -60; i < 60; i++) {
       const day = new Date(startDay.getFullYear(), startDay.getMonth(), startDay.getDate() + i);
-      items.push(...calItemsForDay(day));
+      items.push(...calItemsForDay(day), ...calBirthdayItemsForDay(day));
     }
     const sec = calListSections(items);
     const upcoming = sec.today.length + sec.tomorrow.length + sec.later.length;

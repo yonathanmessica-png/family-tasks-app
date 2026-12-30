@@ -370,11 +370,18 @@ input[dir="ltr"]{text-align:left}
 .cal-cell-num{font-weight:800;font-size:15.5px;line-height:1.1}
 .cal-cell.today .cal-cell-num{color:var(--accent-dark)}
 .cal-dots{display:inline-flex;gap:3px;align-items:center;justify-content:center;min-height:8px;line-height:1}
-.cal-dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex:0 0 auto}
-.cal-dot.task{background:#0176d3}.cal-dot.exam{background:#f59e0b}.cal-dot.shop{background:#ec407a}
-.cal-dot.big{width:14px;height:14px}
+/* Tous les ronds de l'agenda exactement même taille (יונתן
+   2026-12-30 : le bleu tâche paraissait trop grand) : bleu tâche,
+   orange contrôle, vert anniversaire, rose courses. */
+.cal-dot{width:7px;height:7px;min-width:7px;min-height:7px;max-width:7px;max-height:7px;
+  aspect-ratio:1;border-radius:50%;display:block;flex:0 0 7px;padding:0;border:0}
+.cal-dot.task{background:#0176d3}.cal-dot.exam{background:#f59e0b}
+.cal-dot.birthday{background:#00a651}.cal-dot.shop{background:#ec407a}
+.cal-dot.big{width:10px;height:10px;min-width:10px;min-height:10px;max-width:10px;max-height:10px;flex-basis:10px}
+.cal-item.birthday{cursor:default;border-inline-start:4px solid #00a651}
+.cal-essential-row.birthday{border-inline-start:4px solid #00a651}
 .cal-legend{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:10px;color:var(--muted);font-size:13px;font-weight:700}
-.cal-legend span{display:inline-flex;align-items:center;gap:6px}
+.cal-legend>span{display:inline-flex;align-items:center;gap:6px}
 .cal-essential-head{display:flex;align-items:center;gap:9px;color:var(--navy);text-transform:capitalize;margin:18px 2px 8px;font-size:19px}
 .cal-essential-row{display:flex;align-items:center;gap:12px;width:100%;text-align:start;background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin:7px 0;color:var(--ink);font:inherit;box-shadow:var(--shadow)}
 button.cal-essential-row{cursor:pointer}button.cal-essential-row:active{background:var(--accent-soft)}
@@ -480,6 +487,7 @@ nav.tabs button .ico svg{width:21px;height:21px}
 .cal-week-day.sel{background:var(--accent);border-color:var(--accent);box-shadow:0 6px 16px rgba(1,118,211,.28)}
 .cal-week-day.sel .cal-week-day-name,.cal-week-day.sel .cal-week-day-num{color:#fff}
 .cal-week-day.sel .cal-dot.task{background:#fff}
+.cal-week-day.sel .cal-dot.birthday{box-shadow:inset 0 0 0 1px rgba(255,255,255,.75)}
 .cal-exam-banner{display:flex;align-items:center;gap:12px;background:#fff3e0;border:1.5px solid #f59e0b;
   border-radius:16px;padding:12px 14px;margin:0 0 12px;color:#7c4a03;box-shadow:var(--shadow)}
 .cal-exam-banner-ico{display:inline-flex;flex:0 0 auto;width:38px;height:38px;border-radius:50%;
@@ -569,6 +577,7 @@ html[data-theme="dark"] h2 .badge,html[data-theme="dark"] .task-section-head .ba
 html[data-theme="dark"] .member-chevron{background:#26262c;color:var(--accent-dark)}
 html[data-theme="dark"] .avatar-stack .avatar{box-shadow:0 0 0 2px var(--surface)}
 html[data-theme="dark"] .loc-avatar{box-shadow:0 0 0 3px var(--surface),0 3px 10px rgba(0,0,0,.35)}
+html[data-theme="dark"] .cal-dot.birthday{background:#30d158}
 html[data-theme="dark"] .cal-exam-banner{background:#45300d;border-color:#d98a16;color:#ffe0ae}
 html[data-theme="dark"] .cal-exam-banner-text strong{color:#ffd27a}
 /* Localisation sombre A validée par יונתן le 2026-12-27 20:22 :
