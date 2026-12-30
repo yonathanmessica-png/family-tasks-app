@@ -2625,6 +2625,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
             && stylesBirthday.includes('.cal-week-day{display:flex')
             && stylesBirthday.includes('min-width:0;width:100%;max-width:100%;overflow:hidden;margin:0')
             && !stylesBirthday.includes('grid-template-columns:repeat(7,1fr)'));
+          check('agenda mois/semaine : jour sans point sans classe empty, hauteurs verrouillees',
+            appJsBirthday.includes('cal-dots cal-dots-none')
+            && !appJsBirthday.includes('cal-dots empty')
+            && stylesBirthday.includes('.cal-dots-none{color:transparent}')
+            && stylesBirthday.includes('grid-auto-rows:52px')
+            && stylesBirthday.includes('height:52px;min-height:52px;max-height:52px')
+            && stylesBirthday.includes('grid-auto-rows:78px')
+            && stylesBirthday.includes('height:78px;min-height:78px;max-height:78px')
+            && stylesBirthday.includes('height:8px;min-height:8px;max-height:8px;padding:0;margin:0;border:0'));
           check('agenda : toujours vue semaine actuelle a l entree, comme premiere photo',
             appJsBirthday.includes("let calView = 'week'")
             && appJsBirthday.includes("if (tab === 'calendrier') { calView = 'week'; calWeekOffset = 0; calWeekSelectedDay = null; calSelected = null; }"));

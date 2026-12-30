@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-30-170';
+const APP_VERSION = '2026-12-30-171';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -1471,7 +1471,7 @@ function calDotsHtml(day) {
   if (calItemsForDay(day).length) dots.push('<span class="cal-dot task" title="' + esc(t('calLegendTask')) + '"></span>');
   if (calExamsForDay(day).length) dots.push('<span class="cal-dot exam" title="' + esc(t('calLegendExam')) + '"></span>');
   if (calBirthdayItemsForDay(day).length) dots.push('<span class="cal-dot birthday" title="' + esc(t('calLegendBirthday')) + '"></span>');
-  return dots.length ? `<span class="cal-dots">${dots.join('')}</span>` : '<span class="cal-dots empty"></span>';
+  return dots.length ? `<span class="cal-dots">${dots.join('')}</span>` : '<span class="cal-dots cal-dots-none"></span>';
 }
 function calLegendHtml() {
   return `<div class="cal-legend">
