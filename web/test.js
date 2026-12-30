@@ -2553,6 +2553,31 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
             && !/[A-Za-z]/.test(t.titles.he)),
           JSON.stringify(mwState.tasks.map((t) => t.titles)));
       }
+      {
+        const { seedLiamBirthday, SEED_LIAM_BIRTHDAY_KEY, nextOccurrence, taskReminderEmoji } = require('./server');
+        const lbState = { users: [
+          { id: 'u1', username: 'yonathan', name: 'Yonathan' },
+          { id: 'u2', username: 'deborah', name: 'Deborah' },
+          { id: 'u3', username: 'yair', name: 'Yair' },
+          { id: 'u4', username: 'ella', name: 'Ella' },
+          { id: 'u5', username: 'liroy', name: 'Liroy' },
+        ], tasks: [] };
+        const lFirst = seedLiamBirthday(lbState, Date.UTC(2026, 11, 30, 15, 6));
+        const lSecond = seedLiamBirthday(lbState, Date.UTC(2026, 11, 30, 15, 7));
+        check('seed anniversaire Liam : 1 tâche idempotente, toute la famille',
+          lFirst === true && lSecond === false && lbState.tasks.length === 1
+          && !!lbState.seeds[SEED_LIAM_BIRTHDAY_KEY]
+          && lbState.tasks[0].assigneeIds.join(',') === 'u1,u2,u3,u4,u5',
+          JSON.stringify(lbState.tasks));
+        check('seed anniversaire Liam : 2 janv. 2027 15:00 Jérusalem, rappel jour même 15:00, annuel',
+          new Date(lbState.tasks[0].dueAt).toISOString() === '2027-01-02T13:00:00.000Z'
+          && lbState.tasks[0].reminderSpecs.join(',') === 'exact'
+          && new Date(lbState.tasks[0].reminders[0].at).toISOString() === '2027-01-02T13:00:00.000Z'
+          && lbState.tasks[0].recurrence.type === 'yearly'
+          && new Date(nextOccurrence(lbState.tasks[0].dueAt, lbState.tasks[0].recurrence)).toISOString() === '2028-01-02T13:00:00.000Z'
+          && taskReminderEmoji(lbState.tasks[0]) === '🎂',
+          JSON.stringify(lbState.tasks[0]));
+      }
       const { fixSeededBidiTitles } = require('./server');
       const garbled = { tasks: [{ title: 'Devoirs de 5 : מקרא questions dans le cahier',
         titles: { fr: 'Devoirs de 5 : מקרא questions dans le cahier', he: 'שיעורי בית במקרא: 5 שאלות במחברת' } }] };

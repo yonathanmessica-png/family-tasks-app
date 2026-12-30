@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-29-160';
+const APP_VERSION = '2026-12-30-161';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -83,6 +83,7 @@ async function loadDb() {
   seedEllaMathsRetake(db);
   seedWeddingPassportReminders(db);
   seedMeitarWorkshops(db);
+  seedLiamBirthday(db);
   seedYairGrades(db);
   fixSeededBidiTitles(db);
   fixMilkyShopping(db);
@@ -1752,6 +1753,11 @@ function normalizeRecurrence(rec) {
     const day = Number(rec.day);
     return Number.isInteger(day) && day >= 1 && day <= 31 ? { type: 'monthly', day } : null;
   }
+  if (rec.type === 'yearly') {
+    const month = Number(rec.month); const day = Number(rec.day);
+    return Number.isInteger(month) && month >= 1 && month <= 12
+      && Number.isInteger(day) && day >= 1 && day <= 31 ? { type: 'yearly', month, day } : null;
+  }
   return null;
 }
 const ymdWeekday = (y, m, d) => new Date(Date.UTC(y, m - 1, d)).getUTCDay();
@@ -1786,6 +1792,15 @@ function firstOccurrence(startAt, recurrence) {
     }
     return startAt;
   }
+  if (recurrence.type === 'yearly') {
+    for (let i = 0; i < 3; i++) {
+      const year = p.year + i;
+      const day = Math.min(recurrence.day, daysInMonth(year, recurrence.month));
+      const at = jerusalemInstant(year, recurrence.month, day, p.hour, p.minute);
+      if (at >= startAt) return at;
+    }
+    return startAt;
+  }
   return startAt;
 }
 /* Occurrence strictement après celle donnée, même heure murale (DST géré). */
@@ -1810,6 +1825,11 @@ function nextOccurrence(dueAt, recurrence) {
     if (month > 12) { month = 1; year++; }
     const day = Math.min(recurrence.day, daysInMonth(year, month));
     return jerusalemInstant(year, month, day, p.hour, p.minute);
+  }
+  if (recurrence.type === 'yearly') {
+    const year = p.year + 1;
+    const day = Math.min(recurrence.day, daysInMonth(year, recurrence.month));
+    return jerusalemInstant(year, recurrence.month, day, p.hour, p.minute);
   }
   return null;
 }
@@ -1972,6 +1992,7 @@ async function pushToUsers(userIds, payload, context = 'push') {
 function taskReminderEmoji(task) {
   const text = [task.title, task.titles?.fr, task.titles?.he].filter(Boolean).join(' ').toLowerCase();
   const rules = [
+    ['🎂', /anniversaire|יום הולדת/],
     ['🛂', /passeport|דרכון/],
     ['💍', /mariage|חתונה/],
     ['🏦', /banque|hapoalim|בנק|הפועלים/],
@@ -2559,6 +2580,46 @@ function seedMeitarWorkshops(state, now = Date.now()) {
   }
   state.seeds[SEED_MEITAR_WORKSHOPS_KEY] = { at: now, tasks: created };
   console.log(`[seed] ateliers parents Meitar : ${created.length} tâche(s) ajoutée(s).`);
+  return true;
+}
+
+
+/* Seed demandé par יונתן le 2026-12-30 17:06 : anniversaire de
+   Liam / ליאם le 2 janvier, rappel le jour même à 15:00
+   Asia/Jerusalem pour toute la famille, chaque année (récurrence
+   annuelle). Idempotent : marqueur + déduplication titre/date. */
+const SEED_LIAM_BIRTHDAY_KEY = 'liam-birthday-jan2-v1';
+function seedLiamBirthday(state, now = Date.now()) {
+  if (!state?.users?.length) return false;
+  state.tasks ||= []; state.seeds ||= {};
+  if (state.seeds[SEED_LIAM_BIRTHDAY_KEY]) return false;
+  const fr = "Anniversaire de Liam aujourd'hui";
+  const he = 'יום הולדת לליאם היום';
+  const recurrence = { type: 'yearly', month: 1, day: 2 };
+  const dueAt = firstOccurrence(jerusalemInstant(2027, 1, 2, 15, 0), recurrence);
+  const assigneeIds = state.users.map((u) => u.id);
+  const exists = state.tasks.some((t) => t.seedKey === SEED_LIAM_BIRTHDAY_KEY
+    || (t.dueAt === dueAt && (t.title === fr || t.titles?.fr === fr || t.titles?.he === he)));
+  const created = [];
+  if (!exists) {
+    const task = {
+      id: uid(), title: fr, titleLang: 'fr',
+      titles: { fr, he },
+      translationPending: [], translationStatus: { fr: 'ok', he: 'ok' },
+      manualTitles: { fr: true, he: true },
+      dueAt, startAt: dueAt, recurrence,
+      reminderSpecs: ['exact'],
+      reminders: buildReminders(['exact'], dueAt),
+      done: false, doneBy: null, claim: null,
+      assigneeIds,
+      createdBy: assigneeIds[0], createdAt: now,
+      seedKey: SEED_LIAM_BIRTHDAY_KEY,
+    };
+    ensureOccurrenceReminders(task);
+    state.tasks.push(task); created.push(task.id);
+  }
+  state.seeds[SEED_LIAM_BIRTHDAY_KEY] = { at: now, tasks: created };
+  console.log(`[seed] anniversaire Liam 2 janv. 15:00 famille : ${created.length} tâche ajoutée.`);
   return true;
 }
 
@@ -4181,4 +4242,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, timetablesForUser, timetableChildKey, TIMETABLES, schoolContactsForUser, SCHOOL_CONTACTS, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, seedEllaMathsRetake, SEED_ELLA_MATHS_RETAKE_KEY, seedWeddingPassportReminders, SEED_WEDDING_PASSPORT_KEY, seedMeitarWorkshops, SEED_MEITAR_WORKSHOPS_KEY, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, normalizeShoppingQuantity, legacyShoppingQuantity, backfillShoppingQuantities, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
+module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, timetablesForUser, timetableChildKey, TIMETABLES, schoolContactsForUser, SCHOOL_CONTACTS, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, seedEllaMathsRetake, SEED_ELLA_MATHS_RETAKE_KEY, seedWeddingPassportReminders, SEED_WEDDING_PASSPORT_KEY, seedMeitarWorkshops, SEED_MEITAR_WORKSHOPS_KEY, seedLiamBirthday, SEED_LIAM_BIRTHDAY_KEY, normalizeRecurrence, firstOccurrence, nextOccurrence, taskReminderEmoji, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, normalizeShoppingQuantity, legacyShoppingQuantity, backfillShoppingQuantities, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
