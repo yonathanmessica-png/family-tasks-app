@@ -1168,7 +1168,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       appJs.text.includes('task.claim.occurrenceDueAt === dueAt')
       && (appJs.text.match(/task\.claim\.occurrenceDueAt === occ/g) || []).length === 2
       && !appJs.text.includes('task.claim.occurrenceDueAt === task.dueAt')
-      && appJs.text.includes('const canClaim = multi && !task.done && isCurrentOccurrence'));
+      && appJs.text.includes('const canClaim = !notificationOnly && multi && !task.done && isCurrentOccurrence'));
     /* יונתן 2026-12-27 18:27-18:28 : reset quotidien à 20:00, pas 08:00.
        Récupérer לירוי dimanche 16:30, Ella מטפל/ת בזה : elle disparaît
        dimanche 20:00 Israël et la tâche passe à mardi, libre. Le reset
@@ -2554,7 +2554,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           JSON.stringify(mwState.tasks.map((t) => t.titles)));
       }
       {
-        const { seedLiamBirthday, SEED_LIAM_BIRTHDAY_KEY, nextOccurrence, taskReminderEmoji } = require('./server');
+        const { seedLiamBirthday, SEED_LIAM_BIRTHDAY_KEY, nextOccurrence, taskReminderEmoji,
+          isNotificationOnlyTask, isBirthdayTitle, canSeeTask, reminderTargetsForTask } = require('./server');
         const lbState = { users: [
           { id: 'u1', username: 'yonathan', name: 'Yonathan' },
           { id: 'u2', username: 'deborah', name: 'Deborah' },
@@ -2576,6 +2577,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           && lbState.tasks[0].recurrence.type === 'yearly'
           && new Date(nextOccurrence(lbState.tasks[0].dueAt, lbState.tasks[0].recurrence)).toISOString() === '2028-01-02T13:00:00.000Z'
           && taskReminderEmoji(lbState.tasks[0]) === '🎂',
+          JSON.stringify(lbState.tasks[0]));
+        check('anniversaire Liam : notification seule, aucun claim, visible par toute la famille',
+          isNotificationOnlyTask(lbState.tasks[0])
+          && lbState.tasks[0].claim === null
+          && lbState.users.every((u) => canSeeTask(lbState.tasks[0], u))
+          && reminderTargetsForTask(lbState.tasks[0], lbState.tasks[0].reminders[0], lbState.users).join(',') === 'u1,u2,u3,u4,u5'
+          && isBirthdayTitle("Anniversaire de Liam aujourd'hui")
+          && isBirthdayTitle('יום הולדת לליאם היום')
+          && !isBirthdayTitle("Acheter un cadeau d'anniversaire pour Liam"),
+          JSON.stringify(lbState.tasks[0]));
+        /* Migration : Liam déjà en ligne avec un claim -> notification seule. */
+        lbState.tasks[0].notificationOnly = false;
+        lbState.tasks[0].claim = { userId: 'u4', occurrenceDueAt: lbState.tasks[0].dueAt, at: 1 };
+        check('anniversaire Liam : migration efface le claim et met notificationOnly',
+          seedLiamBirthday(lbState) === true
+          && lbState.tasks.length === 1
+          && lbState.tasks[0].notificationOnly === true
+          && lbState.tasks[0].claim === null
+          && seedLiamBirthday(lbState) === false,
           JSON.stringify(lbState.tasks[0]));
       }
       const { fixSeededBidiTitles } = require('./server');

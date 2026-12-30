@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-30-161';
+const APP_VERSION = '2026-12-30-162';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -345,16 +345,28 @@ function isParent(u) {
    elle disparaît de chez lui : plus simple et plus propre pour eux.
    Le calendrier utilise ces mêmes listes filtrées côté serveur.
    Les courses restent partagées par toute la famille. */
+function isNotificationOnlyTask(task) {
+  return !!task && task.notificationOnly === true;
+}
+/* Anniversaire (יונתן 2026-12-30 17:09-17:10) : pas une tâche à
+   prendre, juste une notification pour toute la famille. Titre strict
+   « Anniversaire de … » / « יום הולדת ל… » pour ne pas transformer
+   « acheter un cadeau d'anniversaire » en notification seule. */
+function isBirthdayTitle(title) {
+  return /^\s*(anniversaire de\s|יום הולדת ל)/i.test(String(title || ''));
+}
 function taskClaimerId(task) {
+  if (isNotificationOnlyTask(task)) return null;
   return (task.claim && task.claim.occurrenceDueAt === task.dueAt) ? task.claim.userId : null;
 }
 function canSeeTask(task, u) {
   if (!u) return false;
   if (isAdmin(u)) return true;
+  const assignees = task.assigneeIds || [];
+  if (isNotificationOnlyTask(task)) return assignees.includes(u.id) || task.createdBy === u.id;
   const claimer = taskClaimerId(task);
   if (claimer === u.id) return true;
   if (task.createdBy === u.id) return true;
-  const assignees = task.assigneeIds || [];
   if (assignees.length > 1) return !claimer; // libre : visible, à prendre
   return assignees.includes(u.id);
 }
@@ -2592,34 +2604,48 @@ const SEED_LIAM_BIRTHDAY_KEY = 'liam-birthday-jan2-v1';
 function seedLiamBirthday(state, now = Date.now()) {
   if (!state?.users?.length) return false;
   state.tasks ||= []; state.seeds ||= {};
-  if (state.seeds[SEED_LIAM_BIRTHDAY_KEY]) return false;
   const fr = "Anniversaire de Liam aujourd'hui";
   const he = 'יום הולדת לליאם היום';
   const recurrence = { type: 'yearly', month: 1, day: 2 };
   const dueAt = firstOccurrence(jerusalemInstant(2027, 1, 2, 15, 0), recurrence);
   const assigneeIds = state.users.map((u) => u.id);
-  const exists = state.tasks.some((t) => t.seedKey === SEED_LIAM_BIRTHDAY_KEY
+  const existing = state.tasks.find((t) => t.seedKey === SEED_LIAM_BIRTHDAY_KEY
     || (t.dueAt === dueAt && (t.title === fr || t.titles?.fr === fr || t.titles?.he === he)));
-  const created = [];
-  if (!exists) {
-    const task = {
-      id: uid(), title: fr, titleLang: 'fr',
-      titles: { fr, he },
-      translationPending: [], translationStatus: { fr: 'ok', he: 'ok' },
-      manualTitles: { fr: true, he: true },
-      dueAt, startAt: dueAt, recurrence,
-      reminderSpecs: ['exact'],
-      reminders: buildReminders(['exact'], dueAt),
-      done: false, doneBy: null, claim: null,
-      assigneeIds,
-      createdBy: assigneeIds[0], createdAt: now,
-      seedKey: SEED_LIAM_BIRTHDAY_KEY,
-    };
-    ensureOccurrenceReminders(task);
-    state.tasks.push(task); created.push(task.id);
+  if (existing) {
+    /* Migration v162 : Liam déjà en ligne devient notification seule
+       (aucun bouton « je m'en occupe », aucun « fait »), récurrence
+       annuelle conservée, claim éventuel effacé. */
+    let changed = false;
+    if (!existing.seedKey) { existing.seedKey = SEED_LIAM_BIRTHDAY_KEY; changed = true; }
+    if (existing.notificationOnly !== true) { existing.notificationOnly = true; changed = true; }
+    if (existing.claim) { existing.claim = null; changed = true; }
+    if (JSON.stringify(existing.recurrence) !== JSON.stringify(recurrence)) {
+      existing.recurrence = recurrence; changed = true;
+    }
+    if (!state.seeds[SEED_LIAM_BIRTHDAY_KEY]) {
+      state.seeds[SEED_LIAM_BIRTHDAY_KEY] = { at: now, tasks: [] }; changed = true;
+    }
+    return changed;
   }
-  state.seeds[SEED_LIAM_BIRTHDAY_KEY] = { at: now, tasks: created };
-  console.log(`[seed] anniversaire Liam 2 janv. 15:00 famille : ${created.length} tâche ajoutée.`);
+  if (state.seeds[SEED_LIAM_BIRTHDAY_KEY]) return false;
+  const task = {
+    id: uid(), title: fr, titleLang: 'fr',
+    titles: { fr, he },
+    translationPending: [], translationStatus: { fr: 'ok', he: 'ok' },
+    manualTitles: { fr: true, he: true },
+    dueAt, startAt: dueAt, recurrence,
+    reminderSpecs: ['exact'],
+    reminders: buildReminders(['exact'], dueAt),
+    done: false, doneBy: null, claim: null,
+    notificationOnly: true,
+    assigneeIds,
+    createdBy: assigneeIds[0], createdAt: now,
+    seedKey: SEED_LIAM_BIRTHDAY_KEY,
+  };
+  ensureOccurrenceReminders(task);
+  state.tasks.push(task);
+  state.seeds[SEED_LIAM_BIRTHDAY_KEY] = { at: now, tasks: [task.id] };
+  console.log('[seed] anniversaire Liam 2 janv. 15:00 famille : 1 tâche ajoutée.');
   return true;
 }
 
@@ -3005,6 +3031,7 @@ async function notifyPickupAlert(task, now = Date.now()) {
    « oui », inutile de les re-notifier. Sans assignation, rappels
    normaux aux destinataires. */
 function reminderTargetsForTask(task, r, users = db.users) {
+  if (isNotificationOnlyTask(task)) return [...new Set(task.assigneeIds || [])];
   const occ = r.occurrenceDueAt || task.dueAt;
   const claimer = (task.claim && task.claim.occurrenceDueAt === occ) ? task.claim.userId : null;
   if (claimer && isPickupPromptTask(task, users) && ['m30', 'm15', 'exact'].includes(r.kind)) {
@@ -3452,6 +3479,7 @@ async function api(req, res, url) {
       translationLastAttemptAt: Date.now(),
       dueAt, startAt, recurrence, reminderSpecs,
       assigneeIds, reminders: legacy,
+      notificationOnly: body.notificationOnly === true || isBirthdayTitle(title),
       done: false, doneBy: null, claim: null, createdBy: me.id, createdAt: Date.now(),
     };
     ensureOccurrenceReminders(task);
@@ -3555,7 +3583,7 @@ async function api(req, res, url) {
        un membre normal ne peut modifier que les tâches qu'il a créées
        (cohérent avec la suppression, réservée aux admins). Aucune
        notification n'est envoyée à la modification, comme à la création. */
-    const isEdit = ['title', 'titles', 'dueAt', 'assigneeIds', 'allFamily', 'recurrence', 'reminderSpecs']
+    const isEdit = ['title', 'titles', 'dueAt', 'assigneeIds', 'allFamily', 'recurrence', 'reminderSpecs', 'notificationOnly']
       .some((k) => k in body);
     if (isEdit) {
       if (!isAdmin(me) && task.createdBy !== me.id) {
@@ -3628,6 +3656,10 @@ async function api(req, res, url) {
         }
       }
       task.assigneeIds = assigneeIds;
+      task.notificationOnly = 'notificationOnly' in body
+        ? body.notificationOnly === true
+        : (task.notificationOnly === true || isBirthdayTitle(title));
+      if (task.notificationOnly) task.claim = null;
       task.recurrence = recurrence;
       task.reminderSpecs = reminderSpecs;
       task.startAt = startAt;
@@ -3657,6 +3689,7 @@ async function api(req, res, url) {
        réassignation par un admin. Notification aux autres destinataires
        + créateur, dans la langue de chacun. */
     if ('claim' in body || 'claimUserId' in body) {
+      if (isNotificationOnlyTask(task)) return errJson(res, 400, lang, 'cantClaimTask');
       const notifyClaim = (claimer, includeAdmins = false, completedOccurrenceDueAt = null, assignedBy = null) => {
         /* יונתן 2026-12-27 17:04 : quand Ella/Yair (non-admin) appuie
            sur אני מטפל/ת בזה, les admins Yonathan et Deborah doivent
@@ -3771,6 +3804,7 @@ async function api(req, res, url) {
     }
     let completedOccurrenceDueAt = null;
     if (typeof body.done === 'boolean') {
+      if (isNotificationOnlyTask(task)) return errJson(res, 400, lang, 'cantDoneTask');
       if (!isAdmin(me) && !task.assigneeIds.includes(me.id) && taskClaimerId(task) !== me.id) return errJson(res, 403, lang, 'cantDoneTask');
       if (body.done) {
         completedOccurrenceDueAt = task.dueAt;
@@ -4242,4 +4276,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, timetablesForUser, timetableChildKey, TIMETABLES, schoolContactsForUser, SCHOOL_CONTACTS, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, seedEllaMathsRetake, SEED_ELLA_MATHS_RETAKE_KEY, seedWeddingPassportReminders, SEED_WEDDING_PASSPORT_KEY, seedMeitarWorkshops, SEED_MEITAR_WORKSHOPS_KEY, seedLiamBirthday, SEED_LIAM_BIRTHDAY_KEY, normalizeRecurrence, firstOccurrence, nextOccurrence, taskReminderEmoji, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, normalizeShoppingQuantity, legacyShoppingQuantity, backfillShoppingQuantities, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
+module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, timetablesForUser, timetableChildKey, TIMETABLES, schoolContactsForUser, SCHOOL_CONTACTS, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, seedEllaMathsRetake, SEED_ELLA_MATHS_RETAKE_KEY, seedWeddingPassportReminders, SEED_WEDDING_PASSPORT_KEY, seedMeitarWorkshops, SEED_MEITAR_WORKSHOPS_KEY, seedLiamBirthday, SEED_LIAM_BIRTHDAY_KEY, isNotificationOnlyTask, isBirthdayTitle, normalizeRecurrence, firstOccurrence, nextOccurrence, taskReminderEmoji, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, normalizeShoppingQuantity, legacyShoppingQuantity, backfillShoppingQuantities, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };

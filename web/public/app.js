@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-30-161';
+const APP_VERSION = '2026-12-30-162';
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -119,14 +119,14 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     checkM20: '20 min avant', checkM30: '30 min avant', checkHeure: '1 heure avant',
     checkD2: '2 jours avant 20h', checkVeille: '1 jour avant 20h', checkMatin: 'Matin 7h',
     recurrenceLabel: 'Répétition', recurrenceNone: 'Une seule fois', recurrenceDaily: 'Tous les jours',
-    recurrenceWeekly: 'Chaque semaine', recurrenceMonthly: 'Chaque mois',
+    recurrenceWeekly: 'Chaque semaine', recurrenceMonthly: 'Chaque mois', recurrenceYearly: 'Chaque année',
     recurrenceDaysLabel: 'Quels jours ?', recurrenceDayOfMonth: 'Quel jour du mois ? (1 à 31)',
     recurrenceMonthlyNote: 'Si le mois est plus court, ce sera le dernier jour du mois. Ex. le 31 devient le 28/30.',
     errRecurrenceDays: 'Choisis au moins un jour de la semaine.',
     errRecurrenceDay: 'Choisis un jour du mois entre 1 et 31.',
     weekdaysShort: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'],
     weekdaysLong: ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
-    recurringBadge: 'Récurrent', recurDaily: 'Tous les jours', recurWeekly: 'Chaque {days}', recurMonthly: 'Le {day} de chaque mois',
+    recurringBadge: 'Récurrent', recurDaily: 'Tous les jours', recurWeekly: 'Chaque {days}', recurMonthly: 'Le {day} de chaque mois', recurYearly: 'Chaque année le {day}/{month}',
     nextOccurrence: 'Prochaine : {when}', confirmDeleteSeries: 'Supprimer toute la série récurrente ?',
     diagLast: 'Dernière notification : {when}',
     taskDoneNext: 'Fait, bravo ! Prochaine fois : {when}',
@@ -301,14 +301,14 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     checkM20: '20 דקות לפני', checkM30: '30 דקות לפני', checkHeure: 'שעה לפני',
     checkD2: 'יומיים לפני 20:00', checkVeille: 'יום לפני 20:00', checkMatin: 'בבוקר 7:00',
     recurrenceLabel: 'חזרה', recurrenceNone: 'פעם אחת בלבד', recurrenceDaily: 'כל יום',
-    recurrenceWeekly: 'כל שבוע', recurrenceMonthly: 'כל חודש',
+    recurrenceWeekly: 'כל שבוע', recurrenceMonthly: 'כל חודש', recurrenceYearly: 'כל שנה',
     recurrenceDaysLabel: 'באילו ימים?', recurrenceDayOfMonth: 'באיזה יום בחודש? (1 עד 31)',
     recurrenceMonthlyNote: 'אם החודש קצר יותר, זה יהיה היום האחרון של החודש. לדוגמה 31 הופך ל-28/30.',
     errRecurrenceDays: 'בחר לפחות יום אחד בשבוע.',
     errRecurrenceDay: 'בחר יום בחודש בין 1 ל-31.',
     weekdaysShort: ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'שבת'],
     weekdaysLong: ['יום ראשון', 'יום שני', 'יום שלישי', 'יום רביעי', 'יום חמישי', 'יום שישי', 'שבת'],
-    recurringBadge: 'חוזר', recurDaily: 'כל יום', recurWeekly: 'כל {days}', recurMonthly: 'ב-{day} בכל חודש',
+    recurringBadge: 'חוזר', recurDaily: 'כל יום', recurWeekly: 'כל {days}', recurMonthly: 'ב-{day} בכל חודש', recurYearly: 'כל שנה ב-{day}/{month}',
     nextOccurrence: 'הבא: {when}', confirmDeleteSeries: 'למחוק את כל הסדרה החוזרת?',
     diagLast: 'התראה אחרונה: {when}',
     taskDoneNext: 'בוצע, כל הכבוד! הפעם הבאה: {when}',
@@ -1188,6 +1188,7 @@ function recurrenceLabel(task) {
   if (!rec) return '';
   if (rec.type === 'daily') return t('recurDaily');
   if (rec.type === 'monthly') return t('recurMonthly', { day: rec.day });
+  if (rec.type === 'yearly') return t('recurYearly', { day: rec.day, month: rec.month });
   if (rec.type === 'weekly') {
     const names = (STR[lang].weekdaysLong || STR.fr.weekdaysLong);
     /* Ordre lundi → dimanche pour l'affichage. */
@@ -1214,11 +1215,12 @@ function taskCardHtml(task, occurrenceDueAt) {
      affichées au calendrier. Boutons Fait/Je m'en occupe seulement sur
      l'occurrence courante, pas sur une occurrence future. */
   const isCurrentOccurrence = dueAt === task.dueAt;
-  const claim = (task.claim && task.claim.occurrenceDueAt === dueAt) ? task.claim : null;
+  const notificationOnly = task.notificationOnly === true;
+  const claim = (!notificationOnly && task.claim && task.claim.occurrenceDueAt === dueAt) ? task.claim : null;
   const claimer = claim ? userById(claim.userId) : null;
   const multi = task.assigneeIds.length > 1;
-  const canDone = isCurrentOccurrence && (isAdmin() || task.assigneeIds.includes(me.id) || (claim && claim.userId === me.id));
-  const canClaim = multi && !task.done && isCurrentOccurrence;
+  const canDone = !notificationOnly && isCurrentOccurrence && (isAdmin() || task.assigneeIds.includes(me.id) || (claim && claim.userId === me.id));
+  const canClaim = !notificationOnly && multi && !task.done && isCurrentOccurrence;
   /* יונתן 2026-12-27 18:29-18:32 : sur une tâche à plusieurs, un
      seul bouton, « אני מטפל/ת בזה », pas de « בוצע » séparé : avant
      l'heure il réserve, à/après l'heure il vaut aussi « fait » et
@@ -2675,6 +2677,7 @@ function renderAdd() {
         <option value="daily" ${editing?.recurrence?.type === 'daily' ? 'selected' : ''}>${t('recurrenceDaily')}</option>
         <option value="weekly" ${editing?.recurrence?.type === 'weekly' ? 'selected' : ''}>${t('recurrenceWeekly')}</option>
         <option value="monthly" ${editing?.recurrence?.type === 'monthly' ? 'selected' : ''}>${t('recurrenceMonthly')}</option>
+        <option value="yearly" ${editing?.recurrence?.type === 'yearly' ? 'selected' : ''}>${t('recurrenceYearly')}</option>
       </select>
       <div id="recurrence-weekly" hidden>
         <label>${t('recurrenceDaysLabel')}</label>
@@ -2834,6 +2837,9 @@ function renderAdd() {
         return fieldError('t-month-day', t('errRecurrenceDay'));
       }
       recurrence = { type: 'monthly', day };
+    } else if (recurrenceType === 'yearly') {
+      /* Anniversaires : même jour/mois chaque année, à l'heure choisie. */
+      recurrence = { type: 'yearly', month: due.getMonth() + 1, day: due.getDate() };
     }
     const btn = e.currentTarget;
     setBusy(btn, true, t('adding'));
@@ -2841,6 +2847,8 @@ function renderAdd() {
       const payload = {
         title, dueAt: due.getTime(), assigneeIds: [...selected], allFamily,
         reminderSpecs: [...selectedReminders], recurrence,
+        notificationOnly: editing?.notificationOnly === true
+          || /^\s*(anniversaire de\s|יום הולדת ל)/i.test(title),
       };
       if (editing && isAdmin()) {
         /* N'envoyer que les titres réellement corrigés, sinon un nouveau
