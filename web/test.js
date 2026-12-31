@@ -338,7 +338,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('manifest à URL canonique stable (chaîne de mise à jour WebAPK intacte) + icônes v9', indexHtml.text.includes('<link rel="manifest" href="/manifest.webmanifest">') && manifest.json.id === '/' && manifest.json.icons.every((i) => i.src.includes('v=9')));
     const swText180 = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
     check('ouverture sans écran noir : coquille cache-first + color-scheme light',
-      swText180.includes('homeflow-v120') && swText180.includes('stale-while-revalidate')
+      swText180.includes('homeflow-v121') && swText180.includes('stale-while-revalidate')
       && swText180.includes("cache.match(e.request")
       && !swText180.includes("e.request.mode === 'navigate' ? 'no-store'")
       && indexHtml.text.includes('<meta name="color-scheme" content="light">'));
@@ -351,14 +351,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes('restoreSnapshot();\nloadAll();')
       && appJs.text.includes('saveSnapshot();')
       && appJs.text.includes('clearSnapshot();'));
-    check('ouverture puis Tâches seulement : loader inline avant CSS externe non bloquant, retrait après CSS + premier écran, app.js defer+preload, aucun reg.update forcé, pas de fondu',
+    check('ouverture puis Tâches seulement : petit loader simple visible un cycle, inline avant CSS externe non bloquant, retrait sec après CSS + premier écran, app.js defer+preload, aucun reg.update forcé, pas de fondu',
       indexHtml.text.includes('rel="preload" id="homeflow-styles" href="/styles.css?v=' + health.json.version + '" as="style"')
       && indexHtml.text.includes("this.rel='stylesheet';window.__homeflowStylesResolve()")
       && indexHtml.text.includes('window.__homeflowStylesReady = new Promise')
+      && indexHtml.text.includes('window.__homeflowLoaderStartedAt = performance.now()')
       && indexHtml.text.includes('rel="preload" href="/app.js?v=' + health.json.version + '" as="script"')
       && indexHtml.text.includes('<script defer src="/app.js?v=' + health.json.version + '"></script>')
+      && appJs.text.includes('const HOMEFLOW_LOADER_MIN_MS = 1150')
+      && appJs.text.includes('HOMEFLOW_LOADER_MIN_MS - (performance.now() - startedAt)')
+      && appJs.text.includes("matchMedia?.('(prefers-reduced-motion: reduce)')")
       && appJs.text.includes('requestAnimationFrame(() => requestAnimationFrame(() => {')
-      && !appJs.text.includes('650 - (performance.now()')
       && !indexHtml.text.includes('setTimeout(resolve, 3000)')
       && appJs.text.includes('function suppressBootAnimation()')
       && appJs.text.includes("el.style.animation = 'none'")

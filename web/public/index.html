@@ -43,6 +43,9 @@
   @media (prefers-reduced-motion:reduce){#homeflow-loader .hf-roof{animation:none}}
 </style>
 <script>
+  /* Petit loader simple : on note son départ pour lui laisser le temps
+     d'être vu en train de bouger, même si Tâches est déjà prêt. */
+  window.__homeflowLoaderStartedAt = performance.now();
   window.__homeflowStylesReady = new Promise(function (resolve) {
     window.__homeflowStylesResolve = resolve;
   });
@@ -51,11 +54,11 @@
     if (loader) loader.classList.add('hf-loader-waiting');
   }, 20000);
 </script>
-<link rel="preload" id="homeflow-styles" href="/styles.css?v=2026-12-31-189" as="style"
+<link rel="preload" id="homeflow-styles" href="/styles.css?v=2026-12-31-190" as="style"
   onload="this.onload=null;this.rel='stylesheet';window.__homeflowStylesResolve()"
   onerror="this.onerror=null;window.__homeflowStylesResolve()">
-<noscript><link rel="stylesheet" href="/styles.css?v=2026-12-31-189"></noscript>
-<link rel="preload" href="/app.js?v=2026-12-31-189" as="script">
+<noscript><link rel="stylesheet" href="/styles.css?v=2026-12-31-190"></noscript>
+<link rel="preload" href="/app.js?v=2026-12-31-190" as="script">
 </head>
 <body>
 <div id="homeflow-loader" role="status" aria-label="HomeFlow">
@@ -72,6 +75,6 @@
   </div>
 </div>
 <div id="app"></div>
-<script defer src="/app.js?v=2026-12-31-189"></script>
+<script defer src="/app.js?v=2026-12-31-190"></script>
 </body>
 </html>

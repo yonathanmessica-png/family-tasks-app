@@ -1,6 +1,6 @@
 /* Service worker — cache app shell + réception Web Push. */
-const CACHE = 'homeflow-v120';
-const SHELL = ['/', '/index.html', '/styles.css?v=2026-12-31-189', '/app.js?v=2026-12-31-189', '/manifest.webmanifest',
+const CACHE = 'homeflow-v121';
+const SHELL = ['/', '/index.html', '/styles.css?v=2026-12-31-190', '/app.js?v=2026-12-31-190', '/manifest.webmanifest',
   '/icons/icon-192.png?v=9', '/icons/icon-512.png?v=9'];
 
 self.addEventListener('message', (e) => { if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); });

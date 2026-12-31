@@ -1,15 +1,23 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-31-189';
+const APP_VERSION = '2026-12-31-190';
 const $app = document.getElementById('app');
-/* Ouverture (יונתן 2026-12-31) : écran système Android, puis loader
-   blanc inline HomeFlow avec le toit animé, puis Tâches directement.
-   Le loader couvre le chargement CSS/JS/données : plus d'écran blanc
-   vide. Il ne part, sans fondu, que lorsque le premier écran est
-   rendu, le CSS externe appliqué, et une courte animation visible. */
+/* Ouverture (יונתן 2026-12-31) : l'animation est un petit loader
+   simple, blanc, HomeFlow + toit qui monte/descend. Le point dur
+   n'est pas l'animation, ce sont les couches Android/Chrome/MIUI
+   avant et après le JS. Sur la vidéo APK 1.10, Tâches était prêt
+   si vite que le loader disparaissait pendant la transition du
+   téléphone, laissant un blanc vide. On lui laisse donc un cycle
+   visible (1,15 s depuis son départ), puis retrait sec, sans fondu,
+   seulement quand le premier écran est rendu et le CSS appliqué. */
+const HOMEFLOW_LOADER_MIN_MS = 1150;
 let firstScreenDone = false;
 let bootRendersRemaining = 2;
 function suppressBootAnimation() {
+  if (document.getElementById('homeflow-loader')) {
+    document.querySelectorAll('main>*').forEach((el) => { el.style.animation = 'none'; });
+    return;
+  }
   if (bootRendersRemaining <= 0) return;
   bootRendersRemaining -= 1;
   document.querySelectorAll('main>*').forEach((el) => { el.style.animation = 'none'; });
@@ -20,7 +28,13 @@ function firstScreenReady() {
   applyVisualSettings(me?.visual || VISUAL_DEFAULTS);
   const loader = document.getElementById('homeflow-loader');
   if (!loader) return;
-  Promise.resolve(window.__homeflowStylesReady).then(() => {
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const startedAt = window.__homeflowLoaderStartedAt || performance.now();
+  const remaining = reducedMotion ? 0 : Math.max(0, HOMEFLOW_LOADER_MIN_MS - (performance.now() - startedAt));
+  Promise.all([
+    Promise.resolve(window.__homeflowStylesReady),
+    new Promise((resolve) => setTimeout(resolve, remaining)),
+  ]).then(() => {
     requestAnimationFrame(() => requestAnimationFrame(() => {
       loader.remove();
       applyVisualSettings(me?.visual || VISUAL_DEFAULTS);
