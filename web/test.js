@@ -323,7 +323,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('manifest à URL canonique stable (chaîne de mise à jour WebAPK intacte) + icônes v9', indexHtml.text.includes('<link rel="manifest" href="/manifest.webmanifest">') && manifest.json.id === '/' && manifest.json.icons.every((i) => i.src.includes('v=9')));
     const swText180 = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
     check('ouverture sans écran noir : coquille cache-first + logo SVG inline + color-scheme light',
-      swText180.includes('homeflow-v113') && swText180.includes('stale-while-revalidate')
+      swText180.includes('homeflow-v114') && swText180.includes('stale-while-revalidate')
       && swText180.includes("cache.match(e.request")
       && !swText180.includes("e.request.mode === 'navigate' ? 'no-store'")
       && indexHtml.text.includes('<meta name="color-scheme" content="light">')
@@ -354,9 +354,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       /showNotification\([\s\S]*?badge:\s*'\/icons\/icon-192\.png/.test(sw.text));
     const appJsFamily = await req('/app.js');
     const stylesNav = await req('/styles.css');
-    check('barre du bas : pastilles pastel proposition A, badges en surimpression, logo inchangé',
+    check('barre du bas claire B Dégradé joyeux : dégradés vifs, icônes blanches épaisses, libellés colorés, actif pilule claire, badges gardés, sombre inchangé',
       stylesNav.text.includes('.tab-badge{position:absolute') &&
-      stylesNav.text.includes('border-radius:50%') && stylesNav.text.includes('--tab-soft:#dcecfb') && stylesNav.text.includes('--tab-soft:#f0e2f7') && stylesNav.text.includes('--tab-soft:#fde8d7') && stylesNav.text.includes('--tab-soft:#d9f2e4') && stylesNav.text.includes('--tab-soft:#fbdce8') && stylesNav.text.includes('--tab-soft:#d7f0f2') && stylesNav.text.includes('--tab-soft:#e4ebef') &&
+      stylesNav.text.includes('html:not([data-theme="dark"]) nav.tabs button .ico{background:var(--tab-grad);color:#fff') &&
+      stylesNav.text.includes('html:not([data-theme="dark"]) nav.tabs button .ico svg{width:24px;height:24px;stroke-width:2.6}') &&
+      stylesNav.text.includes('html:not([data-theme="dark"]) nav.tabs button{color:var(--tab-color);font-weight:700') &&
+      stylesNav.text.includes('html:not([data-theme="dark"]) nav.tabs button.on{background:var(--tab-soft);color:var(--tab-color)}') &&
+      stylesNav.text.includes('--tab-grad:linear-gradient(135deg,#29b6f6,#0277bd)') && stylesNav.text.includes('--tab-grad:linear-gradient(135deg,#e040fb,#8e24aa)') && stylesNav.text.includes('--tab-grad:linear-gradient(135deg,#ffb300,#f57c00)') && stylesNav.text.includes('--tab-grad:linear-gradient(135deg,#35d461,#00a651)') && stylesNav.text.includes('--tab-grad:linear-gradient(135deg,#ff7043,#e91e63)') && stylesNav.text.includes('--tab-grad:linear-gradient(135deg,#26c6da,#00838f)') && stylesNav.text.includes('--tab-grad:linear-gradient(135deg,#7c4dff,#4527a0)') &&
+      stylesNav.text.includes('html[data-theme="dark"] nav.tabs button[data-tab="profil"]{--tab-color:#aeaeb2;--tab-soft:#2c2c2e}') &&
       appJsFamily.text.includes("${icon('cart')}${shopping.some") &&
       appJsFamily.text.includes("${icon('book')}${examsUpcoming7()"));
     const badgeIcon = await fetch(BASE + '/icons/badge-192.png');
@@ -601,7 +606,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && stylesNav.text.includes('html[data-theme="dark"] nav.tabs{background:#000;border-top-color:#2c2c2e}')
       && stylesNav.text.includes('html[data-theme="dark"] nav.tabs button[data-tab="controles"]{--tab-color:#ff9f0a;--tab-soft:#3d2703}')
       && stylesNav.text.includes('.action-btn.done-btn{background:#fff;border-color:var(--line-strong);color:var(--ink);')
-      && stylesNav.text.includes('nav.tabs button[data-tab="taches"]{--tab-color:#0176d3;--tab-soft:#dcecfb}')
+      && stylesNav.text.includes('nav.tabs button[data-tab="taches"]{--tab-color:#0277bd;--tab-soft:#dcecfb;--tab-grad:linear-gradient(135deg,#29b6f6,#0277bd)}')
       && appJs.text.includes('class="screen-${tab}"')
       && appJs.text.includes('--avatar-ring:${locColor(u)}'));
     check('courses + ajout sombres A : rose/vert, photos blanches, clair inchangé',
@@ -618,7 +623,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && stylesNav.text.includes('html[data-theme="dark"] .screen-ajouter #add-btn{background:#30d158;color:#062b12')
       && stylesNav.text.includes('.shop-product-photo{width:44px;height:44px;flex:0 0 44px;object-fit:contain;background:#fff')
       && stylesNav.text.includes('.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-dark)}')
-      && stylesNav.text.includes('nav.tabs button[data-tab="courses"]{--tab-color:#c2185b;--tab-soft:#fbdce8}'));
+      && stylesNav.text.includes('nav.tabs button[data-tab="courses"]{--tab-color:#d81b60;--tab-soft:#fbdce8;--tab-grad:linear-gradient(135deg,#ff7043,#e91e63)}'));
     check('en-tête compact partout + filtre avatar tâches/contrôles clair et sombre',
       appJs.text.includes('header class="top compact screen-${tab}"')
       && appJs.text.includes('data-brand-home')

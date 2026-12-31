@@ -121,16 +121,29 @@ nav.tabs button{flex:1;background:transparent;border:0;padding:8px 4px 7px;min-h
 nav.tabs button .ico{display:flex;position:relative;width:42px;height:42px;border-radius:50%;
   align-items:center;justify-content:center;background:var(--tab-soft);color:var(--tab-color)}
 nav.tabs button .ico svg{width:23px;height:23px}
-nav.tabs button[data-tab="taches"]{--tab-color:#0176d3;--tab-soft:#dcecfb}
-nav.tabs button[data-tab="calendrier"]{--tab-color:#7b1fa2;--tab-soft:#f0e2f7}
-nav.tabs button[data-tab="controles"]{--tab-color:#e65100;--tab-soft:#fde8d7}
-nav.tabs button[data-tab="ajouter"]{--tab-color:#00a651;--tab-soft:#d9f2e4}
-nav.tabs button[data-tab="courses"]{--tab-color:#c2185b;--tab-soft:#fbdce8}
-nav.tabs button[data-tab="localisation"]{--tab-color:#00838f;--tab-soft:#d7f0f2}
-nav.tabs button[data-tab="profil"]{--tab-color:#546e7a;--tab-soft:#e4ebef}
+nav.tabs button[data-tab="taches"]{--tab-color:#0277bd;--tab-soft:#dcecfb;--tab-grad:linear-gradient(135deg,#29b6f6,#0277bd)}
+nav.tabs button[data-tab="calendrier"]{--tab-color:#9c27b0;--tab-soft:#f0e2f7;--tab-grad:linear-gradient(135deg,#e040fb,#8e24aa)}
+nav.tabs button[data-tab="controles"]{--tab-color:#ef6c00;--tab-soft:#fde8d7;--tab-grad:linear-gradient(135deg,#ffb300,#f57c00)}
+nav.tabs button[data-tab="ajouter"]{--tab-color:#00a651;--tab-soft:#d9f2e4;--tab-grad:linear-gradient(135deg,#35d461,#00a651)}
+nav.tabs button[data-tab="courses"]{--tab-color:#d81b60;--tab-soft:#fbdce8;--tab-grad:linear-gradient(135deg,#ff7043,#e91e63)}
+nav.tabs button[data-tab="localisation"]{--tab-color:#00838f;--tab-soft:#d7f0f2;--tab-grad:linear-gradient(135deg,#26c6da,#00838f)}
+nav.tabs button[data-tab="profil"]{--tab-color:#5e35b1;--tab-soft:#e3defc;--tab-grad:linear-gradient(135deg,#7c4dff,#4527a0)}
 nav.tabs button.on{color:var(--navy);font-weight:700}
 nav.tabs button.on .ico{box-shadow:inset 0 0 0 2.5px var(--tab-color)}
 nav.tabs button:active{background:var(--bg)}
+/* Onglets clairs proposition B Dégradé joyeux, validée par יונתן le
+   2026-12-31 : cercles en dégradé vif, icônes blanches épaisses,
+   libellés colorés, onglet actif sur pilule claire. Mode clair
+   uniquement, le sombre harmonisé A ne bouge pas. */
+html:not([data-theme="dark"]) nav.tabs button{color:var(--tab-color);font-weight:700;
+  margin:5px 2px;padding:5px 2px 4px;border-radius:16px}
+html:not([data-theme="dark"]) nav.tabs button .ico{background:var(--tab-grad);color:#fff;
+  box-shadow:0 3px 8px rgba(3,45,96,.22)}
+html:not([data-theme="dark"]) nav.tabs button .ico svg{width:24px;height:24px;stroke-width:2.6}
+html:not([data-theme="dark"]) nav.tabs button.on{background:var(--tab-soft);color:var(--tab-color)}
+html:not([data-theme="dark"]) nav.tabs button.on .ico{box-shadow:0 3px 8px rgba(3,45,96,.22)}
+html:not([data-theme="dark"]) nav.tabs button:active{background:var(--tab-soft)}
+html:not([data-theme="dark"]) nav.tabs .tab-badge{box-shadow:0 0 0 2px #fff}
 
 /* ---------- Chips de sélection (formulaire uniquement) ---------- */
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
