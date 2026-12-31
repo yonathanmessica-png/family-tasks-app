@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-31-186';
+const APP_VERSION = '2026-12-31-187';
 const $app = document.getElementById('app');
 /* Ouverture (יונתן 2026-12-31) : écran système Android, puis loader
    blanc inline HomeFlow avec le toit animé, puis Tâches directement.
@@ -20,7 +20,13 @@ function firstScreenReady() {
   Promise.all([
     Promise.resolve(window.__homeflowStylesReady),
     new Promise((resolve) => setTimeout(resolve, minimumMs)),
-  ]).then(() => requestAnimationFrame(() => loader.remove()));
+  ]).then(() => requestAnimationFrame(() => {
+    /* Sortie courte façon Shazam : le loader, déjà identique au pont
+       splash Android/TWA, s'efface en 180 ms sur Tâches déjà rendu
+       dessous. Pas d'écran blanc vide, pas de passage supplémentaire. */
+    loader.classList.add('hf-loader-exit');
+    setTimeout(() => loader.remove(), 190);
+  }));
 }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
