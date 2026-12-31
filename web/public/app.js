@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-31-183';
+const APP_VERSION = '2026-12-31-184';
 const $app = document.getElementById('app');
 /* Écran d’ouverture blanc validé le 2026-12-30 : il reste jusqu’au
    premier vrai écran (connexion ou appli), puis disparaît. La barre
@@ -22,6 +22,7 @@ function hideHomeFlowSplash() {
     setTimeout(go, 800);
     return;
   }
+  document.querySelectorAll('main>*').forEach((el) => { el.style.animation = 'none'; });
   splash.remove();
   applyVisualSettings(me?.visual || VISUAL_DEFAULTS);
 }

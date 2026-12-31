@@ -20,19 +20,19 @@
      Inline pour être blanc dès la première image, avant styles.css. */
   html,body{background:#fff;color-scheme:light;margin:0}
   #homeflow-splash{position:fixed;inset:0;z-index:9999;background:#fff;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vw;
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
     color:#101828}
-  #homeflow-splash .homeflow-splash-title{font-size:clamp(44px,11vw,64px);
+  #homeflow-splash .homeflow-splash-title{font-size:clamp(40px,10.2vw,56px);
     font-weight:800;letter-spacing:-.035em;line-height:1}
-  #homeflow-splash svg{width:min(52vw,280px);height:auto;display:block}
+  #homeflow-splash svg{width:min(34vw,190px);height:auto;display:block}
 </style>
-<link rel="preload" href="/app.js?v=2026-12-31-183" as="script">
+<link rel="preload" href="/app.js?v=2026-12-31-184" as="script">
 </head>
 <body>
 <div id="homeflow-splash" role="img" aria-label="HomeFlow">
   <div class="homeflow-splash-title">HomeFlow</div>
-  <svg viewBox="0 0 512 512" aria-hidden="true"><path d="M116 222 256 118l140 104" fill="none" stroke="#fd0000" stroke-width="66" stroke-linecap="round" stroke-linejoin="round"/><path d="M116 309 256 205l140 104" fill="none" stroke="#fee400" stroke-width="66" stroke-linecap="round" stroke-linejoin="round"/><path d="M116 396 256 292l140 104" fill="none" stroke="#00e147" stroke-width="66" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <svg viewBox="83 85 346 344" aria-hidden="true"><path d="M116 222 256 118l140 104" fill="none" stroke="#fd0000" stroke-width="66" stroke-linecap="round" stroke-linejoin="round"/><path d="M116 309 256 205l140 104" fill="none" stroke="#fee400" stroke-width="66" stroke-linecap="round" stroke-linejoin="round"/><path d="M116 396 256 292l140 104" fill="none" stroke="#00e147" stroke-width="66" stroke-linecap="round" stroke-linejoin="round"/></svg>
 </div>
 <!-- styles.css APRES le splash (2026-12-30, demande de יונתן :
      ouverture = page blanche HomeFlow + logo, puis Taches, vite,
@@ -40,8 +40,8 @@
      image le temps de charger : c'etait l'ecran noir entre l'ancien
      ecran Android et la page blanche. Ici le splash inline se peint
      d'abord, le CSS charge derriere lui. -->
-<link rel="stylesheet" id="homeflow-styles" href="/styles.css?v=2026-12-31-183">
+<link rel="stylesheet" id="homeflow-styles" href="/styles.css?v=2026-12-31-184">
 <div id="app"></div>
-<script src="/app.js?v=2026-12-31-183"></script>
+<script defer src="/app.js?v=2026-12-31-184"></script>
 </body>
 </html>

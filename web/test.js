@@ -317,13 +317,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && indexHtml.text.includes('<meta name="theme-color" content="#ffffff">')
       && indexHtml.text.includes('#homeflow-splash{position:fixed;inset:0;z-index:9999;background:#fff')
       && indexHtml.text.indexOf('<div class="homeflow-splash-title">HomeFlow</div>') > -1
-      && indexHtml.text.indexOf('<div class="homeflow-splash-title">HomeFlow</div>') < indexHtml.text.indexOf('<svg viewBox="0 0 512 512"')
+      && indexHtml.text.indexOf('<div class="homeflow-splash-title">HomeFlow</div>') < indexHtml.text.indexOf('<svg viewBox="83 85 346 344"')
       && appJs.text.includes('function hideHomeFlowSplash()')
       && (appJs.text.match(/hideHomeFlowSplash\(\);/g) || []).length === 4);
     check('manifest à URL canonique stable (chaîne de mise à jour WebAPK intacte) + icônes v9', indexHtml.text.includes('<link rel="manifest" href="/manifest.webmanifest">') && manifest.json.id === '/' && manifest.json.icons.every((i) => i.src.includes('v=9')));
     const swText180 = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
     check('ouverture sans écran noir : coquille cache-first + logo SVG inline + color-scheme light',
-      swText180.includes('homeflow-v114') && swText180.includes('stale-while-revalidate')
+      swText180.includes('homeflow-v115') && swText180.includes('stale-while-revalidate')
       && swText180.includes("cache.match(e.request")
       && !swText180.includes("e.request.mode === 'navigate' ? 'no-store'")
       && indexHtml.text.includes('<meta name="color-scheme" content="light">')
@@ -347,6 +347,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes("document.getElementById('homeflow-styles')")
       && appJs.text.includes('setTimeout(go, 800)')
       && !appJs.text.includes('.then((reg) => reg.update())'));
+    check('ouverture un seul ecran blanc (video 2026-12-31) : geometrie splash identique APK/systeme/web, app.js defer, pas de fondu Taches',
+      indexHtml.text.includes('font-size:clamp(40px,10.2vw,56px)')
+      && indexHtml.text.includes('#homeflow-splash svg{width:min(34vw,190px)')
+      && indexHtml.text.includes('<script defer src="/app.js?v=' + health.json.version + '"></script>')
+      && appJs.text.includes("el.style.animation = 'none'"));
     const sw = await req('/sw.js');
     check('service worker servi', sw.status === 200 && sw.text.includes("addEventListener('push'"));
     check('notification : logo couleur en icône et en badge, comme avant',
