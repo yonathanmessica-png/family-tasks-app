@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-31-188';
+const APP_VERSION = '2026-12-31-189';
 const $app = document.getElementById('app');
 /* Ouverture (יונתן 2026-12-31) : écran système Android, puis loader
    blanc inline HomeFlow avec le toit animé, puis Tâches directement.
