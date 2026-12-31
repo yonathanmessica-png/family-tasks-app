@@ -312,24 +312,23 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('manifest servi', manifest.status === 200 && manifest.json.display === 'standalone' && manifest.json.icons.length >= 2);
     check('manifest : marque HomeFlow', manifest.json.name === 'HomeFlow' && manifest.json.short_name === 'HomeFlow');
     const indexHtml = await req('/');
-    check('ouverture : fond entièrement blanc, HomeFlow au-dessus du logo, rien d’autre',
+    check('ouverture : UN seul écran blanc HomeFlow (Android/icone), la page web n\'en ajoute pas un deuxième, puis Tâches',
       manifest.json.background_color === '#ffffff' && manifest.json.theme_color === '#ffffff'
       && indexHtml.text.includes('<meta name="theme-color" content="#ffffff">')
-      && indexHtml.text.includes('#homeflow-splash{position:fixed;inset:0;z-index:9999;background:#fff')
-      && indexHtml.text.indexOf('<div class="homeflow-splash-title">HomeFlow</div>') > -1
-      && indexHtml.text.indexOf('<div class="homeflow-splash-title">HomeFlow</div>') < indexHtml.text.indexOf('<svg viewBox="83 85 346 344"')
-      && appJs.text.includes('function hideHomeFlowSplash()')
-      && (appJs.text.match(/hideHomeFlowSplash\(\);/g) || []).length === 4);
+      && indexHtml.text.includes('html,body{background:#fff')
+      && !indexHtml.text.includes('id="homeflow-splash"')
+      && !indexHtml.text.includes('homeflow-splash-title')
+      && !appJs.text.includes('homeflow-splash')
+      && appJs.text.includes('function firstScreenReady()')
+      && (appJs.text.match(/firstScreenReady\(\);/g) || []).length === 3);
     check('manifest à URL canonique stable (chaîne de mise à jour WebAPK intacte) + icônes v9', indexHtml.text.includes('<link rel="manifest" href="/manifest.webmanifest">') && manifest.json.id === '/' && manifest.json.icons.every((i) => i.src.includes('v=9')));
     const swText180 = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
-    check('ouverture sans écran noir : coquille cache-first + logo SVG inline + color-scheme light',
-      swText180.includes('homeflow-v115') && swText180.includes('stale-while-revalidate')
+    check('ouverture sans écran noir : coquille cache-first + color-scheme light',
+      swText180.includes('homeflow-v116') && swText180.includes('stale-while-revalidate')
       && swText180.includes("cache.match(e.request")
       && !swText180.includes("e.request.mode === 'navigate' ? 'no-store'")
-      && indexHtml.text.includes('<meta name="color-scheme" content="light">')
-      && indexHtml.text.includes('stroke="#fd0000"') && indexHtml.text.includes('stroke="#fee400"') && indexHtml.text.includes('stroke="#00e147"')
-      && !indexHtml.text.includes('<img src="/icons/icon-512.png'));
-    check('ouverture rapide un seul splash : aucun reload auto, appels parallèles, dernier état instantané',
+      && indexHtml.text.includes('<meta name="color-scheme" content="light">'));
+    check('ouverture rapide : aucun reload auto, appels parallèles, dernier état instantané',
       !appJs.text.includes('location.reload()')
       && !appJs.text.includes('async function checkForUpdate')
       && !appJs.text.includes("addEventListener('controllerchange'")
@@ -338,20 +337,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes('restoreSnapshot();\nloadAll();')
       && appJs.text.includes('saveSnapshot();')
       && appJs.text.includes('clearSnapshot();'));
-    check('ouverture page blanche puis Taches seulement : CSS derriere le splash, preload app.js, aucun reg.update force',
-      indexHtml.text.indexOf('id="homeflow-splash"') > -1
-      && indexHtml.text.indexOf('id="homeflow-splash"') < indexHtml.text.indexOf('id="homeflow-styles"')
-      && indexHtml.text.indexOf('id="homeflow-styles"') < indexHtml.text.indexOf('<div id="app">')
-      && !indexHtml.text.slice(0, indexHtml.text.indexOf('</head>')).includes('rel="stylesheet"')
+    check('ouverture puis Tâches seulement : CSS dans le head (pas de blanc vide ni d\'écran sans style), app.js defer+preload, aucun reg.update forcé, pas de fondu',
+      indexHtml.text.slice(0, indexHtml.text.indexOf('</head>')).includes('rel="stylesheet" id="homeflow-styles" href="/styles.css?v=' + health.json.version + '"')
       && indexHtml.text.includes('rel="preload" href="/app.js?v=' + health.json.version + '" as="script"')
-      && appJs.text.includes("document.getElementById('homeflow-styles')")
-      && appJs.text.includes('setTimeout(go, 800)')
-      && !appJs.text.includes('.then((reg) => reg.update())'));
-    check('ouverture un seul ecran blanc (video 2026-12-31) : geometrie splash identique APK/systeme/web, app.js defer, pas de fondu Taches',
-      indexHtml.text.includes('font-size:clamp(40px,10.2vw,56px)')
-      && indexHtml.text.includes('#homeflow-splash svg{width:min(34vw,190px)')
       && indexHtml.text.includes('<script defer src="/app.js?v=' + health.json.version + '"></script>')
-      && appJs.text.includes("el.style.animation = 'none'"));
+      && appJs.text.includes("el.style.animation = 'none'")
+      && !appJs.text.includes('.then((reg) => reg.update())'));
     const sw = await req('/sw.js');
     check('service worker servi', sw.status === 200 && sw.text.includes("addEventListener('push'"));
     check('notification : logo couleur en icône et en badge, comme avant',

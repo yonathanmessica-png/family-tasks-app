@@ -1,29 +1,17 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-31-184';
+const APP_VERSION = '2026-12-31-185';
 const $app = document.getElementById('app');
-/* Écran d’ouverture blanc validé le 2026-12-30 : il reste jusqu’au
-   premier vrai écran (connexion ou appli), puis disparaît. La barre
-   du téléphone redevient alors bleue le jour / noire le soir. */
-function hideHomeFlowSplash() {
-  const splash = document.getElementById('homeflow-splash');
-  if (!splash) return;
-  /* styles.css charge derriere le splash (sinon ecran noir avant la
-     page blanche) : on ne retire le splash que CSS pret, sinon les
-     Taches apparaitraient sans style. Plafond 800 ms : jamais bloquer
-     l'ouverture sur un CSS lent, la page blanche puis Taches, vite. */
-  const link = document.getElementById('homeflow-styles');
-  if (link && !link.sheet && !hideHomeFlowSplash.waited) {
-    hideHomeFlowSplash.waited = true;
-    let done = false;
-    const go = () => { if (!done) { done = true; hideHomeFlowSplash(); } };
-    link.addEventListener('load', go, { once: true });
-    link.addEventListener('error', go, { once: true });
-    setTimeout(go, 800);
-    return;
-  }
+/* Ouverture (יונתן 2026-12-31) : un seul écran blanc HomeFlow +
+   logo (celui d'Android / de l'icône installée, obligatoire),
+   puis Tâches directement. La page web n'affiche plus son propre
+   écran HomeFlow, sinon l'ouverture en montrait trois de suite.
+   Au premier vrai écran : pas de fondu, réglages visuels appliqués. */
+let firstScreenDone = false;
+function firstScreenReady() {
+  if (firstScreenDone) return;
+  firstScreenDone = true;
   document.querySelectorAll('main>*').forEach((el) => { el.style.animation = 'none'; });
-  splash.remove();
   applyVisualSettings(me?.visual || VISUAL_DEFAULTS);
 }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -444,7 +432,7 @@ function applyVisualSettings(v) {
   root.dataset.themePreference = visual.theme;
   root.dataset.theme = resolvedVisualTheme(visual.theme);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', document.getElementById('homeflow-splash') ? '#ffffff' : root.dataset.theme === 'dark' ? '#0b0b0d' : '#0176d3');
+  if (meta) meta.setAttribute('content', root.dataset.theme === 'dark' ? '#0b0b0d' : '#0176d3');
   return visual;
 }
 applyVisualSettings(VISUAL_DEFAULTS);
@@ -758,7 +746,7 @@ async function renderAuth() {
     bindEyes(); bindLangToggle(renderAuth);
     document.getElementById('auth-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(true, true); });
     bindInstallBtn();
-    hideHomeFlowSplash();
+    firstScreenReady();
     return;
   }
 
@@ -802,7 +790,7 @@ async function renderAuth() {
   }));
   document.getElementById('auth-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(register, false); });
   bindInstallBtn();
-  hideHomeFlowSplash();
+  firstScreenReady();
 }
 
 async function submitAuth(register, firstAdmin) {
@@ -1276,7 +1264,7 @@ function render() {
   else renderProfile();
   const pickupHtml = pickupOverlayHtml();
   if (pickupHtml) { $app.insertAdjacentHTML('beforeend', pickupHtml); bindPickupOverlay(); }
-  hideHomeFlowSplash();
+  firstScreenReady();
 }
 
 function dayLabel(ts) {
