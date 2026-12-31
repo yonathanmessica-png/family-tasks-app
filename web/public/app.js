@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-31-187';
+const APP_VERSION = '2026-12-31-188';
 const $app = document.getElementById('app');
 /* Ouverture (יונתן 2026-12-31) : écran système Android, puis loader
    blanc inline HomeFlow avec le toit animé, puis Tâches directement.
@@ -8,25 +8,24 @@ const $app = document.getElementById('app');
    vide. Il ne part, sans fondu, que lorsque le premier écran est
    rendu, le CSS externe appliqué, et une courte animation visible. */
 let firstScreenDone = false;
+let bootRendersRemaining = 2;
+function suppressBootAnimation() {
+  if (bootRendersRemaining <= 0) return;
+  bootRendersRemaining -= 1;
+  document.querySelectorAll('main>*').forEach((el) => { el.style.animation = 'none'; });
+}
 function firstScreenReady() {
   if (firstScreenDone) return;
   firstScreenDone = true;
-  document.querySelectorAll('main>*').forEach((el) => { el.style.animation = 'none'; });
   applyVisualSettings(me?.visual || VISUAL_DEFAULTS);
   const loader = document.getElementById('homeflow-loader');
   if (!loader) return;
-  const startedAt = Number(window.__homeflowLoaderStartedAt || 0);
-  const minimumMs = Math.max(0, 650 - (performance.now() - startedAt));
-  Promise.all([
-    Promise.resolve(window.__homeflowStylesReady),
-    new Promise((resolve) => setTimeout(resolve, minimumMs)),
-  ]).then(() => requestAnimationFrame(() => {
-    /* Sortie courte façon Shazam : le loader, déjà identique au pont
-       splash Android/TWA, s'efface en 180 ms sur Tâches déjà rendu
-       dessous. Pas d'écran blanc vide, pas de passage supplémentaire. */
-    loader.classList.add('hf-loader-exit');
-    setTimeout(() => loader.remove(), 190);
-  }));
+  Promise.resolve(window.__homeflowStylesReady).then(() => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      loader.remove();
+      applyVisualSettings(me?.visual || VISUAL_DEFAULTS);
+    }));
+  });
 }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -446,7 +445,7 @@ function applyVisualSettings(v) {
   root.dataset.themePreference = visual.theme;
   root.dataset.theme = resolvedVisualTheme(visual.theme);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', root.dataset.theme === 'dark' ? '#0b0b0d' : '#0176d3');
+  if (meta) meta.setAttribute('content', document.getElementById('homeflow-loader') ? '#ffffff' : (root.dataset.theme === 'dark' ? '#0b0b0d' : '#0176d3'));
   return visual;
 }
 applyVisualSettings(VISUAL_DEFAULTS);
@@ -705,7 +704,7 @@ function clearFieldErrors(ids) { ids.forEach((id) => fieldError(id, '')); }
 /* ---------------- Connexion / inscription ---------------- */
 function authHeroHtml() {
   return `<div class="auth-hero">
-      <img class="auth-logo" src="/icons/icon-192.png?v=5" alt="">
+      <img class="auth-logo" src="/icons/icon-192.png?v=9" alt="">
       <h1>${t('appName')}</h1>
     </div>`;
 }
@@ -760,7 +759,8 @@ async function renderAuth() {
     bindEyes(); bindLangToggle(renderAuth);
     document.getElementById('auth-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(true, true); });
     bindInstallBtn();
-    firstScreenReady();
+    suppressBootAnimation();
+  firstScreenReady();
     return;
   }
 
@@ -804,6 +804,7 @@ async function renderAuth() {
   }));
   document.getElementById('auth-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(register, false); });
   bindInstallBtn();
+  suppressBootAnimation();
   firstScreenReady();
 }
 
@@ -1238,7 +1239,7 @@ function render() {
   $app.innerHTML = `
     <header class="top compact screen-${tab}">
       <button type="button" class="brand" data-brand-home aria-label="HomeFlow">
-        <img class="brand-mark" src="/icons/icon-192.png?v=5" alt="">
+        <img class="brand-mark" src="/icons/icon-192.png?v=9" alt="">
         <span class="brand-name">${t('appName')}</span>
       </button>
       <h2 class="screen-title">${head.iconName ? icon(head.iconName) : ''}<span>${esc(head.title)}</span>${head.badge ? `<span class="badge">${esc(head.badge)}</span>` : ''}</h2>
@@ -1278,6 +1279,7 @@ function render() {
   else renderProfile();
   const pickupHtml = pickupOverlayHtml();
   if (pickupHtml) { $app.insertAdjacentHTML('beforeend', pickupHtml); bindPickupOverlay(); }
+  suppressBootAnimation();
   firstScreenReady();
 }
 

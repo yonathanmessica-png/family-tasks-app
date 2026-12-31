@@ -1,6 +1,6 @@
 /* Service worker — cache app shell + réception Web Push. */
-const CACHE = 'homeflow-v118';
-const SHELL = ['/', '/index.html', '/styles.css?v=2026-12-31-187', '/app.js?v=2026-12-31-187', '/manifest.webmanifest',
+const CACHE = 'homeflow-v119';
+const SHELL = ['/', '/index.html', '/styles.css?v=2026-12-31-188', '/app.js?v=2026-12-31-188', '/manifest.webmanifest',
   '/icons/icon-192.png?v=9', '/icons/icon-512.png?v=9'];
 
 self.addEventListener('message', (e) => { if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); });
@@ -39,7 +39,15 @@ self.addEventListener('fetch', (e) => {
     const cached = await cache.match(e.request, { ignoreSearch: e.request.mode === 'navigate' })
       || (e.request.mode === 'navigate' ? await cache.match('/index.html') : null);
     const network = fetch(e.request, { cache: 'no-cache' })
-      .then((res) => { if (res.ok) cache.put(e.request, res.clone()); return res; })
+      .then(async (res) => {
+        if (res.ok) {
+          await cache.put(e.request, res.clone());
+          if (e.request.mode === 'navigate') {
+            await Promise.all([cache.put('/', res.clone()), cache.put('/index.html', res.clone())]);
+          }
+        }
+        return res;
+      })
       .catch(() => null);
     if (cached) { e.waitUntil(network); return cached; }
     const res = await network;

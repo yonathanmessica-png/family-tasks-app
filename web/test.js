@@ -323,9 +323,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && indexHtml.text.includes('hf-roof hf-roof-yellow') && indexHtml.text.includes('stroke="#ffe600"')
       && indexHtml.text.includes('hf-roof hf-roof-green') && indexHtml.text.includes('stroke="#00e65a"')
       && indexHtml.text.includes('@keyframes hf-roof-bounce')
-      && indexHtml.text.includes('@keyframes hf-loader-in')
-      && indexHtml.text.includes('hf-loader-exit')
-      && appJs.text.includes("loader.classList.add('hf-loader-exit')")
+      && !indexHtml.text.includes('hf-loader-in')
+      && !indexHtml.text.includes('hf-loader-exit')
+      && !indexHtml.text.includes('transition:opacity')
+      && !appJs.text.includes('hf-loader-exit')
       && indexHtml.text.includes('animation-delay:.12s') && indexHtml.text.includes('animation-delay:.24s')
       && indexHtml.text.includes('max-width:82vw')
       && !indexHtml.text.includes('id="homeflow-splash"')
@@ -337,7 +338,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('manifest à URL canonique stable (chaîne de mise à jour WebAPK intacte) + icônes v9', indexHtml.text.includes('<link rel="manifest" href="/manifest.webmanifest">') && manifest.json.id === '/' && manifest.json.icons.every((i) => i.src.includes('v=9')));
     const swText180 = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
     check('ouverture sans écran noir : coquille cache-first + color-scheme light',
-      swText180.includes('homeflow-v118') && swText180.includes('stale-while-revalidate')
+      swText180.includes('homeflow-v119') && swText180.includes('stale-while-revalidate')
       && swText180.includes("cache.match(e.request")
       && !swText180.includes("e.request.mode === 'navigate' ? 'no-store'")
       && indexHtml.text.includes('<meta name="color-scheme" content="light">'));
@@ -356,9 +357,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && indexHtml.text.includes('window.__homeflowStylesReady = new Promise')
       && indexHtml.text.includes('rel="preload" href="/app.js?v=' + health.json.version + '" as="script"')
       && indexHtml.text.includes('<script defer src="/app.js?v=' + health.json.version + '"></script>')
-      && appJs.text.includes('Promise.all([')
-      && appJs.text.includes('650 - (performance.now() - startedAt)')
+      && appJs.text.includes('requestAnimationFrame(() => requestAnimationFrame(() => {')
+      && !appJs.text.includes('650 - (performance.now()')
+      && !indexHtml.text.includes('setTimeout(resolve, 3000)')
+      && appJs.text.includes('function suppressBootAnimation()')
       && appJs.text.includes("el.style.animation = 'none'")
+      && appJs.text.includes("document.getElementById('homeflow-loader') ? '#ffffff'")
+      && swText180.includes("cache.put('/', res.clone())")
+      && swText180.includes("cache.put('/index.html', res.clone())")
       && !appJs.text.includes('.then((reg) => reg.update())'));
     const sw = await req('/sw.js');
     check('service worker servi', sw.status === 200 && sw.text.includes("addEventListener('push'"));
