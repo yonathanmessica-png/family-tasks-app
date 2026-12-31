@@ -312,19 +312,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('manifest servi', manifest.status === 200 && manifest.json.display === 'standalone' && manifest.json.icons.length >= 2);
     check('manifest : marque HomeFlow', manifest.json.name === 'HomeFlow' && manifest.json.short_name === 'HomeFlow');
     const indexHtml = await req('/');
-    check('ouverture : UN seul écran blanc HomeFlow (Android/icone), la page web n\'en ajoute pas un deuxième, puis Tâches',
+    check('ouverture : loader blanc inline HomeFlow, toit rouge/jaune/vert animé en décalé, puis Tâches sans blanc vide',
       manifest.json.background_color === '#ffffff' && manifest.json.theme_color === '#ffffff'
       && indexHtml.text.includes('<meta name="theme-color" content="#ffffff">')
       && indexHtml.text.includes('html,body{background:#fff')
+      && indexHtml.text.includes('id="homeflow-loader"')
+      && indexHtml.text.indexOf('id="homeflow-loader"') < indexHtml.text.indexOf('id="app"')
+      && indexHtml.text.includes('class="hf-loader-name">HomeFlow</div>')
+      && indexHtml.text.includes('hf-roof hf-roof-red') && indexHtml.text.includes('stroke="#ff0000"')
+      && indexHtml.text.includes('hf-roof hf-roof-yellow') && indexHtml.text.includes('stroke="#ffe600"')
+      && indexHtml.text.includes('hf-roof hf-roof-green') && indexHtml.text.includes('stroke="#00e65a"')
+      && indexHtml.text.includes('@keyframes hf-roof-bounce')
+      && indexHtml.text.includes('animation-delay:.12s') && indexHtml.text.includes('animation-delay:.24s')
+      && indexHtml.text.includes('max-width:82vw')
       && !indexHtml.text.includes('id="homeflow-splash"')
-      && !indexHtml.text.includes('homeflow-splash-title')
-      && !appJs.text.includes('homeflow-splash')
       && appJs.text.includes('function firstScreenReady()')
+      && appJs.text.includes("document.getElementById('homeflow-loader')")
+      && appJs.text.includes('window.__homeflowStylesReady')
+      && appJs.text.includes('loader.remove()')
       && (appJs.text.match(/firstScreenReady\(\);/g) || []).length === 3);
     check('manifest à URL canonique stable (chaîne de mise à jour WebAPK intacte) + icônes v9', indexHtml.text.includes('<link rel="manifest" href="/manifest.webmanifest">') && manifest.json.id === '/' && manifest.json.icons.every((i) => i.src.includes('v=9')));
     const swText180 = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
     check('ouverture sans écran noir : coquille cache-first + color-scheme light',
-      swText180.includes('homeflow-v116') && swText180.includes('stale-while-revalidate')
+      swText180.includes('homeflow-v117') && swText180.includes('stale-while-revalidate')
       && swText180.includes("cache.match(e.request")
       && !swText180.includes("e.request.mode === 'navigate' ? 'no-store'")
       && indexHtml.text.includes('<meta name="color-scheme" content="light">'));
@@ -337,10 +347,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes('restoreSnapshot();\nloadAll();')
       && appJs.text.includes('saveSnapshot();')
       && appJs.text.includes('clearSnapshot();'));
-    check('ouverture puis Tâches seulement : CSS dans le head (pas de blanc vide ni d\'écran sans style), app.js defer+preload, aucun reg.update forcé, pas de fondu',
-      indexHtml.text.slice(0, indexHtml.text.indexOf('</head>')).includes('rel="stylesheet" id="homeflow-styles" href="/styles.css?v=' + health.json.version + '"')
+    check('ouverture puis Tâches seulement : loader inline avant CSS externe non bloquant, retrait après CSS + premier écran, app.js defer+preload, aucun reg.update forcé, pas de fondu',
+      indexHtml.text.includes('rel="preload" id="homeflow-styles" href="/styles.css?v=' + health.json.version + '" as="style"')
+      && indexHtml.text.includes("this.rel='stylesheet';window.__homeflowStylesResolve()")
+      && indexHtml.text.includes('window.__homeflowStylesReady = new Promise')
       && indexHtml.text.includes('rel="preload" href="/app.js?v=' + health.json.version + '" as="script"')
       && indexHtml.text.includes('<script defer src="/app.js?v=' + health.json.version + '"></script>')
+      && appJs.text.includes('Promise.all([')
+      && appJs.text.includes('650 - (performance.now() - startedAt)')
       && appJs.text.includes("el.style.animation = 'none'")
       && !appJs.text.includes('.then((reg) => reg.update())'));
     const sw = await req('/sw.js');

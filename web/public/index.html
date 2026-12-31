@@ -15,21 +15,64 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="HomeFlow">
 <style>
-  /* Ouverture (יונתן 2026-12-31, vidéo à l'appui) : UN seul écran
-     blanc HomeFlow + logo, puis Tâches. Cet écran-là est celui
-     d'Android 12+ (obligatoire, fond blanc + icône, impossible à
-     supprimer) ou celui de l'icône installée. La page web n'ajoute
-     donc PLUS son propre écran HomeFlow : avant, il y en avait trois
-     (système Android, splash APK/TWA, splash web) qui se fondaient
-     l'un dans l'autre. Ici : fond blanc uni dès la première image,
-     puis directement Tâches (dernier état connu, instantané). */
+  /* Ouverture (יונתן 2026-12-31, vidéos à l'appui) : après l'écran
+     système Android, UN loader blanc HomeFlow dont les trois barres
+     du toit montent et descendent, puis Tâches directement. Le loader
+     est inline dans le HTML : il se peint avant le CSS externe, le JS
+     et les données, donc plus jamais d'écran blanc vide entre les
+     deux. Le CSS externe charge en parallèle derrière lui et le
+     loader ne part que quand le premier écran est prêt ET stylé. */
   html,body{background:#fff;color-scheme:light;margin:0}
+  #homeflow-loader{position:fixed;inset:0;z-index:9999;background:#fff;
+    display:grid;place-items:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  #homeflow-loader .hf-loader-box{text-align:center;padding:24px;max-width:82vw}
+  #homeflow-loader .hf-loader-name{font-size:clamp(34px,10vw,52px);line-height:1.05;
+    font-weight:800;letter-spacing:-.035em;color:#101828;white-space:nowrap}
+  #homeflow-loader svg{display:block;width:min(190px,52vw);height:auto;margin:22px auto 0;overflow:visible}
+  #homeflow-loader .hf-roof{transform-box:fill-box;transform-origin:center;
+    animation:hf-roof-bounce .9s ease-in-out infinite}
+  #homeflow-loader .hf-roof-yellow{animation-delay:.12s}
+  #homeflow-loader .hf-roof-green{animation-delay:.24s}
+  @keyframes hf-roof-bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-11px)}}
+  #homeflow-loader .hf-loader-slow{display:none;margin-top:26px;color:#5f7a92;
+    font-size:15px;font-weight:600;line-height:1.45}
+  #homeflow-loader.hf-loader-waiting .hf-loader-slow{display:block}
+  #homeflow-loader button{margin-top:12px;border:0;border-radius:12px;padding:12px 20px;
+    background:#0176d3;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+  @media (prefers-reduced-motion:reduce){#homeflow-loader .hf-roof{animation:none}}
 </style>
-<link rel="stylesheet" id="homeflow-styles" href="/styles.css?v=2026-12-31-185">
-<link rel="preload" href="/app.js?v=2026-12-31-185" as="script">
+<script>
+  window.__homeflowLoaderStartedAt = performance.now();
+  window.__homeflowStylesReady = new Promise(function (resolve) {
+    window.__homeflowStylesResolve = resolve;
+    setTimeout(resolve, 3000);
+  });
+  setTimeout(function () {
+    var loader = document.getElementById('homeflow-loader');
+    if (loader) loader.classList.add('hf-loader-waiting');
+  }, 20000);
+</script>
+<link rel="preload" id="homeflow-styles" href="/styles.css?v=2026-12-31-186" as="style"
+  onload="this.onload=null;this.rel='stylesheet';window.__homeflowStylesResolve()"
+  onerror="this.onerror=null;window.__homeflowStylesResolve()">
+<noscript><link rel="stylesheet" href="/styles.css?v=2026-12-31-186"></noscript>
+<link rel="preload" href="/app.js?v=2026-12-31-186" as="script">
 </head>
 <body>
+<div id="homeflow-loader" role="status" aria-label="HomeFlow">
+  <div class="hf-loader-box">
+    <div class="hf-loader-name">HomeFlow</div>
+    <svg viewBox="0 0 220 150" aria-hidden="true" focusable="false">
+      <path class="hf-roof hf-roof-red" d="M22 58 L110 14 L198 58" fill="none" stroke="#ff0000" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="hf-roof hf-roof-yellow" d="M22 96 L110 52 L198 96" fill="none" stroke="#ffe600" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="hf-roof hf-roof-green" d="M22 134 L110 90 L198 134" fill="none" stroke="#00e65a" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="hf-loader-slow">Ça prend plus de temps que prévu.<br>
+      <button type="button" onclick="location.reload()">Recharger</button>
+    </div>
+  </div>
+</div>
 <div id="app"></div>
-<script defer src="/app.js?v=2026-12-31-185"></script>
+<script defer src="/app.js?v=2026-12-31-186"></script>
 </body>
 </html>

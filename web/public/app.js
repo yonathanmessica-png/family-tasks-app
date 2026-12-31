@@ -1,18 +1,26 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-31-185';
+const APP_VERSION = '2026-12-31-186';
 const $app = document.getElementById('app');
-/* Ouverture (יונתן 2026-12-31) : un seul écran blanc HomeFlow +
-   logo (celui d'Android / de l'icône installée, obligatoire),
-   puis Tâches directement. La page web n'affiche plus son propre
-   écran HomeFlow, sinon l'ouverture en montrait trois de suite.
-   Au premier vrai écran : pas de fondu, réglages visuels appliqués. */
+/* Ouverture (יונתן 2026-12-31) : écran système Android, puis loader
+   blanc inline HomeFlow avec le toit animé, puis Tâches directement.
+   Le loader couvre le chargement CSS/JS/données : plus d'écran blanc
+   vide. Il ne part, sans fondu, que lorsque le premier écran est
+   rendu, le CSS externe appliqué, et une courte animation visible. */
 let firstScreenDone = false;
 function firstScreenReady() {
   if (firstScreenDone) return;
   firstScreenDone = true;
   document.querySelectorAll('main>*').forEach((el) => { el.style.animation = 'none'; });
   applyVisualSettings(me?.visual || VISUAL_DEFAULTS);
+  const loader = document.getElementById('homeflow-loader');
+  if (!loader) return;
+  const startedAt = Number(window.__homeflowLoaderStartedAt || 0);
+  const minimumMs = Math.max(0, 650 - (performance.now() - startedAt));
+  Promise.all([
+    Promise.resolve(window.__homeflowStylesReady),
+    new Promise((resolve) => setTimeout(resolve, minimumMs)),
+  ]).then(() => requestAnimationFrame(() => loader.remove()));
 }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Titre mixte FR/HE : isoler les mots hébreux (<bdi>) seulement dans un
@@ -507,7 +515,7 @@ function restoreSnapshot() {
     applyVisualSettings(me.visual);
     setLang(me.language || lang);
     snapshotShown = true;
-    render(); // masque le splash tout de suite, données fraîches ensuite
+    render(); // premier écran prêt derrière le loader, données fraîches ensuite
     return true;
   } catch (_) { return false; }
 }
