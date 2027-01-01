@@ -338,7 +338,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('manifest à URL canonique stable (chaîne de mise à jour WebAPK intacte) + icônes v9', indexHtml.text.includes('<link rel="manifest" href="/manifest.webmanifest">') && manifest.json.id === '/' && manifest.json.icons.every((i) => i.src.includes('v=9')));
     const swText180 = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
     check('ouverture sans écran noir : coquille cache-first + color-scheme light',
-      swText180.includes('homeflow-v121') && swText180.includes('stale-while-revalidate')
+      swText180.includes('homeflow-v122') && swText180.includes('stale-while-revalidate')
       && swText180.includes("cache.match(e.request")
       && !swText180.includes("e.request.mode === 'navigate' ? 'no-store'")
       && indexHtml.text.includes('<meta name="color-scheme" content="light">'));
@@ -1338,6 +1338,48 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         JSON.stringify([autoDone.json, autoAgain.json]));
       const autoDenied = await req('/api/automation/tasks/complete', { method: 'POST', body: autoBody });
       check('automation completion : cle requise', autoDenied.status === 401);
+    }
+    {
+      const autoHeaders = { 'x-homeflow-automation-key': 'test-automation-key' };
+      const dictatedDue = Date.now() + 2 * 86400000;
+      const dictatedBody = {
+        titleFr: 'Match de basket Hapoel Tel Aviv - Ironi Ramat Gan - billets a confirmer',
+        titleHe: 'משחק כדורסל הפועל תל אביב נגד עירוני רמת גן — הכרטיסים עדיין לא מאושרים',
+        dueAt: dictatedDue, assignees: ['ella'], reminderSpecs: ['h3', 'exact'],
+        sourceKey: 'test-dictated-basket-2027-01-03',
+      };
+      const before = await req('/api/automation/tasks?sourceKey=' + encodeURIComponent(dictatedBody.sourceKey),
+        { headers: autoHeaders });
+      const created = await req('/api/automation/tasks',
+        { method: 'POST', headers: autoHeaders, body: dictatedBody });
+      const duplicate = await req('/api/automation/tasks',
+        { method: 'POST', headers: autoHeaders, body: dictatedBody });
+      const readBack = await req('/api/automation/tasks?sourceKey=' + encodeURIComponent(dictatedBody.sourceKey),
+        { headers: autoHeaders });
+      const denied = await req('/api/automation/tasks?sourceKey=' + encodeURIComponent(dictatedBody.sourceKey));
+      check('automation tache dictee : creation idempotente, relecture live, cle requise',
+        before.status === 200 && before.json.tasks.length === 0
+        && created.status === 201 && created.json.status === 'created' && created.json.pushed === 0
+        && duplicate.status === 200 && duplicate.json.status === 'duplicate'
+        && duplicate.json.task.id === created.json.task.id
+        && readBack.status === 200 && readBack.json.tasks.length === 1
+        && readBack.json.tasks[0].id === created.json.task.id
+        && denied.status === 401,
+        JSON.stringify([before.json, created.json, duplicate.json, readBack.json]));
+      check('automation tache dictee : destinataire exact, rappels 3h avant + heure meme, aucun envoi immediat',
+        created.json.task.assignees.length === 1
+        && created.json.task.assignees[0].nameFr === 'Ella'
+        && created.json.task.reminderSpecs.join(',') === 'h3,exact'
+        && created.json.task.reminders.map((r) => r.kind + '@' + r.at).join(',')
+          === 'h3@' + (dictatedDue - 3 * 3600000) + ',exact@' + dictatedDue
+        && created.json.task.reminders.every((r) => r.sent === false && r.attempts === 0)
+        && created.json.task.titleFr.includes('billets a confirmer')
+        && created.json.task.titleHe.includes('הכרטיסים עדיין לא מאושרים'),
+        JSON.stringify(created.json.task));
+      check('app.js : rappel 3h avant FR/HE affiche et selectionnable',
+        appJs.text.includes("reminderH3: '3h avant'")
+        && appJs.text.includes("reminderH3: '3 שעות לפני'")
+        && appJs.text.includes("['h3', 'checkH3']"));
     }
     check('app.js : bouton je m’en occupe + calendrier, sans dictée vocale',
       (appJs.text.match(/claimBtn:/g) || []).length === 2

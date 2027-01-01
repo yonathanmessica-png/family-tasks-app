@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2026-12-31-190';
+const APP_VERSION = '2027-01-01-191';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -1776,11 +1776,11 @@ function sortShopping(items) {
    type de rappel ; le serveur recalcule l'instant exact. */
 const FAMILY_TZ = 'Asia/Jerusalem';
 /* Rappels anticipés flexibles : à l'heure même, 10/15/20/30 min avant,
-   1 h avant, veille 20 h, matin 7 h. Multi-sélection possible.
+   1 h / 3 h avant, veille 20 h, matin 7 h. Multi-sélection possible.
    Aucune notification n'est envoyée à la création de la tâche :
    seuls ces rappels (et test / tâche faite) partent. */
-const REMINDER_KINDS = ['exact', 'm10', 'm15', 'm20', 'm30', 'heure', 'd2', 'veille', 'matin'];
-const REMINDER_OFFSET_MIN = { exact: 0, m10: 10, m15: 15, m20: 20, m30: 30, heure: 60 };
+const REMINDER_KINDS = ['exact', 'm10', 'm15', 'm20', 'm30', 'heure', 'h3', 'd2', 'veille', 'matin'];
+const REMINDER_OFFSET_MIN = { exact: 0, m10: 10, m15: 15, m20: 20, m30: 30, heure: 60, h3: 180 };
 const tzFmt = new Intl.DateTimeFormat('en-CA', {
   timeZone: FAMILY_TZ, year: 'numeric', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
@@ -2280,6 +2280,63 @@ function findExamChild(users, child) {
   return (users || []).find((u) => isExamChild(u) && (
     names.includes(normName(u.username)) || names.includes(normName(u.name))
     || names.includes(normName(u.nameFr)) || names.includes(u.nameHe) || names.includes(u.name))) || null;
+}
+
+
+/* Tâches dictées par יונתן via Muse : création/lecture automatisée
+   protégée par la même clé privée que l'import école. Idempotent par
+   sourceKey, et aussi par échéance + destinataires exacts + titre
+   FR/HE, pour ne jamais créer deux fois la même tâche dictée.
+   Aucune notification à la création : seuls les rappels choisis
+   partiront, aux destinataires exacts de la tâche. */
+function automationTaskUser(users, key) {
+  const aliases = {
+    yonathan: [['yonathan','yonatan','jonathan','papa'], ['יונתן','אבא']],
+    deborah: [['deborah','maman'], ['דבורה','אמא']],
+    yair: [['yair'], ['יאיר']],
+    ella: [['ella'], ['אלה']],
+    liroy: [['liroy','leroy'], ['לירוי']],
+  }[normName(key)];
+  if (!aliases) return null;
+  return (users || []).find((u) => isNamedUser(u, aliases[0], aliases[1])) || null;
+}
+function automationTaskSummary(task) {
+  const assignees = (task.assigneeIds || []).map((id) => {
+    const u = db.users.find((x) => x.id === id);
+    return {
+      nameFr: u?.nameFr || knownNames(u)?.fr || u?.name || null,
+      nameHe: u?.nameHe || knownNames(u)?.he || u?.name || null,
+      pushDevices: db.pushSubs.filter((sub) => sub.userId === id).length,
+    };
+  });
+  return {
+    id: task.id,
+    titleFr: task.titles?.fr || task.title,
+    titleHe: task.titles?.he || task.title,
+    dueAt: task.dueAt,
+    dueAtIso: new Date(task.dueAt).toISOString(),
+    assignees,
+    reminderSpecs: task.reminderSpecs || [],
+    reminders: (task.reminders || []).map((r) => ({
+      kind: r.kind, at: r.at, atIso: new Date(r.at).toISOString(),
+      sent: !!r.sent, attempts: r.attempts || 0,
+      occurrenceDueAt: r.occurrenceDueAt || task.dueAt,
+    })).sort((a, b) => a.at - b.at),
+    done: !!task.done,
+    recurrence: task.recurrence || null,
+    sourceKey: task.sourceKey || task.seedKey || null,
+    createdAt: task.createdAt || null,
+  };
+}
+function automationTaskMeta() {
+  return {
+    version: APP_VERSION,
+    users: db.users.length,
+    sessions: db.sessions.length,
+    pushSubscriptions: db.pushSubs.length,
+    storage: store.kind,
+    persistent: store.persistent,
+  };
 }
 
 /* Seed ponctuel approuvé par יונתן le 2026-12-26 : tâches + contrôles
@@ -3476,6 +3533,75 @@ async function api(req, res, url) {
     return sendJson(res, 200, { ok: true, created, skipped, rejected });
   }
 
+
+
+  /* Création/lecture idempotente d'une tâche dictée par יונתן via
+     Muse. Clé automation requise. POST crée seulement si la même
+     tâche (sourceKey, ou échéance + destinataires exacts + titre
+     FR/HE) n'existe pas déjà ; GET relit l'enregistrement live.
+     Aucune notification immédiate : pushed vaut toujours 0 ici. */
+  if (p === '/api/automation/tasks' && (method === 'GET' || method === 'POST')) {
+    if (!automationAuthorized(req)) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+    if (method === 'GET') {
+      const sourceKey = String(url.searchParams.get('sourceKey') || '').trim();
+      const dueAt = Number(url.searchParams.get('dueAt'));
+      const titleFr = String(url.searchParams.get('titleFr') || '').trim();
+      const titleHe = String(url.searchParams.get('titleHe') || '').trim();
+      if (!sourceKey && !(Number.isFinite(dueAt) && (titleFr || titleHe))) {
+        return sendJson(res, 400, { ok: false, error: 'invalid' });
+      }
+      const tasks = db.tasks.filter((task) => sourceKey
+        ? (task.sourceKey === sourceKey || task.seedKey === sourceKey)
+        : (task.dueAt === dueAt
+          && ((titleFr && (task.title === titleFr || task.titles?.fr === titleFr))
+            || (titleHe && task.titles?.he === titleHe))));
+      return sendJson(res, 200, { ok: true, tasks: tasks.map(automationTaskSummary), meta: automationTaskMeta() });
+    }
+    const titleFr = String(body.titleFr || '').trim().slice(0, 300);
+    const titleHe = String(body.titleHe || '').trim().slice(0, 300);
+    const dueAt = Number(body.dueAt);
+    const sourceKey = String(body.sourceKey || '').trim().slice(0, 200);
+    const assigneeKeys = Array.isArray(body.assignees)
+      ? [...new Set(body.assignees.map((v) => normName(v)).filter(Boolean))] : [];
+    const assignees = assigneeKeys.map((key) => automationTaskUser(db.users, key));
+    const reminderSpecs = normalizeReminderSpecs(body.reminderSpecs);
+    const creator = automationTaskUser(db.users, 'yonathan')
+      || db.users.find((u) => isAdmin(u));
+    if (!titleFr || !titleHe || !sourceKey || !Number.isFinite(dueAt) || dueAt <= Date.now()
+        || !assigneeKeys.length || assignees.some((u) => !u)
+        || new Set(assignees.map((u) => u.id)).size !== assignees.length
+        || !reminderSpecs.length || !creator) {
+      return sendJson(res, 400, { ok: false, error: 'invalid' });
+    }
+    const assigneeIds = assignees.map((u) => u.id);
+    const sameAssignees = (task) => {
+      const ids = [...new Set(task.assigneeIds || [])];
+      return ids.length === assigneeIds.length && assigneeIds.every((id) => ids.includes(id));
+    };
+    const existing = db.tasks.find((task) => task.sourceKey === sourceKey || task.seedKey === sourceKey)
+      || db.tasks.find((task) => task.dueAt === dueAt && sameAssignees(task)
+        && (task.title === titleFr || task.titles?.fr === titleFr || task.titles?.he === titleHe));
+    if (existing) {
+      return sendJson(res, 200, { ok: true, status: 'duplicate', pushed: 0,
+        task: automationTaskSummary(existing), meta: automationTaskMeta() });
+    }
+    const task = {
+      id: uid(), title: titleFr, titleLang: 'fr',
+      titles: { fr: titleFr, he: titleHe },
+      translationPending: [], translationStatus: { fr: 'ok', he: 'ok' },
+      manualTitles: { fr: true, he: true },
+      dueAt, startAt: dueAt, recurrence: null,
+      reminderSpecs, reminders: buildReminders(reminderSpecs, dueAt),
+      notificationOnly: false,
+      done: false, doneBy: null, claim: null,
+      assigneeIds, createdBy: creator.id, createdAt: Date.now(),
+      source: 'yonathan-dictated-automation', sourceKey, seedKey: sourceKey,
+    };
+    db.tasks.push(task);
+    await saveDb();
+    return sendJson(res, 201, { ok: true, status: 'created', pushed: 0,
+      task: automationTaskSummary(task), meta: automationTaskMeta() });
+  }
 
   /* Completion ponctuelle demandee par un admin via Muse (ex. Ella a
      recupere Liroy aujourd'hui) : cle automation requise, occurrence

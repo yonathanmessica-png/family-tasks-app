@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2026-12-31-190';
+const APP_VERSION = '2027-01-01-191';
 const $app = document.getElementById('app');
 /* Ouverture (יונתן 2026-12-31) : l'animation est un petit loader
    simple, blanc, HomeFlow + toit qui monte/descend. Le point dur
@@ -142,7 +142,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     today: 'Aujourd’hui', tomorrow: 'Demain', overdue: 'En retard', secLater: 'Plus tard', secPastDone: 'Passées et faites', secExamPastDone: 'Passés et faits', tapToChoose: 'Appuie pour changer',
     secWhat: 'La tâche', secWho: 'Pour qui ?', secWhen: 'Quand, et à quel rythme ?', secReminders: 'Les rappels',
     reminderExact: 'À l’heure même', reminderM10: '10 min avant', reminderM15: '15 min avant',
-    reminderM20: '20 min avant', reminderM30: '30 min avant', reminderHeure: '1h avant',
+    reminderM20: '20 min avant', reminderM30: '30 min avant', reminderHeure: '1h avant', reminderH3: '3h avant',
     reminderD2: '2 jours avant 20h', reminderVeille: '1 jour avant 20h', reminderMatin: 'Matin 7h',
     tasksTitle: 'Les tâches', todoCount: '{n} à faire', filterAll: 'Tout', filterShowing: 'Affiché : {name} · {n} tâches', filterShowingExams: 'Affiché : {name} · {n} contrôles', filterShowAll: '✕ Tout afficher', filterLabel: 'Filtrer par personne',
     emptyTitle: 'Tout est fait, bravo !',
@@ -155,7 +155,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     forWho: 'Pour qui ?', allFamily: 'Toute la famille', when: 'Quand ?',
     remindersLabel: 'Rappels',
     checkExact: 'À l’heure même', checkM10: '10 min avant', checkM15: '15 min avant',
-    checkM20: '20 min avant', checkM30: '30 min avant', checkHeure: '1 heure avant',
+    checkM20: '20 min avant', checkM30: '30 min avant', checkHeure: '1 heure avant', checkH3: '3 heures avant',
     checkD2: '2 jours avant 20h', checkVeille: '1 jour avant 20h', checkMatin: 'Matin 7h',
     recurrenceLabel: 'Répétition', recurrenceNone: 'Une seule fois', recurrenceDaily: 'Tous les jours',
     recurrenceWeekly: 'Chaque semaine', recurrenceMonthly: 'Chaque mois', recurrenceYearly: 'Chaque année',
@@ -324,7 +324,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     today: 'היום', tomorrow: 'מחר', overdue: 'באיחור', secLater: 'בהמשך', secPastDone: 'עברו ובוצעו', secExamPastDone: 'עברו ובוצעו', tapToChoose: 'לחץ כדי לשנות',
     secWhat: 'המשימה', secWho: 'עבור מי?', secWhen: 'מתי, ובאיזה קצב?', secReminders: 'התזכורות',
     reminderExact: 'בדיוק בזמן', reminderM10: '10 דקות לפני', reminderM15: '15 דקות לפני',
-    reminderM20: '20 דקות לפני', reminderM30: '30 דקות לפני', reminderHeure: 'שעה לפני',
+    reminderM20: '20 דקות לפני', reminderM30: '30 דקות לפני', reminderHeure: 'שעה לפני', reminderH3: '3 שעות לפני',
     reminderD2: 'יומיים לפני 20:00', reminderVeille: 'יום לפני 20:00', reminderMatin: 'בבוקר 7:00',
     tasksTitle: 'המשימות', todoCount: '{n} לביצוע', filterAll: 'הכל', filterShowing: 'מציג: {name} · {n} משימות', filterShowingExams: 'מציג: {name} · {n} מבחנים', filterShowAll: '✕ הצג הכל', filterLabel: 'סנן לפי אדם',
     emptyTitle: 'הכול בוצע, כל הכבוד!',
@@ -337,7 +337,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     forWho: 'עבור מי?', allFamily: 'כל המשפחה', when: 'מתי?',
     remindersLabel: 'תזכורות',
     checkExact: 'בדיוק בזמן', checkM10: '10 דקות לפני', checkM15: '15 דקות לפני',
-    checkM20: '20 דקות לפני', checkM30: '30 דקות לפני', checkHeure: 'שעה לפני',
+    checkM20: '20 דקות לפני', checkM30: '30 דקות לפני', checkHeure: 'שעה לפני', checkH3: '3 שעות לפני',
     checkD2: 'יומיים לפני 20:00', checkVeille: 'יום לפני 20:00', checkMatin: 'בבוקר 7:00',
     recurrenceLabel: 'חזרה', recurrenceNone: 'פעם אחת בלבד', recurrenceDaily: 'כל יום',
     recurrenceWeekly: 'כל שבוע', recurrenceMonthly: 'כל חודש', recurrenceYearly: 'כל שנה',
@@ -1307,7 +1307,7 @@ function dayLabel(ts) {
 }
 const REMINDER_LABEL_KEYS = {
   exact: 'reminderExact', m10: 'reminderM10', m15: 'reminderM15', m20: 'reminderM20',
-  m30: 'reminderM30', heure: 'reminderHeure', d2: 'reminderD2', veille: 'reminderVeille', matin: 'reminderMatin',
+  m30: 'reminderM30', heure: 'reminderHeure', h3: 'reminderH3', d2: 'reminderD2', veille: 'reminderVeille', matin: 'reminderMatin',
 };
 const reminderLabel = (kind) => t(REMINDER_LABEL_KEYS[kind] || 'reminderExact');
 function recurrenceLabel(task) {
@@ -2854,7 +2854,7 @@ function renderAdd() {
       <label>${t('remindersLabel')}</label>
       <div class="chips" id="reminder-chips">
         ${[['exact', 'checkExact'], ['m10', 'checkM10'], ['m15', 'checkM15'], ['m20', 'checkM20'],
-           ['m30', 'checkM30'], ['heure', 'checkHeure'], ['d2', 'checkD2'], ['veille', 'checkVeille'], ['matin', 'checkMatin']]
+           ['m30', 'checkM30'], ['heure', 'checkHeure'], ['h3', 'checkH3'], ['d2', 'checkD2'], ['veille', 'checkVeille'], ['matin', 'checkMatin']]
           .map(([kind, key]) => `<button type="button" class="chip ${(editing ? (editing.reminderSpecs || []) : ['m15']).includes(kind) ? 'on' : ''}" data-reminder="${kind}">${t(key)}</button>`).join('')}
       </div>
     </div>
