@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2027-01-01-194';
+const APP_VERSION = '2027-01-01-195';
 const $app = document.getElementById('app');
 /* Ouverture (יונתן 2026-12-31) : l'animation est un petit loader
    simple, blanc, HomeFlow + toit qui monte/descend. Le point dur
@@ -89,7 +89,16 @@ const STR = {
     installIosNote: 'Sur iPhone, les notifications ne marchent que depuis l’icône ajoutée à l’écran d’accueil (iOS 16.4 ou plus récent).',
     installTitle: 'Installer sur le téléphone', installApp: 'Installer l’appli',
     installAndroidNote: 'Sur Android : menu <b>⋮</b> de Chrome → <b>« Installer l’application »</b> ou « Ajouter à l’écran d’accueil ». Ensuite ouvre l’appli depuis son icône et active les notifications dans l’onglet Paramètres.',
-    admin: '★ Admin', normal: 'Normal', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille', tabProfile: 'Paramètres', profileTitle: 'Paramètres', photoAdd: 'Ajouter une photo', photoChange: 'Changer la photo', photoRemove: 'Retirer la photo', photoSaved: 'Photo de profil enregistrée.', photoRemoved: 'Photo retirée.', photoError: 'Impossible de lire cette image.', tabCalendar: 'Calendrier', calendarTitle: 'Calendrier',
+    admin: '★ Admin', superAdmin: '★ Super admin', normal: 'Normal',
+    superAdminTitle: 'Super admin', superNotifHealth: 'Santé des notifications', superBirthdays: 'Anniversaires', superBackup: 'Sauvegarde famille',
+    superNotifNote: 'Dernier envoi accepté par le service de notifications. Cela ne prouve pas que le téléphone l’a bien reçu et affiché.',
+    superLastAccepted: 'Dernier envoi accepté : {when}', superLastNone: 'Dernier envoi accepté : —', superTest: 'Tester', superTestSent: 'Test envoyé à {name}.', superTestNoDevice: '{name} n’a aucun appareil connecté.',
+    superBirthdayNote: 'Notification le jour même à 15:00, pour toute la famille.',
+    superBirthdayAdd: 'Ajouter un anniversaire', superBirthdayNameFr: 'Prénom en français', superBirthdayNameHe: 'Prénom en hébreu', superBirthdayDay: 'Jour', superBirthdayMonth: 'Mois',
+    superBirthdaySave: 'Enregistrer', superBirthdayAdded: 'Anniversaire ajouté.', superBirthdayUpdated: 'Anniversaire modifié.', superBirthdayDeleted: 'Anniversaire supprimé.',
+    superBirthdayConfirmDelete: 'Supprimer cet anniversaire ?', superBirthdayEdit: 'Modifier l’anniversaire',
+    superBackupNote: 'Tâches et calendrier, école, courses, anniversaires, contacts, lieux et adresses. Aucun mot de passe, aucune session, aucun abonnement notification.',
+    superBackupExport: 'Exporter la sauvegarde', superBackupDone: 'Sauvegarde exportée.', superLoading: 'Chargement…', tabTasks: 'Tâches', tabAdd: 'Ajouter', tabFamily: 'Famille', tabProfile: 'Paramètres', profileTitle: 'Paramètres', photoAdd: 'Ajouter une photo', photoChange: 'Changer la photo', photoRemove: 'Retirer la photo', photoSaved: 'Photo de profil enregistrée.', photoRemoved: 'Photo retirée.', photoError: 'Impossible de lire cette image.', tabCalendar: 'Calendrier', calendarTitle: 'Calendrier',
     tabShopping: 'Courses', shoppingTitle: 'Liste de courses', shopAdd: 'Ajouter à la liste', shopAddTitle: 'Ajouter un article',
     tabExams: 'École', examsTitle: 'École',
     tabLocation: 'Position', locationTitle: 'Position',
@@ -269,7 +278,16 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     installIosNote: 'באייפון, ההתראות עובדות רק מהסמל שנוסף למסך הבית (iOS 16.4 ומעלה).',
     installTitle: 'התקנה בטלפון', installApp: 'התקן את האפליקציה',
     installAndroidNote: 'באנדרואיד: תפריט <b>⋮</b> של Chrome ← <b>« התקן את האפליקציה »</b> או « הוסף למסך הבית ». אחר כך פתח את האפליקציה מהסמל שלה והפעל התראות בלשונית ההגדרות.',
-    admin: '★ מנהל', normal: 'רגיל', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה', tabProfile: 'הגדרות', profileTitle: 'הגדרות', photoAdd: 'הוסף תמונה', photoChange: 'החלף תמונה', photoRemove: 'הסר תמונה', photoSaved: 'תמונת הפרופיל נשמרה.', photoRemoved: 'התמונה הוסרה.', photoError: 'אי אפשר לקרוא את התמונה הזו.', tabCalendar: 'לוח שנה', calendarTitle: 'לוח שנה',
+    admin: '★ מנהל', superAdmin: '★ מנהל על', normal: 'רגיל',
+    superAdminTitle: 'מנהל על', superNotifHealth: 'מצב ההתראות', superBirthdays: 'ימי הולדת', superBackup: 'גיבוי משפחה',
+    superNotifNote: 'השליחה האחרונה שהתקבלה בשירות ההתראות. זה לא מוכיח שהטלפון קיבל והציג אותה.',
+    superLastAccepted: 'שליחה אחרונה שהתקבלה: {when}', superLastNone: 'שליחה אחרונה שהתקבלה: —', superTest: 'בדוק', superTestSent: 'הבדיקה נשלחה ל{name}.', superTestNoDevice: 'ל{name} אין מכשיר מחובר.',
+    superBirthdayNote: 'התראה באותו יום ב־15:00, לכל המשפחה.',
+    superBirthdayAdd: 'הוסף יום הולדת', superBirthdayNameFr: 'שם בצרפתית', superBirthdayNameHe: 'שם בעברית', superBirthdayDay: 'יום', superBirthdayMonth: 'חודש',
+    superBirthdaySave: 'שמור', superBirthdayAdded: 'יום ההולדת נוסף.', superBirthdayUpdated: 'יום ההולדת שונה.', superBirthdayDeleted: 'יום ההולדת נמחק.',
+    superBirthdayConfirmDelete: 'למחוק את יום ההולדת הזה?', superBirthdayEdit: 'עריכת יום הולדת',
+    superBackupNote: 'משימות ולוח שנה, בית ספר, קניות, ימי הולדת, אנשי קשר, מקומות וכתובות. בלי סיסמאות, בלי חיבורים ובלי מנויי התראות.',
+    superBackupExport: 'ייצוא הגיבוי', superBackupDone: 'הגיבוי יוצא.', superLoading: 'טוען…', tabTasks: 'משימות', tabAdd: 'הוסף', tabFamily: 'משפחה', tabProfile: 'הגדרות', profileTitle: 'הגדרות', photoAdd: 'הוסף תמונה', photoChange: 'החלף תמונה', photoRemove: 'הסר תמונה', photoSaved: 'תמונת הפרופיל נשמרה.', photoRemoved: 'התמונה הוסרה.', photoError: 'אי אפשר לקרוא את התמונה הזו.', tabCalendar: 'לוח שנה', calendarTitle: 'לוח שנה',
     tabShopping: 'קניות', shoppingTitle: 'רשימת קניות', shopAdd: 'הוסף לרשימה', shopAddTitle: 'הוספת פריט',
     tabExams: 'בית ספר', examsTitle: 'בית ספר',
     tabLocation: 'מיקום', locationTitle: 'מיקום',
@@ -502,6 +520,8 @@ let calWeekOffset = 0, calSelected = null, calWeekSelectedDay = null;
 let calView = 'week', calMonthOffset = 0, calSelectedDay = null;
 let authMode = 'login';
 let openMemberId = null; // Paramètres accordéon : un seul profil ouvert à la fois
+let openSuperAdminCard = null; // Super admin : une seule card ouverte à la fois
+let superAdminData = null, superAdminLoading = false, editingBirthday = null;
 let taskFilterUserId = null, examFilterUserId = null; // Filtre avatar 1 tap (validé 2026-12-27 21:09)
 let deferredInstall = null;
 
@@ -572,14 +592,15 @@ const userById = (id) => users.find((u) => u.id === id);
 /* Ordre famille explicite (sortOrder serveur) : Yonathan, Deborah, Yair, Ella. */
 const sortFamily = (list) => [...list].sort((a, b) =>
   ((a.sortOrder ?? 999) - (b.sortOrder ?? 999)) || String(a.name).localeCompare(String(b.name)));
-const isAdmin = () => me && me.role === 'admin';
+const isAdmin = () => !!me && (me.role === 'admin' || me.role === 'superadmin');
+const isSuperAdmin = () => !!me && me.role === 'superadmin';
 const isParent = () => { if (!me) return false; if (isAdmin()) return true;
   const names = [me.username, me.name, me.nameFr].map((n) => String(n || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
   return names.some((n) => ['yonathan','yonatan','jonathan','deborah','papa','maman'].includes(n)) || ['יונתן','דבורה','אבא','אמא'].includes(me.nameHe); };
 /* Localisation famille : tout le monde voit tout le monde (Papa, Maman, Yair, Ella). */
 const isLocationChildUser = (u) => isNamedUser(u, ['yair','ella'], ['יאיר','אלה']);
 const isLocationParentUser = (u) => !!u && !isLocationChildUser(u)
-  && (u.role === 'admin' || isNamedUser(u, ['yonathan','yonatan','jonathan','deborah','papa','maman'], ['יונתן','דבורה','אבא','אמא']));
+  && (u.role === 'admin' || u.role === 'superadmin' || isNamedUser(u, ['yonathan','yonatan','jonathan','deborah','papa','maman'], ['יונתן','דבורה','אבא','אמא']));
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
@@ -604,6 +625,8 @@ const ICONS = {
   gmap: '<img class="loc-app-icon" src="https://www.gstatic.com/images/branding/productlogos/maps_2025/v1/web-96dp/logo_maps_2025_color_2x_web_96dp.png" alt="" aria-hidden="true" loading="lazy" referrerpolicy="no-referrer">',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12.5 5 5 10-11"/></svg>',
   phone: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>',
+  cake: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21h16M5 21v-6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6M5 17c2 1.5 4-1.5 7 0s5-1.5 7 0M12 9V6M12 3.5h.01M8.5 10V7.5M15.5 10V7.5"/></svg>',
+  download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>',
   gmail: '<svg viewBox="0 0 48 36" aria-hidden="true"><path fill="#4285f4" d="M9 36V14.2L0 7.5V33c0 1.7 1.3 3 3 3z"/><path fill="#34a853" d="M39 36h6c1.7 0 3-1.3 3-3V7.5l-9 6.7z"/><path fill="#fbbc04" d="M39 14.2V7.6l4.5-3.4c2-1.5 4.5-.1 4.5 2.4v.9z"/><path fill="#ea4335" d="M9 14.2V7.6L24 18.8 39 7.6v6.6L24 25.4z"/><path fill="#c5221f" d="M0 7.5l9 6.7V7.6L4.5 4.2C2.5 2.7 0 4.1 0 6.6z"/></svg>',
 };
 const icon = (name) => ICONS[name] || '';
@@ -3089,7 +3112,7 @@ function renderAdd() {
 /* ---------------- Famille ---------------- */
 function memberControls(u) {
   if (!isAdmin()) {
-    return `<span class="badge ${u.role === 'admin' ? '' : 'normal'}">${u.role === 'admin' ? t('admin') : t('normal')}</span>
+    return `<span class="badge ${u.role === 'superadmin' ? 'superadmin' : u.role === 'admin' ? '' : 'normal'}">${u.role === 'superadmin' ? t('superAdmin') : u.role === 'admin' ? t('admin') : t('normal')}</span>
       <span class="badge normal">${u.language === 'he' ? 'עברית' : 'Français'}</span>`;
   }
   return `<div class="member-controls">
@@ -3111,11 +3134,13 @@ function memberControls(u) {
         <button data-member-gender="${u.id}:f" class="${genderOf(u) === 'f' ? 'on' : ''}">${t('genderFemale')}</button>
       </div></div>
     <div class="member-seg-row"><span class="member-seg-label">${esc(t('role'))}</span>
-      <div class="seg seg-wide" aria-label="${esc(t('role'))}">
+      ${u.role === 'superadmin'
+        ? `<span class="badge superadmin">${t('superAdmin')}</span>`
+        : `<div class="seg seg-wide" aria-label="${esc(t('role'))}">
         <button data-role="${u.id}:admin" class="${u.role === 'admin' ? 'on' : ''}">${t('admin')}</button>
         <button data-role="${u.id}:normal" class="${u.role === 'normal' ? 'on' : ''}">${t('normal')}</button>
       </div>
-      ${u.id !== me.id ? `<button class="iconbtn member-remove" data-remove="${u.id}" title="${esc(t('remove'))}" aria-label="${esc(t('remove'))}">${icon('trash')}</button>` : ''}
+      ${u.id !== me.id ? `<button class="iconbtn member-remove" data-remove="${u.id}" title="${esc(t('remove'))}" aria-label="${esc(t('remove'))}">${icon('trash')}</button>` : ''}`}
     </div>
   </div>`;
 }
@@ -3203,6 +3228,177 @@ function bindSelfSettings(el) {
   document.getElementById('push-btn')?.addEventListener('click', enablePush);
   document.getElementById('push-test')?.addEventListener('click', testPush);
 }
+/* Super admin (Yonathan uniquement, maquette validée 2027-01-01) :
+   trois cards collapse, une seule ouverte à la fois. Le serveur
+   refuse ces données/actions à Deborah et aux enfants. */
+function superAdminCardHtml(key, title, iconName, colorClass, bodyHtml) {
+  const open = openSuperAdminCard === key;
+  return `<div class="card super-card ${colorClass} ${open ? 'open' : 'closed'}">
+    <button type="button" class="super-card-toggle" data-super-card="${key}" aria-expanded="${open}">
+      <span class="super-card-icon" aria-hidden="true">${icon(iconName)}</span>
+      <span class="super-card-title">${esc(title)}</span>
+      <span class="member-chevron" aria-hidden="true">${open ? '⌃' : '⌄'}</span>
+    </button>
+    ${open ? `<div class="super-card-body">${bodyHtml}</div>` : ''}
+  </div>`;
+}
+function superBirthdayDateLabel(b) {
+  const d = new Date(Date.UTC(2027, b.month - 1, b.day));
+  return d.toLocaleDateString(locale(), { day: 'numeric', month: 'long', timeZone: 'UTC' });
+}
+function superAdminHtml() {
+  if (!isSuperAdmin()) return '';
+  const data = superAdminData;
+  const loading = `<p class="small-note">${esc(t('superLoading'))}</p>`;
+  const healthBody = !data ? loading : `
+    ${data.members.map((u) => {
+      const last = u.lastPush?.at && u.lastPush.status === 'sent'
+        ? t('superLastAccepted', { when: new Date(u.lastPush.at).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem' }) })
+        : t('superLastNone');
+      return `<div class="super-row">
+        ${avatar(u, false, true, false)}
+        <span class="grow"><span class="super-row-name">${esc(realDisplayName(u))}</span>
+        <span class="super-row-sub ${u.pushDevices > 0 ? 'ok' : 'warn'}">● ${esc(u.pushDevices > 0 ? t('diagDevices', { n: u.pushDevices }) : t('diagNoDevice'))}</span>
+        <span class="super-row-sub">${esc(last)}</span></span>
+        <button type="button" class="btn secondary small super-test-btn" data-super-test="${u.id}" ${u.pushDevices > 0 ? '' : 'disabled'}>${esc(t('superTest'))}</button>
+      </div>`;
+    }).join('')}
+    <p class="small-note super-note">${esc(t('superNotifNote'))}</p>`;
+  const birthdaysBody = !data ? loading : `
+    <p class="small-note super-note">${esc(t('superBirthdayNote'))}</p>
+    ${data.birthdays.map((b) => `<div class="super-row birthday-row">
+      <span class="super-birthday-dot" aria-hidden="true">🎂</span>
+      <span class="grow"><span class="super-row-name">${esc(lang === 'he' ? b.nameHe : b.nameFr)}</span>
+      <span class="super-row-sub">${esc(superBirthdayDateLabel(b))}</span></span>
+      <button type="button" class="iconbtn" data-birthday-edit="${b.id}" title="${esc(t('edit'))}" aria-label="${esc(t('edit'))}">${icon('pencil')}</button>
+      <button type="button" class="iconbtn member-remove" data-birthday-delete="${b.id}" title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}">${icon('trash')}</button>
+    </div>`).join('')}
+    <form id="birthday-form" class="birthday-form">
+      <h3>${esc(editingBirthday ? t('superBirthdayEdit') : t('superBirthdayAdd'))}</h3>
+      <div class="birthday-name-fields">
+        <label><span>${esc(t('superBirthdayNameFr'))}</span><input type="text" id="birthday-name-fr" dir="ltr" value="${esc(editingBirthday?.nameFr || '')}"></label>
+        <label><span>${esc(t('superBirthdayNameHe'))}</span><input type="text" id="birthday-name-he" dir="rtl" value="${esc(editingBirthday?.nameHe || '')}"></label>
+      </div>
+      <div class="birthday-date-fields">
+        <label><span>${esc(t('superBirthdayDay'))}</span><input type="number" id="birthday-day" min="1" max="31" inputmode="numeric" value="${esc(editingBirthday?.day || '')}"></label>
+        <label><span>${esc(t('superBirthdayMonth'))}</span><select id="birthday-month">
+          ${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${editingBirthday?.month === i + 1 ? 'selected' : ''}>${esc(new Date(Date.UTC(2027, i, 1)).toLocaleDateString(locale(), { month: 'long', timeZone: 'UTC' }))}</option>`).join('')}
+        </select></label>
+      </div>
+      <div class="birthday-form-actions">
+        ${editingBirthday ? `<button type="button" class="btn ghost" id="birthday-cancel">${esc(t('cancel'))}</button>` : ''}
+        <button type="submit" class="btn birthday-save">${esc(editingBirthday ? t('superBirthdaySave') : t('superBirthdayAdd'))}</button>
+      </div>
+    </form>`;
+  const backupBody = `
+    <p class="small-note super-note">${esc(t('superBackupNote'))}</p>
+    <button type="button" class="btn super-export-btn" id="super-export">${icon('download')}${esc(t('superBackupExport'))}</button>`;
+  return `<h3 class="shop-store-title super-admin-heading">${esc(t('superAdminTitle'))}</h3>
+    ${superAdminCardHtml('notifications', t('superNotifHealth'), 'bell', 'super-blue', healthBody)}
+    ${superAdminCardHtml('birthdays', t('superBirthdays'), 'cake', 'super-green', birthdaysBody)}
+    ${superAdminCardHtml('backup', t('superBackup'), 'download', 'super-violet', backupBody)}`;
+}
+async function loadSuperAdminData(force = false) {
+  if (!isSuperAdmin() || superAdminLoading || (superAdminData && !force)) return;
+  superAdminLoading = true;
+  try {
+    const [health, birthdays] = await Promise.all([
+      api('/api/superadmin/notifications'),
+      api('/api/superadmin/birthdays'),
+    ]);
+    superAdminData = { members: health.members || [], birthdays: birthdays.birthdays || [] };
+  } catch (err) {
+    setMsg('err', err.message);
+  } finally {
+    superAdminLoading = false;
+    if (tab === 'profil') renderFamily();
+  }
+}
+function bindSuperAdmin(el) {
+  if (!isSuperAdmin()) return;
+  el.querySelectorAll('[data-super-card]').forEach((b) => b.addEventListener('click', () => {
+    openSuperAdminCard = openSuperAdminCard === b.dataset.superCard ? null : b.dataset.superCard;
+    renderFamily();
+    if (openSuperAdminCard && openSuperAdminCard !== 'backup') loadSuperAdminData();
+  }));
+  el.querySelectorAll('[data-super-test]').forEach((b) => b.addEventListener('click', async () => {
+    const target = userById(b.dataset.superTest);
+    b.disabled = true;
+    try {
+      const data = await api('/api/superadmin/notifications/test', { method: 'POST', body: { userId: b.dataset.superTest } });
+      setMsg(data.sent > 0 ? 'ok' : 'err', data.sent > 0
+        ? t('superTestSent', { name: realDisplayName(target) })
+        : t('superTestNoDevice', { name: realDisplayName(target) }));
+      await loadSuperAdminData(true);
+    } catch (err) { setMsg('err', err.message); renderFamily(); }
+  }));
+  el.querySelectorAll('[data-birthday-edit]').forEach((b) => b.addEventListener('click', () => {
+    editingBirthday = (superAdminData?.birthdays || []).find((x) => x.id === b.dataset.birthdayEdit) || null;
+    openSuperAdminCard = 'birthdays';
+    renderFamily();
+    document.getElementById('birthday-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }));
+  el.querySelectorAll('[data-birthday-delete]').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm(t('superBirthdayConfirmDelete'))) return;
+    try {
+      await api('/api/superadmin/birthdays/' + b.dataset.birthdayDelete, { method: 'DELETE' });
+      if (editingBirthday?.id === b.dataset.birthdayDelete) editingBirthday = null;
+      await refresh();
+      await loadSuperAdminData(true);
+      setMsg('ok', t('superBirthdayDeleted'));
+      renderFamily();
+    } catch (err) { setMsg('err', err.message); renderFamily(); }
+  }));
+  document.getElementById('birthday-cancel')?.addEventListener('click', () => {
+    editingBirthday = null;
+    renderFamily();
+  });
+  document.getElementById('birthday-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = {
+      nameFr: document.getElementById('birthday-name-fr').value.trim(),
+      nameHe: document.getElementById('birthday-name-he').value.trim(),
+      day: Number(document.getElementById('birthday-day').value),
+      month: Number(document.getElementById('birthday-month').value),
+    };
+    try {
+      if (editingBirthday) await api('/api/superadmin/birthdays/' + editingBirthday.id, { method: 'PATCH', body });
+      else await api('/api/superadmin/birthdays', { method: 'POST', body });
+      const wasEditing = !!editingBirthday;
+      editingBirthday = null;
+      await refresh();
+      await loadSuperAdminData(true);
+      setMsg('ok', wasEditing ? t('superBirthdayUpdated') : t('superBirthdayAdded'));
+      renderFamily();
+    } catch (err) { setMsg('err', err.message); renderFamily(); }
+  });
+  document.getElementById('super-export')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/superadmin/export', {
+        credentials: 'same-origin',
+        headers: token ? { Authorization: 'Bearer ' + token } : {},
+      });
+      if (!res.ok) throw new Error(t('error') + ' (' + res.status + ')');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'homeflow-sauvegarde-famille.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setMsg('ok', t('superBackupDone'));
+    } catch (err) {
+      setMsg('err', err.message);
+    } finally {
+      btn.disabled = false;
+      renderFamily();
+    }
+  });
+}
 function renderProfile() {
   const el = document.getElementById('tab-content');
   el.innerHTML = `
@@ -3228,11 +3424,13 @@ function renderFamily() {
       <button type="button" class="member-summary" data-member-toggle="${u.id}" aria-expanded="${open}">
         ${avatar(u, false, true, true)}
         <span class="grow"><span class="name">${esc(realDisplayName(u))} ${u.id === me.id ? t('you') : ''}</span>
-        <span class="user" dir="ltr">@${esc(u.username)}</span></span>
+        <span class="user" dir="ltr">@${esc(u.username)}</span>
+        ${u.role === 'superadmin' ? `<span class="badge superadmin member-role-badge">${t('superAdmin')}</span>` : u.role === 'admin' ? `<span class="badge member-role-badge">${t('admin')}</span>` : ''}</span>
         <span class="member-chevron" aria-hidden="true">${open ? '⌃' : '⌄'}</span>
       </button>
       ${open ? `<div class="member-details"><div data-diag="${u.id}">${pushDiagHtml(u)}</div>${memberControls(u)}</div>` : ''}
     </div>`; }).join('')}
+    ${superAdminHtml()}
     ${selfSettingsHtml()}
     ${isAdmin() ? `
     <div class="card">
@@ -3253,7 +3451,7 @@ function renderFamily() {
     </div>` : `<div class="msg info">${t('onlyAdminsMembers')}</div>`}
     ${installHelpHtml()}
     <button class="btn ghost" id="logout">${t('logout', { name: displayName(me) })}</button>`;
-  bindEyes(); bindInstallBtn(); bindPhotoControls(el);
+  bindEyes(); bindInstallBtn(); bindPhotoControls(el); bindSuperAdmin(el);
   el.querySelectorAll('[data-member-toggle]').forEach((b) => b.addEventListener('click', () => {
     openMemberId = openMemberId === b.dataset.memberToggle ? null : b.dataset.memberToggle;
     renderFamily();

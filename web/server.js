@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2027-01-01-194';
+const APP_VERSION = '2027-01-01-195';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -85,6 +85,7 @@ async function loadDb() {
   seedMeitarWorkshops(db);
   seedLiamBirthday(db);
   seedSelectedBirthdays(db);
+  ensureSuperAdmin(db);
   seedYairGrades(db);
   fixSeededBidiTitles(db);
   fixMilkyShopping(db);
@@ -239,18 +240,45 @@ function restoreOwnerAdmin(state) {
     || ['yonathan', 'yonatan', 'jonathan'].includes(normName(u.name))
     || ['yonathan', 'yonatan', 'jonathan'].includes(normName(u.nameFr))
     || u.nameHe === 'יונתן' || u.name === 'יונתן');
-  if (!owner || owner.role === 'admin') return false;
+  if (!owner || owner.role === 'admin' || owner.role === 'superadmin') return false;
   owner.role = 'admin';
   console.log(`[admin] migration propriétaire : ${owner.username} restauré admin (demande explicite de יונתן).`);
   return true;
 }
 function ensureAdminExists(state) {
   if (!state?.users?.length) return false;
-  if (state.users.some((u) => u.role === 'admin')) return false;
+  if (state.users.some((u) => u.role === 'admin' || u.role === 'superadmin')) return false;
   const oldest = [...state.users].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))[0];
   oldest.role = 'admin';
   console.log(`[admin] aucun admin dans la base : ${oldest.username} (compte le plus ancien) promu admin.`);
   return true;
+}
+/* Super admin (יונתן, 2027-01-01) : uniquement Yonathan. Deborah
+   reste admin normale. La migration marque aussi les anniversaires
+   comme gérés par le Super admin : les anciens seeds ne doivent plus
+   réimposer un titre ni recréer un anniversaire supprimé/modifié. */
+function isYonathanUser(u) {
+  return !!u && (['yonathan','yonatan','jonathan'].includes(normName(u.username))
+    || ['yonathan','yonatan','jonathan'].includes(normName(u.name))
+    || ['yonathan','yonatan','jonathan'].includes(normName(u.nameFr))
+    || u.nameHe === 'יונתן' || u.name === 'יונתן');
+}
+function ensureSuperAdmin(state) {
+  if (!state?.users?.length) return false;
+  let changed = false;
+  const owner = state.users.find(isYonathanUser);
+  for (const u of state.users) {
+    if (owner && u.id === owner.id) {
+      if (u.role !== 'superadmin') { u.role = 'superadmin'; changed = true; }
+    } else if (u.role === 'superadmin') {
+      u.role = 'admin'; changed = true;
+    }
+  }
+  if (state.birthdaysManagedBySuperAdmin !== true) {
+    state.birthdaysManagedBySuperAdmin = true; changed = true;
+  }
+  if (changed) console.log('[superadmin] Yonathan Super admin, Deborah admin normale, anniversaires gérés par le Super admin.');
+  return changed;
 }
 function migrateUserOrderAndColors() {
   const byCreation = [...db.users].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
@@ -329,7 +357,8 @@ function readBody(req) {
     req.on('error', reject);
   });
 }
-const isAdmin = (u) => u && u.role === 'admin';
+const isAdmin = (u) => !!u && (u.role === 'admin' || u.role === 'superadmin');
+const isSuperAdmin = (u) => !!u && u.role === 'superadmin' && isYonathanUser(u);
 /* Parents : Yonathan et Deborah (Deborah peut être non-admin). */
 function isParent(u) {
   if (!u) return false;
@@ -401,6 +430,141 @@ function isBirthdayTask(task) {
    anniversaires en vert). */
 function isTaskDisplayed(task) {
   return !isBirthdayTask(task);
+}
+/* Anniversaires gérés par le Super admin : stockés comme tâches
+   notification seule annuelles 15:00 Asia/Jerusalem, famille entière,
+   agenda vert, hors liste Tâches. Aucune notification à la création,
+   modification ou suppression. */
+function birthdayTitles(nameFr, nameHe) {
+  const frName = String(nameFr || '').trim();
+  const heName = String(nameHe || '').trim();
+  const fr = /^[aeiouyàâéèêëîïôöùûü]/i.test(frName)
+    ? `Anniversaire d'${frName} aujourd'hui`
+    : `Anniversaire de ${frName} aujourd'hui`;
+  const he = /^(סבא|סבתא|דוד|דודה)\s/.test(heName)
+    ? `יום הולדת ל${heName} היום`
+    : `יום הולדת של ${heName} היום`;
+  return { fr, he };
+}
+function birthdayNameFromTitle(title, lang) {
+  const text = String(title || '').trim();
+  if (lang === 'fr') {
+    return text.replace(/^Anniversaire\s+(?:de\s+|d')/i, '').replace(/\s+aujourd'hui$/i, '').trim();
+  }
+  return text.replace(/^יום הולדת\s+(?:של\s+|ל)/, '').replace(/\s+היום$/, '').trim();
+}
+function birthdaySummary(task) {
+  const rec = normalizeRecurrence(task?.recurrence);
+  const p = tzParts(task?.dueAt || Date.now());
+  return {
+    id: task.id,
+    nameFr: birthdayNameFromTitle(task.titles?.fr || task.title, 'fr'),
+    nameHe: birthdayNameFromTitle(task.titles?.he || '', 'he'),
+    month: rec?.type === 'yearly' ? rec.month : p.month,
+    day: rec?.type === 'yearly' ? rec.day : p.day,
+    dueAt: task.dueAt,
+    notificationOnly: true,
+  };
+}
+function validBirthdayInput(body) {
+  const nameFr = String(body?.nameFr || '').trim().slice(0, 60);
+  const nameHe = String(body?.nameHe || '').trim().slice(0, 60);
+  const month = Number(body?.month);
+  const day = Number(body?.day);
+  const maxDay = [31,29,31,30,31,30,31,31,30,31,30,31][month - 1] || 0;
+  if (!nameFr || !nameHe || !Number.isInteger(month) || month < 1 || month > 12
+      || !Number.isInteger(day) || day < 1 || day > maxDay) return null;
+  return { nameFr, nameHe, month, day };
+}
+function nextBirthdayDue(month, day, now = Date.now()) {
+  const recurrence = { type: 'yearly', month, day };
+  return firstOccurrence(jerusalemInstant(tzParts(now).year, month, Math.min(day, daysInMonth(tzParts(now).year, month)), 15, 0), recurrence);
+}
+function applyBirthdayToTask(task, input, creatorId, now = Date.now()) {
+  const titles = birthdayTitles(input.nameFr, input.nameHe);
+  const recurrence = { type: 'yearly', month: input.month, day: input.day };
+  const dueAt = nextBirthdayDue(input.month, input.day, now);
+  task.title = titles.fr;
+  task.titleLang = 'fr';
+  task.titles = titles;
+  task.translationPending = [];
+  task.translationStatus = { fr: 'ok', he: 'ok' };
+  task.manualTitles = { fr: true, he: true };
+  task.dueAt = dueAt;
+  task.startAt = dueAt;
+  task.recurrence = recurrence;
+  task.reminderSpecs = ['exact'];
+  task.reminders = buildReminders(['exact'], dueAt);
+  ensureOccurrenceReminders(task);
+  task.notificationOnly = true;
+  task.done = false;
+  task.doneBy = null;
+  delete task.doneAt;
+  task.claim = null;
+  task.location = null;
+  task.assigneeIds = sortedUsers().map((u) => u.id);
+  if (!task.createdBy) task.createdBy = creatorId;
+  task.updatedAt = now;
+  return task;
+}
+function birthdayDuplicate(input, exceptId = null) {
+  return db.tasks.some((task) => task.id !== exceptId && isBirthdayTask(task)
+    && task.recurrence?.type === 'yearly'
+    && task.recurrence.month === input.month && task.recurrence.day === input.day
+    && normName(birthdayNameFromTitle(task.titles?.fr || task.title, 'fr')) === normName(input.nameFr));
+}
+function notificationHealth() {
+  return sortedUsers().map((u) => {
+    const last = db.pushLog[u.id] || null;
+    return {
+      ...publicUser(u),
+      pushDevices: db.pushSubs.filter((sub) => sub.userId === u.id).length,
+      lastPush: last ? {
+        at: last.at || null, context: last.context || null, status: last.status || null,
+        sent: last.sent || 0, devices: last.devices || 0, failed: last.failed || 0,
+      } : null,
+      lastActivation: db.activationLog[u.id] ? {
+        at: db.activationLog[u.id].at || null,
+        step: db.activationLog[u.id].step || null,
+        status: db.activationLog[u.id].status || null,
+      } : null,
+    };
+  });
+}
+const EXPORT_SENSITIVE_KEYS = new Set([
+  'password', 'passwordHash', 'salt', 'token', 'tokenHash', 'session', 'sessions',
+  'subscription', 'subscriptions', 'pushSubs', 'endpoint', 'keys', 'p256dh', 'auth',
+  'vapid', 'privateKey', 'publicKey', 'inviteCode', 'automationKey', 'secret',
+]);
+function sanitizeExport(value) {
+  if (Array.isArray(value)) return value.map(sanitizeExport);
+  if (!value || typeof value !== 'object') return value;
+  const out = {};
+  for (const [key, val] of Object.entries(value)) {
+    if (EXPORT_SENSITIVE_KEYS.has(key)) continue;
+    out[key] = sanitizeExport(val);
+  }
+  return out;
+}
+function familyExport() {
+  return sanitizeExport({
+    app: 'HomeFlow',
+    version: APP_VERSION,
+    exportedAt: new Date().toISOString(),
+    timezone: 'Asia/Jerusalem',
+    members: sortedUsers().map((u) => publicUser(u)),
+    tasks: db.tasks || [],
+    birthdays: (db.tasks || []).filter(isBirthdayTask).map(birthdaySummary),
+    school: {
+      examsAndHomework: db.exams || [],
+      grades: db.grades || [],
+      timetables: TIMETABLES,
+      contacts: SCHOOL_CONTACTS,
+    },
+    shopping: db.shopping || [],
+    placesAndAddresses: (db.tasks || []).filter((task) => task.location)
+      .map((task) => ({ taskId: task.id, titleFr: task.titles?.fr || task.title, titleHe: task.titles?.he || null, location: task.location })),
+  });
 }
 function taskClaimerId(task) {
   if (isNotificationOnlyTask(task)) return null;
@@ -542,6 +706,7 @@ const STR = {
     usernameTaken: 'Cet identifiant est déjà pris.', badInvite: "Code d'invitation famille incorrect. Demande-le à un admin.",
     badLogin: 'Identifiant ou mot de passe incorrect.', loginFirst: 'Connecte-toi d’abord.',
     adminAddMember: 'Seuls les admins peuvent ajouter un membre.', adminRoles: 'Seuls les admins peuvent changer les rôles.',
+    superAdminOnly: 'Réservé au Super admin.', birthdayInvalid: 'Vérifie le prénom et la date d’anniversaire.', birthdayDuplicate: 'Cet anniversaire existe déjà.',
     cantDemoteSelf: 'Tu ne peux pas retirer ton propre rôle admin. Demande à un autre admin.',
     memberNotFound: 'Membre introuvable.', lastAdmin: 'Impossible de retirer le dernier admin.',
     adminRemoveMember: 'Seuls les admins peuvent retirer un membre.', cantRemoveSelf: 'Tu ne peux pas te retirer toi-même.',
@@ -601,6 +766,7 @@ const STR = {
     usernameTaken: 'שם המשתמש הזה כבר תפוס.', badInvite: 'קוד ההזמנה של המשפחה לא נכון. בקש אותו ממנהל.',
     badLogin: 'שם המשתמש או הסיסמה לא נכונים.', loginFirst: 'קודם צריך להתחבר.',
     adminAddMember: 'רק מנהלים יכולים להוסיף חבר.', adminRoles: 'רק מנהלים יכולים לשנות תפקידים.',
+    superAdminOnly: 'מיועד למנהל העל בלבד.', birthdayInvalid: 'בדוק את השם ואת תאריך יום ההולדת.', birthdayDuplicate: 'יום ההולדת הזה כבר קיים.',
     cantDemoteSelf: 'אי אפשר להסיר את תפקיד המנהל של עצמך. בקש ממנהל אחר.',
     memberNotFound: 'החבר לא נמצא.', lastAdmin: 'אי אפשר להסיר את המנהל האחרון.',
     adminRemoveMember: 'רק מנהלים יכולים להסיר חבר.', cantRemoveSelf: 'אי אפשר להסיר את עצמך.',
@@ -2852,7 +3018,7 @@ function seedMeitarWorkshops(state, now = Date.now()) {
    annuelle). Idempotent : marqueur + déduplication titre/date. */
 const SEED_LIAM_BIRTHDAY_KEY = 'liam-birthday-jan2-v1';
 function seedLiamBirthday(state, now = Date.now()) {
-  if (!state?.users?.length) return false;
+  if (!state?.users?.length || state.birthdaysManagedBySuperAdmin) return false;
   state.tasks ||= []; state.seeds ||= {};
   const fr = "Anniversaire de Liam aujourd'hui";
   const he = 'יום הולדת לליאם היום';
@@ -2923,7 +3089,7 @@ const SELECTED_BIRTHDAYS = [
   { fr: "Anniversaire d'Elie aujourd'hui", he: 'יום הולדת לאלי היום', month: 12, day: 21 },
 ];
 function seedSelectedBirthdays(state, now = Date.now()) {
-  if (!state?.users?.length) return false;
+  if (!state?.users?.length || state.birthdaysManagedBySuperAdmin) return false;
   state.tasks ||= []; state.seeds ||= {};
   const assigneeIds = state.users.map((u) => u.id);
   const created = [];
@@ -3878,7 +4044,7 @@ async function api(req, res, url) {
   if (userMatch && method === 'PATCH') {
     const target = db.users.find((u) => u.id === userMatch[1]);
     if (!target) return errJson(res, 404, lang, 'memberNotFound');
-    const wantsRole = body.role === 'admin' || body.role === 'normal';
+    const wantsRole = body.role === 'admin' || body.role === 'normal' || body.role === 'superadmin';
     const wantsLanguage = body.language === 'fr' || body.language === 'he';
     const wantsGender = body.gender === 'm' || body.gender === 'f';
     const wantsOrder = Number.isInteger(body.sortOrder);
@@ -3894,11 +4060,17 @@ async function api(req, res, url) {
     if (wantsVisual && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
     if (!wantsRole && !wantsLanguage && !wantsGender && !wantsOrder && !wantsNames && !wantsPhoto && !wantsVisual && !isAdmin(me) && target.id !== me.id) return errJson(res, 403, lang, 'adminRoles');
     if (wantsRole) {
-      if (target.id === me.id && target.role === 'admin' && body.role === 'normal') {
+      if (body.role === 'superadmin' && !(isSuperAdmin(me) && isYonathanUser(target))) {
+        return errJson(res, 403, lang, 'superAdminOnly');
+      }
+      if (target.role === 'superadmin' && body.role !== 'superadmin') {
+        return errJson(res, 403, lang, 'superAdminOnly');
+      }
+      if (target.id === me.id && isAdmin(target) && body.role === 'normal') {
         return errJson(res, 400, lang, 'cantDemoteSelf');
       }
       if (target.role === 'admin' && body.role === 'normal' &&
-          db.users.filter((u) => u.role === 'admin').length <= 1) {
+          db.users.filter((u) => isAdmin(u)).length <= 1) {
         return errJson(res, 400, lang, 'lastAdmin');
       }
       target.role = body.role;
@@ -3923,7 +4095,8 @@ async function api(req, res, url) {
     const target = db.users.find((u) => u.id === userMatch[1]);
     if (!target) return errJson(res, 404, lang, 'memberNotFound');
     if (target.id === me.id) return errJson(res, 400, lang, 'cantRemoveSelf');
-    if (target.role === 'admin' && db.users.filter((u) => u.role === 'admin').length <= 1) {
+    if (target.role === 'superadmin') return errJson(res, 403, lang, 'superAdminOnly');
+    if (isAdmin(target) && db.users.filter((u) => isAdmin(u)).length <= 1) {
       return errJson(res, 400, lang, 'lastAdmin');
     }
     db.users = db.users.filter((u) => u.id !== target.id);
@@ -3934,6 +4107,68 @@ async function api(req, res, url) {
     if (db.locations) delete db.locations[target.id];
     db.locationRequests = (db.locationRequests || []).filter((r) => r.toId !== target.id && r.fromId !== target.id);
     await saveDb(); return sendJson(res, 200, { ok: true });
+  }
+
+  /* Super admin uniquement (Yonathan) : santé notifications,
+     anniversaires CRUD et sauvegarde famille. Refus côté serveur
+     pour Deborah admin normale et pour les enfants. */
+  if (p.startsWith('/api/superadmin/')) {
+    if (!isSuperAdmin(me)) return errJson(res, 403, lang, 'superAdminOnly');
+    if (p === '/api/superadmin/notifications' && method === 'GET') {
+      return sendJson(res, 200, { ok: true, members: notificationHealth() });
+    }
+    if (p === '/api/superadmin/notifications/test' && method === 'POST') {
+      const target = db.users.find((u) => u.id === body.userId);
+      if (!target) return errJson(res, 404, lang, 'memberNotFound');
+      const result = await pushToUsers([target.id], (recipient) => {
+        const l = normLang(recipient?.language);
+        return { title: t(l, 'testTitle'), body: t(l, 'testBody'), url: '/', tag: 'test-' + Date.now() };
+      }, 'test-superadmin');
+      return sendJson(res, 200, { ok: true, userId: target.id, sent: result.sent, devices: result.devices, failed: result.failed });
+    }
+    if (p === '/api/superadmin/birthdays' && method === 'GET') {
+      const birthdays = db.tasks.filter(isBirthdayTask).map(birthdaySummary)
+        .sort((a, b) => (a.month - b.month) || (a.day - b.day) || a.nameFr.localeCompare(b.nameFr));
+      return sendJson(res, 200, { ok: true, birthdays });
+    }
+    if (p === '/api/superadmin/birthdays' && method === 'POST') {
+      const input = validBirthdayInput(body);
+      if (!input) return errJson(res, 400, lang, 'birthdayInvalid');
+      if (birthdayDuplicate(input)) return errJson(res, 409, lang, 'birthdayDuplicate');
+      const task = applyBirthdayToTask({
+        id: uid(), createdBy: me.id, createdAt: Date.now(),
+        seedKey: 'superadmin-birthday-' + uid(),
+      }, input, me.id);
+      db.tasks.push(task);
+      await saveDb();
+      return sendJson(res, 201, { ok: true, birthday: birthdaySummary(task), pushed: 0 });
+    }
+    const birthdayMatch = /^\/api\/superadmin\/birthdays\/([^/]+)$/.exec(p);
+    if (birthdayMatch && (method === 'PATCH' || method === 'DELETE')) {
+      const task = db.tasks.find((x) => x.id === birthdayMatch[1] && isBirthdayTask(x));
+      if (!task) return errJson(res, 404, lang, 'taskNotFound');
+      if (method === 'DELETE') {
+        db.tasks = db.tasks.filter((x) => x.id !== task.id);
+        await saveDb();
+        return sendJson(res, 200, { ok: true, pushed: 0 });
+      }
+      const input = validBirthdayInput(body);
+      if (!input) return errJson(res, 400, lang, 'birthdayInvalid');
+      if (birthdayDuplicate(input, task.id)) return errJson(res, 409, lang, 'birthdayDuplicate');
+      applyBirthdayToTask(task, input, me.id);
+      await saveDb();
+      return sendJson(res, 200, { ok: true, birthday: birthdaySummary(task), pushed: 0 });
+    }
+    if (p === '/api/superadmin/export' && method === 'GET') {
+      const payload = JSON.stringify(familyExport(), null, 2);
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="homeflow-sauvegarde-famille.json"',
+        'Cache-Control': 'no-store',
+      });
+      return res.end(payload);
+    }
+    return errJson(res, 404, lang, 'notFound');
   }
 
   if (p === '/api/tasks' && method === 'GET') {
@@ -3962,6 +4197,9 @@ async function api(req, res, url) {
     if (!isAdmin(me)) assigneeIds = [me.id];
     if (!title || !startAt || assigneeIds.length === 0) {
       return errJson(res, 400, lang, 'taskFields');
+    }
+    if ((body.notificationOnly === true || isBirthdayTitle(title)) && !isSuperAdmin(me)) {
+      return errJson(res, 403, lang, 'superAdminOnly');
     }
     const recurrence = normalizeRecurrence(body.recurrence);
     if (body.recurrence && !recurrence) {
@@ -4099,6 +4337,9 @@ async function api(req, res, url) {
     }
     const isEdit = ['title', 'titles', 'dueAt', 'assigneeIds', 'allFamily', 'recurrence', 'reminderSpecs', 'notificationOnly', 'location', 'address']
       .some((k) => k in body);
+    if ((isBirthdayTask(task) || body.notificationOnly === true || isBirthdayTitle(body.title)) && !isSuperAdmin(me)) {
+      return errJson(res, 403, lang, 'superAdminOnly');
+    }
     if (isEdit) {
       if (!isAdmin(me) && task.createdBy !== me.id) {
         return errJson(res, 403, lang, 'cantEditTask');
@@ -4355,6 +4596,9 @@ async function api(req, res, url) {
        réservée aux admins. Non-admins : pas de bouton, serveur 403. */
     if (!isAdmin(me)) {
       return errJson(res, 403, lang, 'adminDeleteTask');
+    }
+    if (isBirthdayTask(task) && !isSuperAdmin(me)) {
+      return errJson(res, 403, lang, 'superAdminOnly');
     }
     db.tasks = db.tasks.filter((t) => t.id !== taskMatch[1]);
     await saveDb(); return sendJson(res, 200, { ok: true });
@@ -4800,4 +5044,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, timetablesForUser, timetableChildKey, TIMETABLES, schoolContactsForUser, SCHOOL_CONTACTS, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, seedEllaMathsRetake, SEED_ELLA_MATHS_RETAKE_KEY, seedWeddingPassportReminders, SEED_WEDDING_PASSPORT_KEY, seedMeitarWorkshops, SEED_MEITAR_WORKSHOPS_KEY, seedLiamBirthday, SEED_LIAM_BIRTHDAY_KEY, seedSelectedBirthdays, SEED_SELECTED_BIRTHDAYS_KEY, SELECTED_BIRTHDAYS, isNotificationOnlyTask, isBirthdayTitle, isBirthdayTask, isTaskDisplayed, normalizeRecurrence, firstOccurrence, nextOccurrence, taskReminderEmoji, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, normalizeShoppingQuantity, legacyShoppingQuantity, backfillShoppingQuantities, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
+module.exports = { isAdmin, isSuperAdmin, isYonathanUser, ensureSuperAdmin, birthdayTitles, birthdaySummary, validBirthdayInput, nextBirthdayDue, sanitizeExport, isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, timetablesForUser, timetableChildKey, TIMETABLES, schoolContactsForUser, SCHOOL_CONTACTS, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, seedEllaMathsRetake, SEED_ELLA_MATHS_RETAKE_KEY, seedWeddingPassportReminders, SEED_WEDDING_PASSPORT_KEY, seedMeitarWorkshops, SEED_MEITAR_WORKSHOPS_KEY, seedLiamBirthday, SEED_LIAM_BIRTHDAY_KEY, seedSelectedBirthdays, SEED_SELECTED_BIRTHDAYS_KEY, SELECTED_BIRTHDAYS, isNotificationOnlyTask, isBirthdayTitle, isBirthdayTask, isTaskDisplayed, normalizeRecurrence, firstOccurrence, nextOccurrence, taskReminderEmoji, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, normalizeShoppingQuantity, legacyShoppingQuantity, backfillShoppingQuantities, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };

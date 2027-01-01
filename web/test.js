@@ -64,6 +64,30 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes('class="btn" id="shop-add"')
       && appJs.text.includes("shopAdd: 'Ajouter à la liste'")
       && appJs.text.includes("shopAdd: 'הוסף לרשימה'"));
+    check('styles.css : toggle Calendrier actif = dégradé exact icône Calendrier, clair et sombre, texte blanc, FR/HE trois vues',
+      stylesCss.text.includes('nav.tabs button[data-tab="calendrier"]{--tab-color:#9c27b0;--tab-soft:#f0e2f7;--tab-grad:linear-gradient(135deg,#e040fb,#8e24aa)}')
+      && stylesCss.text.includes('.cal-switch button.on{background:linear-gradient(135deg,#e040fb,#8e24aa);color:#fff')
+      && stylesCss.text.includes('html[data-theme="dark"] .cal-switch button.on{background:linear-gradient(135deg,#e040fb,#8e24aa);color:#fff')
+      && appJs.text.includes("[['month','calViewMonth'],['week','calViewWeek'],['list','calViewList']]")
+      && appJs.text.includes("calViewMonth: 'Mois', calViewWeek: 'Semaine', calViewList: 'Liste'")
+      && appJs.text.includes("calViewMonth: 'חודש', calViewWeek: 'שבוע', calViewList: 'רשימה'"));
+    check('Super admin : badge, 3 cards collapse FR/HE, une seule ouverte, clair/sombre/RTL',
+      appJs.text.includes("superAdmin: '★ Super admin'") && appJs.text.includes("superAdmin: '★ מנהל על'")
+      && appJs.text.includes("superNotifHealth: 'Santé des notifications'") && appJs.text.includes("superNotifHealth: 'מצב ההתראות'")
+      && appJs.text.includes("superBirthdays: 'Anniversaires'") && appJs.text.includes("superBirthdays: 'ימי הולדת'")
+      && appJs.text.includes("superBackup: 'Sauvegarde famille'") && appJs.text.includes("superBackup: 'גיבוי משפחה'")
+      && appJs.text.includes('openSuperAdminCard = openSuperAdminCard === b.dataset.superCard ? null : b.dataset.superCard')
+      && appJs.text.includes("if (!isSuperAdmin()) return '';")
+      && stylesCss.text.includes('.badge.superadmin{') && stylesCss.text.includes('.super-card.super-blue')
+      && stylesCss.text.includes('.super-card.super-green') && stylesCss.text.includes('.super-card.super-violet')
+      && stylesCss.text.includes('html[data-theme="dark"] .super-card{'));
+    check('toggles dégradés onglets du bas : Ajouter bleu/orange/violet + Calendrier violet, clair et sombre',
+      stylesCss.text.includes('.add-mode-toggle button.add-mode-task.on{background:linear-gradient(135deg,#29b6f6,#0277bd);color:#fff}')
+      && stylesCss.text.includes('.add-mode-toggle button.add-mode-exam.on{background:linear-gradient(135deg,#ffb300,#f57c00);color:#fff}')
+      && stylesCss.text.includes('.add-mode-toggle button.add-mode-homework.on{background:linear-gradient(135deg,#e040fb,#8e24aa);color:#fff}')
+      && stylesCss.text.includes('.cal-switch button.on{background:linear-gradient(135deg,#e040fb,#8e24aa);color:#fff')
+      && stylesCss.text.includes('html[data-theme="dark"] .add-mode-toggle button.add-mode-task.on{background:linear-gradient(135deg,#29b6f6,#0277bd);color:#fff}')
+      && stylesCss.text.includes('html[data-theme="dark"] .cal-switch button.on{background:linear-gradient(135deg,#e040fb,#8e24aa);color:#fff'));
     check('styles.css : flèches récurrence vert vif épais sur fond bleu clair',
       stylesCss.text.includes('.recur-badge{') && stylesCss.text.includes('background:var(--accent-soft);color:#00a651'));
     check('styles.css : je m’en occupe non réclamé = blanc neutre, réclamé par moi = bleu plein, autre = atténué',
@@ -345,7 +369,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('manifest à URL canonique stable (chaîne de mise à jour WebAPK intacte) + icônes v9', indexHtml.text.includes('<link rel="manifest" href="/manifest.webmanifest">') && manifest.json.id === '/' && manifest.json.icons.every((i) => i.src.includes('v=9')));
     const swText180 = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
     check('ouverture sans écran noir : coquille cache-first + color-scheme light',
-      swText180.includes('homeflow-v125') && swText180.includes('stale-while-revalidate')
+      swText180.includes('homeflow-v126') && swText180.includes('stale-while-revalidate')
       && swText180.includes("cache.match(e.request")
       && !swText180.includes("e.request.mode === 'navigate' ? 'no-store'")
       && indexHtml.text.includes('<meta name="color-scheme" content="light">'));
@@ -3013,6 +3037,50 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           && seedSelectedBirthdays(sbState) === false
           && sbState.tasks.length === 14,
           JSON.stringify(sbState.tasks.map((t) => t.titles)));
+      }
+      {
+        const { isAdmin, isSuperAdmin, ensureSuperAdmin, birthdayTitles, birthdaySummary,
+          validBirthdayInput, nextBirthdayDue, sanitizeExport, seedLiamBirthday, seedSelectedBirthdays: seedSel2 } = require('./server');
+        const roleState = { users: [
+          { id: 'u-yon', username: 'yonathan', name: 'Yonathan', nameFr: 'Yonathan', nameHe: 'יונתן', role: 'admin' },
+          { id: 'u-deb', username: 'deborah', name: 'Deborah', nameFr: 'Deborah', nameHe: 'דבורה', role: 'admin' },
+          { id: 'u-ella', username: 'ella', name: 'Ella', role: 'normal' },
+          { id: 'u-fake', username: 'fake', name: 'Fake', role: 'superadmin' },
+        ], tasks: [], seeds: {} };
+        check('Super admin : migration Yonathan seul, Deborah admin normale, faux superadmin rétrogradé',
+          ensureSuperAdmin(roleState) === true
+          && roleState.users[0].role === 'superadmin' && isSuperAdmin(roleState.users[0]) && isAdmin(roleState.users[0])
+          && roleState.users[1].role === 'admin' && isAdmin(roleState.users[1]) && !isSuperAdmin(roleState.users[1])
+          && roleState.users[3].role === 'admin' && !isSuperAdmin(roleState.users[3])
+          && roleState.birthdaysManagedBySuperAdmin === true
+          && ensureSuperAdmin(roleState) === false);
+        check('Super admin : anciens seeds anniversaires ne recréent ni ne réimposent après gestion Super admin',
+          seedLiamBirthday(roleState) === false && seedSel2(roleState) === false && roleState.tasks.length === 0);
+        check('anniversaires Super admin : titres FR/HE prénom seul, validation date, prochaine échéance 15:00 Jérusalem',
+          birthdayTitles('Elie', 'אלי').fr === "Anniversaire d'Elie aujourd'hui"
+          && birthdayTitles('Elie', 'אלי').he === 'יום הולדת של אלי היום'
+          && birthdayTitles('Papy Freddy', 'סבא פרדי').he === 'יום הולדת לסבא פרדי היום'
+          && validBirthdayInput({ nameFr: 'Test', nameHe: 'טסט', month: 2, day: 29 }) !== null
+          && validBirthdayInput({ nameFr: 'Test', nameHe: 'טסט', month: 2, day: 30 }) === null
+          && new Date(nextBirthdayDue(1, 2, Date.UTC(2027, 0, 1, 8, 0))).toISOString() === '2027-01-02T13:00:00.000Z'
+          && birthdaySummary({ id: 'b1', title: "Anniversaire d'Elie aujourd'hui", titles: { fr: "Anniversaire d'Elie aujourd'hui", he: 'יום הולדת לאלי היום' }, recurrence: { type: 'yearly', month: 12, day: 21 }, dueAt: Date.UTC(2027, 11, 21, 13) }).nameFr === 'Elie');
+        const cleanExport = sanitizeExport({ ok: 1, passwordHash: 'x', salt: 'x', sessions: [{ tokenHash: 'x' }],
+          pushSubs: [{ subscription: { endpoint: 'x', keys: { auth: 'x' } } }], vapid: { privateKey: 'x' },
+          nested: { inviteCode: 'x', title: 'Garder' } });
+        check('sauvegarde Super admin : aucun secret/session/abonnement push dans l’export nettoyé',
+          cleanExport.ok === 1 && cleanExport.nested.title === 'Garder'
+          && !JSON.stringify(cleanExport).includes('passwordHash')
+          && !JSON.stringify(cleanExport).includes('tokenHash')
+          && !JSON.stringify(cleanExport).includes('endpoint')
+          && !JSON.stringify(cleanExport).includes('privateKey')
+          && !JSON.stringify(cleanExport).includes('inviteCode'));
+        const superRefused = await req('/api/superadmin/notifications', { token: adminToken });
+        const superExportRefused = await req('/api/superadmin/export', { token: adminToken });
+        const birthdayByAdmin = await req('/api/tasks', { method: 'POST', token: adminToken,
+          body: { title: "Anniversaire de Test aujourd'hui", dueAt: Date.now() + 86400000, assigneeIds: [admin.json.user.id], notificationOnly: true } });
+        check('Super admin : endpoints et création anniversaire refusés à un admin non-Yonathan',
+          superRefused.status === 403 && superExportRefused.status === 403 && birthdayByAdmin.status === 403,
+          JSON.stringify([superRefused.status, superExportRefused.status, birthdayByAdmin.status]));
       }
       const { fixSeededBidiTitles } = require('./server');
       const garbled = { tasks: [{ title: 'Devoirs de 5 : מקרא questions dans le cahier',

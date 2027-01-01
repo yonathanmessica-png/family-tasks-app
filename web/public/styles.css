@@ -388,6 +388,10 @@ input[dir="ltr"]{text-align:left}
 #shop-add{background:linear-gradient(135deg,#ff7043,#e91e63);color:#fff}
 #shop-add:active{background:linear-gradient(135deg,#ff7043,#e91e63);filter:brightness(.94)}
 .cal-switch{margin:4px 0 12px}.cal-switch button{flex:1 1 0;min-width:0}
+/* Toggle Calendrier Mois/Semaine/Liste : l’option active prend
+   exactement le dégradé de l’icône Calendrier, demandé par יונתן
+   le 2027-01-01. */
+.cal-switch button.on{background:linear-gradient(135deg,#e040fb,#8e24aa);color:#fff;box-shadow:0 2px 8px rgba(142,36,170,.28)}
 .cal-month{padding:12px 10px}
 .cal-weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;width:100%;box-sizing:border-box;text-align:center;color:var(--muted);font-weight:700;font-size:12.5px;margin-bottom:6px;text-transform:capitalize}
 .cal-weekdays>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -713,6 +717,7 @@ html[data-theme="dark"] .screen-courses select:focus{border-color:#ff375f;box-sh
 html[data-theme="dark"] .screen-courses #shop-add{background:linear-gradient(135deg,#ff7043,#e91e63);color:#fff}
 html[data-theme="dark"] .screen-courses #shop-add:active{background:linear-gradient(135deg,#ff7043,#e91e63);filter:brightness(.94)}
 html[data-theme="dark"] .screen-courses #shop-clear{background:#2c2c2e;border:1px solid #3a3a3c;color:#ff6961}
+html[data-theme="dark"] .cal-switch button.on{background:linear-gradient(135deg,#e040fb,#8e24aa);color:#fff;box-shadow:0 2px 8px rgba(224,64,251,.30)}
 html[data-theme="dark"] .screen-ajouter .card.form-section{background:#1c1c1e;border-color:#2c2c2e;box-shadow:0 1px 2px rgba(0,0,0,.35),0 8px 22px rgba(0,0,0,.28)}
 html[data-theme="dark"] .screen-ajouter .form-section.step-what{border-inline-start:4px solid #0a84ff}
 html[data-theme="dark"] .screen-ajouter .form-section.step-who{border-inline-start:4px solid #bf5af2}
@@ -954,3 +959,64 @@ html[data-theme="dark"] .zone-icon-planning{background:#0f766e}
 html[data-theme="dark"] .zone-chevron-contacts{color:#a78bfa}
 html[data-theme="dark"] .contact-number{color:#a8a8b3}
 html[data-theme="dark"] .contact-action-gmail{border-color:#3a3a3c}
+
+
+/* Super admin (maquette validée par יונתן le 2027-01-01) : badge doré,
+   trois cards collapse colorées comme les zones École, une seule
+   ouverte à la fois, clair et sombre, RTL hébreu. */
+.badge.superadmin{background:#fdf3d7;color:#7a5c00;border:1px solid #f0d98a}
+.member-role-badge{align-self:flex-start;margin-top:4px}
+.super-admin-heading{margin-top:22px}
+.super-card{padding:0;overflow:hidden;border-inline-start:5px solid var(--super-color,#0176d3)}
+.super-card.super-blue{--super-color:#0176d3;--super-grad:linear-gradient(135deg,#29b6f6,#0277bd)}
+.super-card.super-green{--super-color:#00a651;--super-grad:linear-gradient(135deg,#35d461,#00a651)}
+.super-card.super-violet{--super-color:#8e24aa;--super-grad:linear-gradient(135deg,#e040fb,#8e24aa)}
+.super-card-toggle{width:100%;display:flex;align-items:center;gap:12px;padding:14px 16px;border:0;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.super-card-icon{flex:0 0 auto;width:40px;height:40px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--super-grad);color:#fff;box-shadow:0 3px 8px rgba(3,45,96,.22)}
+.super-card-icon svg{width:22px;height:22px}
+.super-card-title{flex:1;min-width:0;font-size:16.5px;font-weight:800;color:var(--navy)}
+.super-card-toggle .member-chevron{color:var(--super-color)}
+.super-card-body{border-top:1px solid var(--line);padding:8px 16px 16px}
+.super-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+.super-row:first-child{border-top:0}
+.super-row .grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.super-row-name{font-weight:800;color:var(--ink);overflow-wrap:anywhere}
+.super-row-sub{color:var(--muted);font-size:13.5px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.super-row-sub.ok{color:var(--ok)}
+.super-row-sub.warn{color:var(--danger-ink)}
+.super-test-btn{flex:0 0 auto}
+.super-note{margin:10px 0}
+.super-birthday-dot{flex:0 0 auto;width:38px;height:38px;border-radius:50%;background:#e5f6ec;display:inline-flex;align-items:center;justify-content:center;font-size:19px}
+.birthday-form{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+.birthday-form h3{margin:0 0 10px}
+.birthday-name-fields,.birthday-date-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.birthday-form label{margin:8px 0 0;display:flex;flex-direction:column;gap:6px}
+.birthday-form label span{font-size:13.5px;font-weight:700;color:var(--soft)}
+.birthday-form-actions{display:flex;gap:10px;margin-top:14px}
+.birthday-form-actions .btn{flex:1}
+.birthday-save{background:linear-gradient(135deg,#35d461,#00a651);color:#fff}
+.super-export-btn{background:linear-gradient(135deg,#e040fb,#8e24aa);color:#fff}
+html[data-theme="dark"] .badge.superadmin{background:#453a12;color:#ffe08a;border-color:#8a741f}
+html[data-theme="dark"] .super-card{background:#1c1c1e;border-color:#2c2c2e;border-inline-start-color:var(--super-color);box-shadow:0 1px 2px rgba(0,0,0,.35),0 8px 22px rgba(0,0,0,.28)}
+html[data-theme="dark"] .super-card-title{color:#f5f5f7}
+html[data-theme="dark"] .super-card-body,html[data-theme="dark"] .super-row,html[data-theme="dark"] .birthday-form{border-color:#2c2c2e}
+html[data-theme="dark"] .super-row-name{color:#f5f5f7}
+html[data-theme="dark"] .super-row-sub{color:#a8a8b3}
+html[data-theme="dark"] .super-row-sub.ok{color:#30d158}
+html[data-theme="dark"] .super-row-sub.warn{color:#ff6961}
+html[data-theme="dark"] .super-birthday-dot{background:#123d24}
+html[data-theme="dark"] .birthday-form input[type=text],html[data-theme="dark"] .birthday-form input[type=number],html[data-theme="dark"] .birthday-form select{background:#2c2c2e;border-color:#3a3a3c;color:#f5f5f7}
+html[data-theme="dark"] .super-test-btn{background:#2c2c2e;color:#64b5f6}
+html[data-theme="dark"] .super-test-btn:disabled{opacity:.45}
+
+/* Toggles dégradés comme les onglets du bas (יונתן, 2027-01-01) :
+   Ajouter Tâche bleu / Contrôle orange / Devoir violet, Calendrier
+   Mois/Semaine/Liste actif violet Calendrier, clair et sombre. */
+.add-mode-toggle button.add-mode-task.on{background:linear-gradient(135deg,#29b6f6,#0277bd);color:#fff}
+.add-mode-toggle button.add-mode-exam.on{background:linear-gradient(135deg,#ffb300,#f57c00);color:#fff}
+.add-mode-toggle button.add-mode-homework.on{background:linear-gradient(135deg,#e040fb,#8e24aa);color:#fff}
+html[data-theme="dark"] .add-mode-toggle button.add-mode-task.on{background:linear-gradient(135deg,#29b6f6,#0277bd);color:#fff}
+html[data-theme="dark"] .add-mode-toggle button.add-mode-exam.on{background:linear-gradient(135deg,#ffb300,#f57c00);color:#fff}
+html[data-theme="dark"] .add-mode-toggle button.add-mode-homework.on{background:linear-gradient(135deg,#e040fb,#8e24aa);color:#fff}
+.cal-switch button.on{background:linear-gradient(135deg,#e040fb,#8e24aa);color:#fff;box-shadow:0 2px 8px rgba(224,64,251,.30)}
+html[data-theme="dark"] .cal-switch button.on{background:linear-gradient(135deg,#e040fb,#8e24aa);color:#fff;box-shadow:0 2px 8px rgba(224,64,251,.30)}
