@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2027-01-01-191';
+const APP_VERSION = '2027-01-01-192';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -109,6 +109,7 @@ async function loadDb() {
     /* Migration récurrence/rappels flexibles : les anciennes tâches
        deviennent non récurrentes, leurs kinds deviennent les specs. */
     task.recurrence = normalizeRecurrence(task.recurrence);
+    task.location = normalizeTaskLocation(task.location);
     if (!('claim' in task)) task.claim = null;
     if (task.claim && task.claim.occurrenceDueAt !== task.dueAt) task.claim = null;
     /* Migration traduction : anciennes tâches sans statut dont le titre
@@ -346,6 +347,36 @@ function isParent(u) {
    elle disparaît de chez lui : plus simple et plus propre pour eux.
    Le calendrier utilise ces mêmes listes filtrées côté serveur.
    Les courses restent partagées par toute la famille. */
+/* Adresse / lieu optionnel d'une tâche (validé par יונתן le
+   2027-01-01, maquette Waze parents / Moovit enfants). Forme stockée :
+   { name, address, lat, lng } ou null. Champ vide = null, aucune
+   icône côté client. Coordonnées seulement si les deux sont valides. */
+function normalizeTaskLocation(input) {
+  if (!input) return null;
+  const raw = typeof input === 'string' ? { address: input } : input;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const name = String(raw.name || raw.placeName || raw.place || '').trim().slice(0, 200);
+  const address = String(raw.address || '').trim().slice(0, 300);
+  const lat = Number(raw.lat ?? raw.latitude);
+  const lng = Number(raw.lng ?? raw.lon ?? raw.longitude);
+  const hasCoords = Number.isFinite(lat) && Number.isFinite(lng)
+    && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+  if (!name && !address && !hasCoords) return null;
+  return { name, address, lat: hasCoords ? lat : null, lng: hasCoords ? lng : null };
+}
+function taskLocationFromBody(body) {
+  if (!body || typeof body !== 'object') return null;
+  if ('location' in body) return normalizeTaskLocation(body.location);
+  if (['address', 'placeName', 'place', 'lat', 'lng', 'latitude', 'longitude'].some((k) => k in body)) {
+    return normalizeTaskLocation(body);
+  }
+  return null;
+}
+function hasTaskLocationInput(body) {
+  return !!body && typeof body === 'object'
+    && ['location', 'address', 'placeName', 'place', 'lat', 'lng', 'latitude', 'longitude']
+      .some((k) => k in body);
+}
 function isNotificationOnlyTask(task) {
   return !!task && task.notificationOnly === true;
 }
@@ -831,6 +862,7 @@ function taskForUser(task, lang) {
   const titles = task.titles || { fr: task.title, he: task.title };
   return {
     ...task,
+    location: normalizeTaskLocation(task.location),
     title: titles[normLang(lang)] || task.title,
     titleOriginal: task.title,
     titleLang: task.titleLang || 'fr',
@@ -2323,6 +2355,7 @@ function automationTaskSummary(task) {
       occurrenceDueAt: r.occurrenceDueAt || task.dueAt,
     })).sort((a, b) => a.at - b.at),
     done: !!task.done,
+    location: normalizeTaskLocation(task.location),
     recurrence: task.recurrence || null,
     sourceKey: task.sourceKey || task.seedKey || null,
     createdAt: task.createdAt || null,
@@ -3565,6 +3598,7 @@ async function api(req, res, url) {
       ? [...new Set(body.assignees.map((v) => normName(v)).filter(Boolean))] : [];
     const assignees = assigneeKeys.map((key) => automationTaskUser(db.users, key));
     const reminderSpecs = normalizeReminderSpecs(body.reminderSpecs);
+    const location = taskLocationFromBody(body);
     const creator = automationTaskUser(db.users, 'yonathan')
       || db.users.find((u) => isAdmin(u));
     if (!titleFr || !titleHe || !sourceKey || !Number.isFinite(dueAt) || dueAt <= Date.now()
@@ -3582,6 +3616,17 @@ async function api(req, res, url) {
       || db.tasks.find((task) => task.dueAt === dueAt && sameAssignees(task)
         && (task.title === titleFr || task.titles?.fr === titleFr || task.titles?.he === titleHe));
     if (existing) {
+      /* Idempotent, mais une adresse fournie ensuite met à jour la
+         tâche existante sans toucher destinataires, rappels ni done,
+         et sans notification immédiate. */
+      if (hasTaskLocationInput(body)
+          && JSON.stringify(normalizeTaskLocation(existing.location)) !== JSON.stringify(location)) {
+        existing.location = location;
+        existing.updatedAt = Date.now();
+        await saveDb();
+        return sendJson(res, 200, { ok: true, status: 'duplicate-updated', pushed: 0,
+          task: automationTaskSummary(existing), meta: automationTaskMeta() });
+      }
       return sendJson(res, 200, { ok: true, status: 'duplicate', pushed: 0,
         task: automationTaskSummary(existing), meta: automationTaskMeta() });
     }
@@ -3590,7 +3635,7 @@ async function api(req, res, url) {
       titles: { fr: titleFr, he: titleHe },
       translationPending: [], translationStatus: { fr: 'ok', he: 'ok' },
       manualTitles: { fr: true, he: true },
-      dueAt, startAt: dueAt, recurrence: null,
+      dueAt, startAt: dueAt, recurrence: null, location,
       reminderSpecs, reminders: buildReminders(reminderSpecs, dueAt),
       notificationOnly: false,
       done: false, doneBy: null, claim: null,
@@ -3600,6 +3645,26 @@ async function api(req, res, url) {
     db.tasks.push(task);
     await saveDb();
     return sendJson(res, 201, { ok: true, status: 'created', pushed: 0,
+      task: automationTaskSummary(task), meta: automationTaskMeta() });
+  }
+
+  /* Mise à jour ciblée de l'adresse d'une tâche existante via Muse :
+     clé automation requise, ne touche ni destinataires, ni date, ni
+     rappels, ni done/claim, aucune notification immédiate. */
+  const automationLocationMatch = /^\/api\/automation\/tasks\/([^/]+)\/location$/.exec(p);
+  if (automationLocationMatch && method === 'PATCH') {
+    if (!automationAuthorized(req)) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+    if (!hasTaskLocationInput(body)) return sendJson(res, 400, { ok: false, error: 'invalid' });
+    const task = db.tasks.find((t) => t.id === automationLocationMatch[1]);
+    if (!task) return sendJson(res, 404, { ok: false, error: 'task-not-found' });
+    const location = taskLocationFromBody(body);
+    const changed = JSON.stringify(normalizeTaskLocation(task.location)) !== JSON.stringify(location);
+    if (changed) {
+      task.location = location;
+      task.updatedAt = Date.now();
+      await saveDb();
+    }
+    return sendJson(res, 200, { ok: true, status: changed ? 'updated' : 'duplicate', pushed: 0,
       task: automationTaskSummary(task), meta: automationTaskMeta() });
   }
 
@@ -3827,7 +3892,7 @@ async function api(req, res, url) {
       id: uid(), title, titleLang, titles: localized.titles,
       translationPending: localized.pending, translationStatus: localized.status,
       translationLastAttemptAt: Date.now(),
-      dueAt, startAt, recurrence, reminderSpecs,
+      dueAt, startAt, recurrence, reminderSpecs, location: taskLocationFromBody(body),
       assigneeIds, reminders: legacy,
       notificationOnly: body.notificationOnly === true || isBirthdayTitle(title),
       done: false, doneBy: null, claim: null, createdBy: me.id, createdAt: Date.now(),
@@ -3933,7 +3998,20 @@ async function api(req, res, url) {
        un membre normal ne peut modifier que les tâches qu'il a créées
        (cohérent avec la suppression, réservée aux admins). Aucune
        notification n'est envoyée à la modification, comme à la création. */
-    const isEdit = ['title', 'titles', 'dueAt', 'assigneeIds', 'allFamily', 'recurrence', 'reminderSpecs', 'notificationOnly']
+    const locationOnly = hasTaskLocationInput(body)
+      && !['title', 'titles', 'dueAt', 'assigneeIds', 'allFamily', 'recurrence', 'reminderSpecs', 'notificationOnly', 'done', 'claim', 'claimUserId']
+        .some((k) => k in body);
+    if (locationOnly) {
+      if (!isAdmin(me) && task.createdBy !== me.id) {
+        return errJson(res, 403, lang, 'cantEditTask');
+      }
+      task.location = taskLocationFromBody(body);
+      task.updatedAt = Date.now();
+      task.updatedBy = me.id;
+      await saveDb();
+      return sendJson(res, 200, { task: taskForUser(task, lang), pushed: 0, noDeviceAssignees: [] });
+    }
+    const isEdit = ['title', 'titles', 'dueAt', 'assigneeIds', 'allFamily', 'recurrence', 'reminderSpecs', 'notificationOnly', 'location', 'address']
       .some((k) => k in body);
     if (isEdit) {
       if (!isAdmin(me) && task.createdBy !== me.id) {
@@ -4011,6 +4089,7 @@ async function api(req, res, url) {
         : (task.notificationOnly === true || isBirthdayTitle(title));
       if (task.notificationOnly) task.claim = null;
       task.recurrence = recurrence;
+      if (hasTaskLocationInput(body)) task.location = taskLocationFromBody(body);
       task.reminderSpecs = reminderSpecs;
       task.startAt = startAt;
       task.dueAt = firstOccurrence(startAt, recurrence);

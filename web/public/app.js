@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2027-01-01-191';
+const APP_VERSION = '2027-01-01-192';
 const $app = document.getElementById('app');
 /* Ouverture (יונתן 2026-12-31) : l'animation est un petit loader
    simple, blanc, HomeFlow + toit qui monte/descend. Le point dur
@@ -150,7 +150,7 @@ examReminders: 'Rappels', examRemD7: '7 jours avant', examRemD6: '6 jours avant'
     confirmDeleteTask: 'Supprimer cette tâche ?', taskDeleted: 'Tâche supprimée.',
     newTask: 'Nouvelle tâche', editTask: 'Modifier la tâche', saveChanges: 'Enregistrer les changements',
     cancel: 'Annuler', edit: 'Modifier', taskUpdated: 'Changements enregistrés. Aucune notification envoyée',
-    whatToDo: 'Quoi faire ?', titleFr: 'Titre en français (corrigeable)', titleHe: 'Titre en hébreu (corrigeable)',
+    whatToDo: 'Quoi faire ?', taskAddress: 'Adresse / lieu', taskAddressOptional: 'optionnel', taskAddressPlaceholder: 'Ex. Drive In, רחוב אייזיק רמבה 7, Tel Aviv', titleFr: 'Titre en français (corrigeable)', titleHe: 'Titre en hébreu (corrigeable)',
     taskPlaceholder: 'Ex. Devoirs de maths, sortir les poubelles…',
     forWho: 'Pour qui ?', allFamily: 'Toute la famille', when: 'Quand ?',
     remindersLabel: 'Rappels',
@@ -332,7 +332,7 @@ examReminders: 'תזכורות', examRemD7: '7 ימים לפני', examRemD6: '6
     confirmDeleteTask: 'למחוק את המשימה הזו?', taskDeleted: 'המשימה נמחקה.',
     newTask: 'משימה חדשה', editTask: 'עריכת משימה', saveChanges: 'שמור שינויים',
     cancel: 'ביטול', edit: 'ערוך', taskUpdated: 'השינויים נשמרו. לא נשלחה התראה',
-    whatToDo: 'מה צריך לעשות?', titleFr: 'כותרת בצרפתית (ניתן לתקן)', titleHe: 'כותרת בעברית (ניתן לתקן)',
+    whatToDo: 'מה צריך לעשות?', taskAddress: 'כתובת / מקום', taskAddressOptional: 'לא חובה', taskAddressPlaceholder: 'לדוגמה הדרייבאן, רחוב אייזיק רמבה 7, תל אביב', titleFr: 'כותרת בצרפתית (ניתן לתקן)', titleHe: 'כותרת בעברית (ניתן לתקן)',
     taskPlaceholder: 'לדוגמה שיעורי בית במתמטיקה, להוציא את הפח…',
     forWho: 'עבור מי?', allFamily: 'כל המשפחה', when: 'מתי?',
     remindersLabel: 'תזכורות',
@@ -1325,6 +1325,43 @@ function recurrenceLabel(task) {
   return '';
 }
 
+/* Adresse / lieu optionnel (maquette validée par יונתן le
+   2027-01-01) : petite icône dans le coin, Waze pour Yonathan et
+   Deborah, Moovit pour Yair, Ella et לירוי. Aucune adresse = rien. */
+function taskLocation(task) {
+  const raw = task?.location;
+  if (!raw) return null;
+  const loc = typeof raw === 'string' ? { address: raw } : raw;
+  const name = String(loc.name || loc.placeName || loc.place || '').trim();
+  const address = String(loc.address || '').trim();
+  const lat = Number(loc.lat ?? loc.latitude);
+  const lng = Number(loc.lng ?? loc.lon ?? loc.longitude);
+  const hasCoords = Number.isFinite(lat) && Number.isFinite(lng)
+    && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+  if (!name && !address && !hasCoords) return null;
+  return { name, address, lat: hasCoords ? lat : null, lng: hasCoords ? lng : null };
+}
+function taskLocationText(task) {
+  const loc = taskLocation(task);
+  if (!loc) return '';
+  return [loc.name, loc.address].filter(Boolean).join(' · ');
+}
+function taskNavHtml(task) {
+  const loc = taskLocation(task);
+  if (!loc) return '';
+  const destName = loc.name || loc.address;
+  const query = [loc.name, loc.address].filter(Boolean).join(' ');
+  if (isLocationParentUser(me)) {
+    const url = loc.lat !== null
+      ? `https://waze.com/ul?ll=${loc.lat}%2C${loc.lng}&navigate=yes&utm_source=homeflow`
+      : `https://waze.com/ul?q=${encodeURIComponent(query)}&navigate=yes&utm_source=homeflow`;
+    return `<a class="task-nav-icon waze" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(t('locWaze'))} — ${esc(query)}" title="${esc(t('locWaze'))}">${icon('waze')}</a>`;
+  }
+  const url = loc.lat !== null
+    ? `moovit://directions?dest_lat=${loc.lat}&dest_lon=${loc.lng}&dest_name=${encodeURIComponent(destName)}&auto_run=true&partner_id=HomeFlow`
+    : `moovit://directions?dest_name=${encodeURIComponent(query)}&auto_run=true&partner_id=HomeFlow`;
+  return `<a class="task-nav-icon moovit" href="${esc(url)}" aria-label="${esc(t('locMoovit'))} — ${esc(query)}" title="${esc(t('locMoovit'))}">${icon('moovit')}</a>`;
+}
 function recurrenceBadge(task) {
   return task.recurrence ? `<span class="recur-badge" title="${esc(t('recurringBadge'))}" aria-label="${esc(t('recurringBadge'))}">${icon('repeat')}</span>` : '';
 }
@@ -1375,7 +1412,8 @@ function taskCardHtml(task, occurrenceDueAt) {
      « בוצע » est caché sur les tâches à plusieurs. */
   const secondaryWide = canClaim && hasSecondary && (showDone || canAssign);
   const primaryWide = !canClaim && !hasSecondary && !canAssign;
-  return `<div class="card task ${task.done ? 'done' : ''} ${overdue ? 'overdue' : ''}">${recurrenceBadge(task)}
+  const navHtml = taskNavHtml(task);
+  return `<div class="card task ${task.done ? 'done' : ''} ${overdue ? 'overdue' : ''}${navHtml ? ' has-task-nav' : ''}${task.recurrence ? ' has-recur' : ''}">${(navHtml || task.recurrence) ? `<span class="task-corner">${navHtml}${recurrenceBadge(task)}</span>` : ''}
     <div class="task-main">
       <div class="title" dir="auto">${bidiText(task.title)}</div>
       <div class="task-meta">
@@ -1594,11 +1632,13 @@ function calEssentialHtml(day, fmtDay, todayStr) {
   for (const { task, occ } of items) {
     const assignees = users.filter((u) => task.assigneeIds.includes(u.id));
     const time = new Date(occ).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
-    rows.push(`<button type="button" class="cal-essential-row ${task.done && occ === task.dueAt ? 'done' : ''}" data-cal-task="${task.id}" data-cal-occ="${occ}">
+    rows.push(`<div class="cal-essential-row ${task.done && occ === task.dueAt ? 'done' : ''}">
+      <button type="button" class="cal-row-open" data-cal-task="${task.id}" data-cal-occ="${occ}">
       <span class="cal-dot task big"></span><span class="cal-time">${esc(time)}</span>
       <span class="cal-essential-title" dir="auto">${assignees.length ? esc(assignees.map((u) => displayName(u)).join(', ')) + ' · ' : ''}${bidiText(task.title)}</span>
       ${task.recurrence ? `<span class="recur-badge cal" title="${esc(t('recurringBadge'))}">${icon('repeat')}</span>` : ''}
-    </button>`);
+      </button>${taskNavHtml(task)}
+    </div>`);
   }
   for (const exam of dayExams) {
     const child = userById(exam.childId);
@@ -1690,7 +1730,8 @@ function calTimelineHtml(day, fmtDay, todayStr) {
     const claimer = (task.claim && task.claim.occurrenceDueAt === occ) ? userById(task.claim.userId) : null;
     const time = new Date(occ).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
     const bar = assignees.length === 1 ? calBarColor(assignees[0]) : '#0176d3';
-    return `<button type="button" class="cal-timeline-row ${task.done && occ === task.dueAt ? 'done' : ''}" data-cal-task="${task.id}" data-cal-occ="${occ}" style="--bar:${bar}">
+    return `<div class="cal-timeline-row ${task.done && occ === task.dueAt ? 'done' : ''}" style="--bar:${bar}">
+      <button type="button" class="cal-row-open" data-cal-task="${task.id}" data-cal-occ="${occ}">
       <span class="cal-timeline-time">${esc(time)}</span>
       <span class="cal-timeline-bar" aria-hidden="true"></span>
       <span class="cal-timeline-main">
@@ -1698,7 +1739,8 @@ function calTimelineHtml(day, fmtDay, todayStr) {
         <span class="cal-timeline-who"><span class="avatar-stack">${assignees.map((u) => avatar(u, true)).join('')}</span>${esc(assignees.map((u) => displayName(u)).join(', '))}${claimer && task.assigneeIds.length > 1 ? ' · 🙋 ' + esc(displayName(claimer)) : ''}</span>
       </span>
       ${task.recurrence ? `<span class="recur-badge cal" title="${esc(t('recurringBadge'))}" aria-label="${esc(t('recurringBadge'))}">${icon('repeat')}</span>` : ''}
-    </button>`;
+      </button>${taskNavHtml(task)}
+    </div>`;
   });
   return `<h3 class="cal-essential-head">${esc(dayName)} ${day.getDate()}<span class="cal-date">${esc(fmtDay(day))}</span>
     ${day.toDateString() === todayStr ? `<span class="badge">${esc(t('today'))}</span>` : ''}</h3>
@@ -1736,12 +1778,14 @@ function calDayCardHtml(day, items, fmtDay, todayStr) {
       const assignees = users.filter((u) => task.assigneeIds.includes(u.id));
       const claimer = (task.claim && task.claim.occurrenceDueAt === occ) ? userById(task.claim.userId) : null;
       const time = new Date(occ).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
-      return `<button type="button" class="cal-item ${task.done && occ === task.dueAt ? 'done' : ''}" data-cal-task="${task.id}" data-cal-occ="${occ}">
+      return `<div class="cal-item ${task.done && occ === task.dueAt ? 'done' : ''}">
+        <button type="button" class="cal-row-open" data-cal-task="${task.id}" data-cal-occ="${occ}">
         <span class="cal-time">${esc(time)}</span>
         <span class="cal-item-main"><span class="cal-item-title" dir="auto">${bidiText(task.title)}</span>
         <span class="cal-item-who"><span class="avatar-stack">${assignees.map((u) => avatar(u, true)).join('')}</span>${esc(assignees.map((u) => displayName(u)).join(', '))}${claimer && task.assigneeIds.length > 1 ? ' · 🙋 ' + esc(displayName(claimer)) : ''}</span></span>
         ${task.recurrence ? `<span class="recur-badge cal" title="${esc(t('recurringBadge'))}" aria-label="${esc(t('recurringBadge'))}">${icon('repeat')}</span>` : ''}
-      </button>`;
+        </button>${taskNavHtml(task)}
+      </div>`;
     }).join('')}
   </div>`;
 }
@@ -2796,6 +2840,8 @@ function renderAdd() {
         <input type="text" id="t-title" placeholder="${esc(t('taskPlaceholder'))}" value="${esc(editing ? (editing.titleOriginal || editing.title) : '')}">
       </div>
       <p class="field-error" id="t-title-err"></p>
+      <label for="t-address">${t('taskAddress')} <span class="optional-badge">${t('taskAddressOptional')}</span></label>
+      <input type="text" id="t-address" dir="auto" placeholder="${esc(t('taskAddressPlaceholder'))}" value="${esc(editing ? taskLocationText(editing) : '')}">
       ${(editing && isAdmin()) ? `
       <label for="t-title-fr">${t('titleFr')}</label>
       <input type="text" id="t-title-fr" value="${esc(editing.titles?.fr || '')}">
@@ -3000,8 +3046,12 @@ function renderAdd() {
     const btn = e.currentTarget;
     setBusy(btn, true, t('adding'));
     try {
+      const addressText = document.getElementById('t-address')?.value.trim() || '';
+      const originalLocation = editing ? taskLocation(editing) : null;
+      const location = !addressText ? null
+        : (originalLocation && addressText === taskLocationText(editing) ? originalLocation : { address: addressText });
       const payload = {
-        title, dueAt: due.getTime(), assigneeIds: [...selected], allFamily,
+        title, location, dueAt: due.getTime(), assigneeIds: [...selected], allFamily,
         reminderSpecs: [...selectedReminders], recurrence,
         notificationOnly: editing?.notificationOnly === true
           || /^\s*(anniversaire de\s|יום הולדת (?:ל|של\s))/i.test(title),

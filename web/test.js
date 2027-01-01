@@ -338,7 +338,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('manifest à URL canonique stable (chaîne de mise à jour WebAPK intacte) + icônes v9', indexHtml.text.includes('<link rel="manifest" href="/manifest.webmanifest">') && manifest.json.id === '/' && manifest.json.icons.every((i) => i.src.includes('v=9')));
     const swText180 = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
     check('ouverture sans écran noir : coquille cache-first + color-scheme light',
-      swText180.includes('homeflow-v122') && swText180.includes('stale-while-revalidate')
+      swText180.includes('homeflow-v123') && swText180.includes('stale-while-revalidate')
       && swText180.includes("cache.match(e.request")
       && !swText180.includes("e.request.mode === 'navigate' ? 'no-store'")
       && indexHtml.text.includes('<meta name="color-scheme" content="light">'));
@@ -1380,6 +1380,75 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         appJs.text.includes("reminderH3: '3h avant'")
         && appJs.text.includes("reminderH3: '3 שעות לפני'")
         && appJs.text.includes("['h3', 'checkH3']"));
+    }
+    {
+      const locDue = Date.now() + 3 * 86400000;
+      const noLoc = await req('/api/tasks', { method: 'POST', token: adminToken,
+        body: { title: 'Sans adresse test', dueAt: locDue, assigneeIds: [ellaId], reminderSpecs: [] } });
+      const withLoc = await req('/api/tasks', { method: 'POST', token: adminToken,
+        body: { title: 'Avec adresse test', dueAt: locDue, assigneeIds: [ellaId], reminderSpecs: ['h3', 'exact'],
+          recurrence: { type: 'weekly', days: [new Date(locDue).getDay()] },
+          location: { name: 'היכל קבוצת שלמה / הדרייבאן', address: 'רחוב אייזיק רמבה 7, תל אביב-יפו', lat: 32.10916667, lng: 34.81083333 } } });
+      const remindersBefore = JSON.stringify(withLoc.json.task.reminders);
+      const locOnly = await req('/api/tasks/' + withLoc.json.task.id, { method: 'PATCH', token: adminToken,
+        body: { location: { address: 'רחוב אייזיק רמבה 7, תל אביב-יפו' } } });
+      const cleared = await req('/api/tasks/' + withLoc.json.task.id, { method: 'PATCH', token: adminToken,
+        body: { location: null } });
+      const invalidCoords = await req('/api/tasks', { method: 'POST', token: adminToken,
+        body: { title: 'Coordonnees invalides test', dueAt: locDue, assigneeIds: [ellaId], reminderSpecs: [],
+          location: { address: 'Tel Aviv', lat: 999, lng: 999 } } });
+      check('adresse tache : vide=null, remplie stockee, edition adresse seule sans toucher rappels, effacement, coords invalides ignorees',
+        noLoc.json.task.location === null
+        && withLoc.json.task.location.name.includes('הדרייבאן')
+        && withLoc.json.task.location.lat === 32.10916667
+        && locOnly.json.task.location.address.includes('אייזיק רמבה')
+        && JSON.stringify(locOnly.json.task.reminders) === remindersBefore
+        && locOnly.json.pushed === 0
+        && cleared.json.task.location === null
+        && invalidCoords.json.task.location.lat === null
+        && invalidCoords.json.task.location.address === 'Tel Aviv',
+        JSON.stringify([noLoc.json.task, withLoc.json.task, locOnly.json, cleared.json, invalidCoords.json.task]));
+      const autoHeaders = { 'x-homeflow-automation-key': 'test-automation-key' };
+      const autoLocBody = {
+        titleFr: 'Automation adresse test', titleHe: 'בדיקת כתובת',
+        dueAt: locDue + 3600000, assignees: ['ella'], reminderSpecs: ['h3', 'exact'],
+        sourceKey: 'test-automation-location-192',
+      };
+      const autoCreated = await req('/api/automation/tasks', { method: 'POST', headers: autoHeaders, body: autoLocBody });
+      const autoUpdated = await req('/api/automation/tasks', { method: 'POST', headers: autoHeaders,
+        body: { ...autoLocBody, location: { name: 'היכל קבוצת שלמה / הדרייבאן',
+          address: 'רחוב אייזיק רמבה 7, תל אביב-יפו', lat: 32.10916667, lng: 34.81083333 } } });
+      const autoAgain = await req('/api/automation/tasks/' + autoCreated.json.task.id + '/location',
+        { method: 'PATCH', headers: autoHeaders,
+          body: { location: { name: 'היכל קבוצת שלמה / הדרייבאן',
+            address: 'רחוב אייזיק רמבה 7, תל אביב-יפו', lat: 32.10916667, lng: 34.81083333 } } });
+      const autoRead = await req('/api/automation/tasks?sourceKey=test-automation-location-192', { headers: autoHeaders });
+      check('automation adresse : doublon met a jour adresse seule, idempotent, aucun doublon ni push',
+        autoCreated.status === 201 && autoCreated.json.task.location === null
+        && autoUpdated.status === 200 && autoUpdated.json.status === 'duplicate-updated'
+        && autoUpdated.json.task.id === autoCreated.json.task.id
+        && autoUpdated.json.task.location.lat === 32.10916667
+        && JSON.stringify(autoUpdated.json.task.reminders) === JSON.stringify(autoCreated.json.task.reminders)
+        && autoAgain.json.status === 'duplicate' && autoAgain.json.pushed === 0
+        && autoRead.json.tasks.length === 1,
+        JSON.stringify([autoCreated.json, autoUpdated.json, autoAgain.json, autoRead.json]));
+      const stylesLoc = await req('/styles.css');
+      check('app.js adresse : champ optionnel FR/HE, Waze parents, Moovit enfants dont Liroy, calendrier, recurrence sans chevauchement, clair/sombre',
+        appJs.text.includes("taskAddress: 'Adresse / lieu'")
+        && appJs.text.includes("taskAddress: 'כתובת / מקום'")
+        && appJs.text.includes('id="t-address"')
+        && appJs.text.includes('function taskNavHtml(task)')
+        && appJs.text.includes('isLocationParentUser(me)')
+        && appJs.text.includes('https://waze.com/ul?ll=')
+        && appJs.text.includes('https://waze.com/ul?q=')
+        && appJs.text.includes('moovit://directions?dest_lat=')
+        && appJs.text.includes('moovit://directions?dest_name=')
+        && (appJs.text.match(/taskNavHtml\(task\)/g) || []).length >= 4
+        && appJs.text.includes('has-task-nav') && appJs.text.includes('has-recur')
+        && stylesLoc.text.includes('.task-nav-icon{width:34px;height:34px')
+        && stylesLoc.text.includes('.task-nav-icon img.loc-app-icon{width:26px;height:26px')
+        && stylesLoc.text.includes('.task.has-task-nav.has-recur .title{padding-inline-end:76px}')
+        && stylesLoc.text.includes('html[data-theme="dark"] .task-nav-icon'));
     }
     check('app.js : bouton je m’en occupe + calendrier, sans dictée vocale',
       (appJs.text.match(/claimBtn:/g) || []).length === 2
