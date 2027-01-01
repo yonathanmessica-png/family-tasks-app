@@ -387,6 +387,11 @@ input[dir="ltr"]{text-align:left}
    de la barre du bas, demandé par יונתן le 2027-01-01. */
 #shop-add{background:linear-gradient(135deg,#ff7043,#e91e63);color:#fff}
 #shop-add:active{background:linear-gradient(135deg,#ff7043,#e91e63);filter:brightness(.94)}
+/* Bouton Ajouter le membre : exactement le dégradé violet de
+   l’icône Paramètres de la barre du bas, demandé par יונתן
+   le 2027-01-01. */
+#add-member{background:linear-gradient(135deg,#7c4dff,#4527a0);color:#fff}
+#add-member:active{background:linear-gradient(135deg,#7c4dff,#4527a0);filter:brightness(.94)}
 .cal-switch{margin:4px 0 12px}.cal-switch button{flex:1 1 0;min-width:0}
 /* Toggle Calendrier Mois/Semaine/Liste : l’option active prend
    exactement le dégradé de l’icône Calendrier, demandé par יונתן
@@ -718,6 +723,8 @@ html[data-theme="dark"] .screen-courses #shop-add{background:linear-gradient(135
 html[data-theme="dark"] .screen-courses #shop-add:active{background:linear-gradient(135deg,#ff7043,#e91e63);filter:brightness(.94)}
 html[data-theme="dark"] .screen-courses #shop-clear{background:#2c2c2e;border:1px solid #3a3a3c;color:#ff6961}
 html[data-theme="dark"] .cal-switch button.on{background:linear-gradient(135deg,#e040fb,#8e24aa);color:#fff;box-shadow:0 2px 8px rgba(224,64,251,.30)}
+html[data-theme="dark"] #add-member{background:linear-gradient(135deg,#7c4dff,#4527a0);color:#fff}
+html[data-theme="dark"] #add-member:active{background:linear-gradient(135deg,#7c4dff,#4527a0);filter:brightness(.94)}
 html[data-theme="dark"] .screen-ajouter .card.form-section{background:#1c1c1e;border-color:#2c2c2e;box-shadow:0 1px 2px rgba(0,0,0,.35),0 8px 22px rgba(0,0,0,.28)}
 html[data-theme="dark"] .screen-ajouter .form-section.step-what{border-inline-start:4px solid #0a84ff}
 html[data-theme="dark"] .screen-ajouter .form-section.step-who{border-inline-start:4px solid #bf5af2}

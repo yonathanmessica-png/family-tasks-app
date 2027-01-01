@@ -71,6 +71,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes("[['month','calViewMonth'],['week','calViewWeek'],['list','calViewList']]")
       && appJs.text.includes("calViewMonth: 'Mois', calViewWeek: 'Semaine', calViewList: 'Liste'")
       && appJs.text.includes("calViewMonth: 'חודש', calViewWeek: 'שבוע', calViewList: 'רשימה'"));
+    check('styles.css : bouton Ajouter le membre = dégradé exact icône Paramètres, clair et sombre, texte blanc, FR/HE',
+      stylesCss.text.includes('nav.tabs button[data-tab="profil"]{--tab-color:#5e35b1;--tab-soft:#e3defc;--tab-grad:linear-gradient(135deg,#7c4dff,#4527a0)}')
+      && stylesCss.text.includes('#add-member{background:linear-gradient(135deg,#7c4dff,#4527a0);color:#fff}')
+      && stylesCss.text.includes('html[data-theme="dark"] #add-member{background:linear-gradient(135deg,#7c4dff,#4527a0);color:#fff}')
+      && appJs.text.includes('class="btn" id="add-member"')
+      && appJs.text.includes("addMember: 'Ajouter le membre'")
+      && appJs.text.includes("addMember: 'הוסף את החבר'"));
     check('Super admin : badge, 3 cards collapse FR/HE, une seule ouverte, clair/sombre/RTL',
       appJs.text.includes("superAdmin: '★ Super admin'") && appJs.text.includes("superAdmin: '★ מנהל על'")
       && appJs.text.includes("superNotifHealth: 'Santé des notifications'") && appJs.text.includes("superNotifHealth: 'מצב ההתראות'")
@@ -369,7 +376,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('manifest à URL canonique stable (chaîne de mise à jour WebAPK intacte) + icônes v9', indexHtml.text.includes('<link rel="manifest" href="/manifest.webmanifest">') && manifest.json.id === '/' && manifest.json.icons.every((i) => i.src.includes('v=9')));
     const swText180 = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
     check('ouverture sans écran noir : coquille cache-first + color-scheme light',
-      swText180.includes('homeflow-v126') && swText180.includes('stale-while-revalidate')
+      swText180.includes('homeflow-v127') && swText180.includes('stale-while-revalidate')
       && swText180.includes("cache.match(e.request")
       && !swText180.includes("e.request.mode === 'navigate' ? 'no-store'")
       && indexHtml.text.includes('<meta name="color-scheme" content="light">'));
