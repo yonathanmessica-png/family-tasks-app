@@ -387,7 +387,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('manifest à URL canonique stable (chaîne de mise à jour WebAPK intacte) + icônes v9', indexHtml.text.includes('<link rel="manifest" href="/manifest.webmanifest">') && manifest.json.id === '/' && manifest.json.icons.every((i) => i.src.includes('v=9')));
     const swText180 = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
     check('ouverture sans écran noir : coquille cache-first + color-scheme light',
-      swText180.includes('homeflow-v128') && swText180.includes('stale-while-revalidate')
+      swText180.includes('homeflow-v129') && swText180.includes('stale-while-revalidate')
       && swText180.includes("cache.match(e.request")
       && !swText180.includes("e.request.mode === 'navigate' ? 'no-store'")
       && indexHtml.text.includes('<meta name="color-scheme" content="light">'));
@@ -644,7 +644,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes("icon('waze')") && appJs.text.includes("icon('moovit')") && appJs.text.includes("icon('gmap')")
       && stylesNav.text.includes('.loc-nav-btn.waze,.loc-nav-btn.moovit,.loc-nav-btn.gmap{background:#eef5fc;color:var(--accent-dark)}')
       && stylesNav.text.includes('html[data-theme="dark"] .loc-nav-btn.waze,html[data-theme="dark"] .loc-nav-btn.moovit,html[data-theme="dark"] .loc-nav-btn.gmap{background:#2c2c2e;border:1px solid #3a3a3c;color:#f5f5f7}')
-      && stylesNav.text.includes('html[data-theme="dark"] .loc-where-btn{background:#2c2c2e;border:1px solid #3a3a3c;color:#0a84ff}')
+      && stylesNav.text.includes('html[data-theme="dark"] .loc-where-btn{background:linear-gradient(135deg,#26c6da,#00838f);border:0;color:#fff}')
       && stylesNav.text.includes('.loc-nav-btn img.loc-app-icon{border-radius:9px;object-fit:cover')
       && appJs.text.includes('icons.appfigures.com/5934566/512')
       && appJs.text.includes('is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/14/a0/59/14a05957-55ef-72cf-16ef-896305b15fb4/Placeholder.mill/400x400bb.webp')
@@ -654,7 +654,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && stylesNav.text.includes('.loc-pin-dot .avatar{width:38px;height:38px')
       && stylesNav.text.includes('border:3px solid var(--pin)')
       && stylesNav.text.includes('html[data-theme="dark"] .loc-card{background:#1c1c1e;border-color:#2c2c2e')
-      && stylesNav.text.includes('html[data-theme="dark"] #loc-share{background:#0a84ff;color:#fff}')
+      && stylesNav.text.includes('html[data-theme="dark"] #loc-share{background:linear-gradient(135deg,#26c6da,#00838f);color:#fff}')
       && stylesNav.text.includes('html[data-theme="dark"] .loc-pin-label{background:#000;color:#fff')
       && stylesNav.text.includes('.loc-nav-btn.waze,.loc-nav-btn.moovit,.loc-nav-btn.gmap{background:#eef5fc;color:var(--accent-dark)}')
       && stylesNav.text.includes('.loc-nav-btn img.loc-app-icon{border-radius:9px;object-fit:cover')
@@ -743,7 +743,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && !stylesNav.text.includes('.loc-road')
       && stylesNav.text.includes('.loc-pin-dot{position:relative;width:44px;height:44px')
       && stylesNav.text.includes('.loc-where-btn{width:100%')
-      && stylesNav.text.includes('background:#c9f2e4'));
+      && !stylesNav.text.includes('background:#c9f2e4'));
+    check('styles : boutons Position Partager/Où es-tu turquoise dégradé onglet מיקום clair+sombre FR/HE',
+      stylesNav.text.includes('nav.tabs button[data-tab="localisation"]{--tab-color:#00838f;--tab-soft:#d7f0f2;--tab-grad:linear-gradient(135deg,#26c6da,#00838f)}')
+      && stylesNav.text.includes('#loc-share{background:linear-gradient(135deg,#26c6da,#00838f);color:#fff}')
+      && stylesNav.text.includes('background:linear-gradient(135deg,#26c6da,#00838f);color:#fff;font:inherit')
+      && stylesNav.text.includes('html[data-theme="dark"] #loc-share{background:linear-gradient(135deg,#26c6da,#00838f);color:#fff}')
+      && stylesNav.text.includes('html[data-theme="dark"] .loc-where-btn{background:linear-gradient(135deg,#26c6da,#00838f);border:0;color:#fff}')
+      && appJs.text.includes("locShareBtn: 'Partager ma position'")
+      && appJs.text.includes("locShareBtn: 'שתף את המיקום שלי'")
+      && appJs.text.includes("locWhereM: 'איפה אתה ?'")
+      && appJs.text.includes("locWhereF: 'איפה את ?'"));
 
     /* --- Fuseau : serveur en UTC, rappels en heure d'Israël ---
        Tâche due dimanche 27/12/2026 à 09:39 en Israël = 07:39 UTC.
