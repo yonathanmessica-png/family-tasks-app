@@ -1,6 +1,6 @@
 'use strict';
 /* HomeFlow — PWA bilingue français / hébreu (RTL). Onglets Tâches / Ajouter / Famille. */
-const APP_VERSION = '2027-01-01-198';
+const APP_VERSION = '2027-01-01-199';
 const $app = document.getElementById('app');
 /* Ouverture (יונתן 2026-12-31) : l'animation est un petit loader
    simple, blanc, HomeFlow + toit qui monte/descend. Le point dur

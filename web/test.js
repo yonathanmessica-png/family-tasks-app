@@ -387,7 +387,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('manifest à URL canonique stable (chaîne de mise à jour WebAPK intacte) + icônes v9', indexHtml.text.includes('<link rel="manifest" href="/manifest.webmanifest">') && manifest.json.id === '/' && manifest.json.icons.every((i) => i.src.includes('v=9')));
     const swText180 = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
     check('ouverture sans écran noir : coquille cache-first + color-scheme light',
-      swText180.includes('homeflow-v129') && swText180.includes('stale-while-revalidate')
+      swText180.includes('homeflow-v130') && swText180.includes('stale-while-revalidate')
       && swText180.includes("cache.match(e.request")
       && !swText180.includes("e.request.mode === 'navigate' ? 'no-store'")
       && indexHtml.text.includes('<meta name="color-scheme" content="light">'));
@@ -2394,7 +2394,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('notes : admin voit les 27 notes de Yair, plus récente d’abord',
       adminGrades.json.grades.length === 27
       && adminGrades.json.grades.every((g) => g.childId === yairId)
-      && adminGrades.json.grades[0].date === '2026-12-20' && adminGrades.json.grades[0].grade === 65
+      && adminGrades.json.grades[0].date === '2026-12-20' && adminGrades.json.grades[0].grade === 66
       && adminGrades.json.grades.at(-1).date === '2026-09-16',
       JSON.stringify(adminGrades.json.grades.slice(0, 2)));
     const yairGrades = await req('/api/grades', { token: yairToken });
@@ -2403,6 +2403,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && yairGrades.json.grades.some((g) => g.subject === 'אנגלית' && g.date === '2026-11-24' && g.grade === 70));
     const ellaGrades = await req('/api/grades', { token: ellaShopToken });
     check('notes : Ella ne voit aucune note de Yair', ellaGrades.json.grades.length === 0);
+    const automationGrades = await req('/api/automation/grades', { headers: { 'x-homeflow-automation-key': 'test-automation-key' } });
+    check('notes : automation relit 27 notes, hébreu 20/12 corrigé à 66, aucun doublon',
+      automationGrades.json.grades.length === 27
+      && automationGrades.json.grades[0].date === '2026-12-20'
+      && automationGrades.json.grades[0].grade === 66
+      && new Set(automationGrades.json.grades.map((g) => g.id)).size === 27,
+      JSON.stringify(automationGrades.json.grades?.slice(0, 2)));
     /* Emplois du temps (יונתן 2026-12-29) : onglet École / בית ספר,
        collapse sous les notes, admins = les trois, enfant = le sien. */
     const liroyTtMember = await req('/api/users', { method: 'POST', token: adminToken,

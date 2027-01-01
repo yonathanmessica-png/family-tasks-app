@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2027-01-01-198';
+const APP_VERSION = '2027-01-01-199';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -2661,7 +2661,7 @@ const YAIR_GRADE_SUBJECTS = {
   'מתמטיקה': 'Maths', 'פיזיקה': 'Physique', 'חינוך גופני': 'Sport',
 };
 const YAIR_GRADES = [
-  ['עברית','2026-12-20',65],['מבוא למדעים','2026-11-29',85],['תנ"ך','2026-11-29',100],
+  ['עברית','2026-12-20',66],['מבוא למדעים','2026-11-29',85],['תנ"ך','2026-11-29',100],
   ['מדעי המחשב','2026-11-26',80],['אנגלית','2026-11-24',70],['אנגלית','2026-11-24',51],
   ['היסטוריה','2026-11-23',46],['מתמטיקה','2026-11-08',68],['מתמטיקה','2026-11-08',45],
   ['עברית','2026-11-02',69],['מדעי המחשב','2026-10-29',90],['אנגלית','2026-10-28',80],
@@ -2671,10 +2671,19 @@ const YAIR_GRADES = [
   ['אנגלית','2026-10-08',64],['אנגלית','2026-10-08',41],['אנגלית','2026-10-08',53],
   ['מדעי המחשב','2026-10-08',68],['מתמטיקה','2026-09-16',80],['מתמטיקה','2026-09-16',90],
 ];
+const SEED_YAIR_GRADES_CORRECTION_KEY = 'yair-notes-mashov-2027-01-01-correction-v1';
 function seedYairGrades(state, now = Date.now()) {
   if (!state?.users?.length) return false;
   state.grades ||= []; state.seeds ||= {};
-  if (state.seeds[SEED_YAIR_GRADES_KEY]) return false;
+  if (state.seeds[SEED_YAIR_GRADES_KEY]) {
+    if (state.seeds[SEED_YAIR_GRADES_CORRECTION_KEY]) return false;
+    const existing = state.grades.find((g) => g.date === '2026-12-20'
+      && (g.subjects?.he === 'עברית' || g.subject === 'עברית') && g.grade === 65);
+    if (existing) existing.grade = 66;
+    state.seeds[SEED_YAIR_GRADES_CORRECTION_KEY] = { at: now, corrected: existing ? 1 : 0 };
+    console.log(`[seed] correction note hébreu Yair 20/12/2026 : ${existing ? '65 -> 66' : 'déjà corrigée/absente'}.`);
+    return true;
+  }
   const yair = state.users.find((u) =>
     ['yair','יאיר'].includes(normName(u.username)) || ['yair','יאיר'].includes(normName(u.name))
     || ['yair','יאיר'].includes(normName(u.nameFr)) || u.nameHe === 'יאיר' || u.name === 'יאיר');
@@ -3713,6 +3722,19 @@ async function api(req, res, url) {
     { const token = await makeSession(user); return sendJson(res, 200, { token, user: publicUser(user, true) }, { 'Set-Cookie': sessionCookie(token) }); }
   }
 
+
+  /* Lecture automatisée des notes de Yair pour vérification Muse.
+     Clé automation requise, aucune écriture, aucune notification. */
+  if (p === '/api/automation/grades' && method === 'GET') {
+    if (!automationAuthorized(req)) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+    const yair = db.users.find((u) => ['yair','יאיר'].includes(normName(u.username))
+      || ['yair','יאיר'].includes(normName(u.nameFr)) || u.nameHe === 'יאיר');
+    const grades = [...(db.grades || [])]
+      .filter((g) => !yair || g.childId === yair.id)
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+      .map((g) => ({ id: g.id, childId: g.childId, date: g.date, grade: g.grade, subjects: g.subjects }));
+    return sendJson(res, 200, { ok: true, grades, meta: automationTaskMeta() });
+  }
 
   /* Import automatisé des contrôles/devoirs depuis les e-mails d'école.
      Clé privée requise ; seuls Yair/Ella, dates claires déjà extraites
@@ -5044,4 +5066,4 @@ if (require.main === module) loadDb()
   })
   .catch((err) => { console.error(err.message); process.exit(1); });
 
-module.exports = { isAdmin, isSuperAdmin, isYonathanUser, ensureSuperAdmin, birthdayTitles, birthdaySummary, validBirthdayInput, nextBirthdayDue, sanitizeExport, isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, timetablesForUser, timetableChildKey, TIMETABLES, schoolContactsForUser, SCHOOL_CONTACTS, seedYairGrades, SEED_YAIR_GRADES_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, seedEllaMathsRetake, SEED_ELLA_MATHS_RETAKE_KEY, seedWeddingPassportReminders, SEED_WEDDING_PASSPORT_KEY, seedMeitarWorkshops, SEED_MEITAR_WORKSHOPS_KEY, seedLiamBirthday, SEED_LIAM_BIRTHDAY_KEY, seedSelectedBirthdays, SEED_SELECTED_BIRTHDAYS_KEY, SELECTED_BIRTHDAYS, isNotificationOnlyTask, isBirthdayTitle, isBirthdayTask, isTaskDisplayed, normalizeRecurrence, firstOccurrence, nextOccurrence, taskReminderEmoji, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, normalizeShoppingQuantity, legacyShoppingQuantity, backfillShoppingQuantities, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
+module.exports = { isAdmin, isSuperAdmin, isYonathanUser, ensureSuperAdmin, birthdayTitles, birthdaySummary, validBirthdayInput, nextBirthdayDue, sanitizeExport, isPickupPromptTask, pickupPromptPhase, pickupChildren, reminderTargetsForTask, claimCompletesTask, recurringClaimResetAt, advanceRecurringTask, isHomeworkLateAlertDue, homeworkLateRecipients, lateHomeworkCandidates, checkHomeworkLateAlert, weatherDateKey, isWeatherAlertDue, weatherRecipients, evaluateMetWeather, evaluateOpenMeteoWeather, checkWeatherAlert, canSeeTask, canSeeExam, canSeeGrade, timetablesForUser, timetableChildKey, TIMETABLES, schoolContactsForUser, SCHOOL_CONTACTS, seedYairGrades, SEED_YAIR_GRADES_KEY, SEED_YAIR_GRADES_CORRECTION_KEY, YAIR_GRADES, isParent, lastFridayMidnightJerusalem, clearShoppingOnFriday, examReminderInstants, normalizeExamReminderSpecs, parseExamDate, subjectDictLookup, isExamChild, ensureAdminExists, restoreOwnerAdmin, seedWeekEllaYair, SEED_WEEK_KEY, seedYairDoctor, SEED_YAIR_DOCTOR_KEY, seedYairMedicines, SEED_YAIR_MEDICINES_KEY, seedYonathanHapoalim, SEED_YONATHAN_HAPOALIM_KEY, seedEllaMathsRetake, SEED_ELLA_MATHS_RETAKE_KEY, seedWeddingPassportReminders, SEED_WEDDING_PASSPORT_KEY, seedMeitarWorkshops, SEED_MEITAR_WORKSHOPS_KEY, seedLiamBirthday, SEED_LIAM_BIRTHDAY_KEY, seedSelectedBirthdays, SEED_SELECTED_BIRTHDAYS_KEY, SELECTED_BIRTHDAYS, isNotificationOnlyTask, isBirthdayTitle, isBirthdayTask, isTaskDisplayed, normalizeRecurrence, firstOccurrence, nextOccurrence, taskReminderEmoji, fixSeededBidiTitles, automationAuthorized, normalizedSubjectKey, examDuplicate, findExamChild, dictionaryProductPhoto, backfillShoppingPhotos, validProductImageUrl, normalizeProductName, productSearchQueries, PRODUCT_CATALOG, catalogProduct, catalogExactNames, backfillShoppingCatalogNames, repairWrittenLanguage, detectTextLang, productSearchHost, translateShoppingQuantity, normalizeShoppingQuantity, legacyShoppingQuantity, backfillShoppingQuantities, ramiCategoryForItem, ramiCategoryForCatalogEntry, RAMI_CATEGORIES, shopEffectiveCategory, isWhiteBackgroundPhotoBuffer, whiteBackgroundStats, decodeProductImage, isIsraeliProductCandidate, isForeignProductPhotoUrl, isCarrefourBrandCandidate, isProductCandidateForStore };
