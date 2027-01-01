@@ -939,9 +939,9 @@ html[data-theme="dark"] .tt-main small,html[data-theme="dark"] .tt-missing{color
 .zone-icon{flex:0 0 auto;width:44px;height:44px;border-radius:50%;display:inline-flex;
   align-items:center;justify-content:center;color:#fff}
 .zone-icon svg{width:23px;height:23px}
-.zone-icon-notes{background:#ff9f0a}
-.zone-icon-planning{background:#0d9488}
-.zone-icon-contacts{background:#8b5cf6}
+.zone-icon-notes{background:linear-gradient(135deg,#ffb300,#f57c00)}
+.zone-icon-planning{background:linear-gradient(135deg,#2dd4bf,#0d9488)}
+.zone-icon-contacts{background:linear-gradient(135deg,#a78bfa,#7c3aed)}
 .zone-chevron-notes{color:#ff9f0a;margin-inline-start:auto}
 .zone-chevron-contacts{color:#8b5cf6;margin-inline-start:auto}
 .zone-body{border-top:1px solid var(--line)}
@@ -962,7 +962,9 @@ html[data-theme="dark"] .tt-main small,html[data-theme="dark"] .tt-missing{color
 html[data-theme="dark"] .zone-body,html[data-theme="dark"] .tt-inner + .tt-inner,
 html[data-theme="dark"] .contact-row + .contact-row{border-color:#2c2c2e}
 html[data-theme="dark"] .grades-card.contacts-card{border-inline-start-color:#a78bfa}
-html[data-theme="dark"] .zone-icon-planning{background:#0f766e}
+html[data-theme="dark"] .zone-icon-notes{background:linear-gradient(135deg,#ffb300,#f57c00)}
+html[data-theme="dark"] .zone-icon-planning{background:linear-gradient(135deg,#2dd4bf,#0d9488)}
+html[data-theme="dark"] .zone-icon-contacts{background:linear-gradient(135deg,#a78bfa,#7c3aed)}
 html[data-theme="dark"] .zone-chevron-contacts{color:#a78bfa}
 html[data-theme="dark"] .contact-number{color:#a8a8b3}
 html[data-theme="dark"] .contact-action-gmail{border-color:#3a3a3c}

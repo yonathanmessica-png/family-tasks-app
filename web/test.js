@@ -78,6 +78,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && appJs.text.includes('class="btn" id="add-member"')
       && appJs.text.includes("addMember: 'Ajouter le membre'")
       && appJs.text.includes("addMember: 'הוסף את החבר'"));
+    check('styles.css : icônes École Notes/Planning/Contacts en dégradés orange/turquoise/violet, clair et sombre, FR/HE',
+      stylesCss.text.includes('.zone-icon{flex:0 0 auto;width:44px;height:44px;border-radius:50%')
+      && stylesCss.text.includes('.zone-icon-notes{background:linear-gradient(135deg,#ffb300,#f57c00)}')
+      && stylesCss.text.includes('.zone-icon-planning{background:linear-gradient(135deg,#2dd4bf,#0d9488)}')
+      && stylesCss.text.includes('.zone-icon-contacts{background:linear-gradient(135deg,#a78bfa,#7c3aed)}')
+      && stylesCss.text.includes('html[data-theme="dark"] .zone-icon-notes{background:linear-gradient(135deg,#ffb300,#f57c00)}')
+      && stylesCss.text.includes('html[data-theme="dark"] .zone-icon-planning{background:linear-gradient(135deg,#2dd4bf,#0d9488)}')
+      && stylesCss.text.includes('html[data-theme="dark"] .zone-icon-contacts{background:linear-gradient(135deg,#a78bfa,#7c3aed)}')
+      && appJs.text.includes("zoneNotes: 'Notes'") && appJs.text.includes("zoneNotes: 'ציונים'")
+      && appJs.text.includes("zonePlanning: 'Planning'") && appJs.text.includes("zonePlanning: 'מ. שעות'")
+      && appJs.text.includes("zoneContacts: 'Contacts école'") && appJs.text.includes("zoneContacts: 'אנשי קשר'"));
     check('Super admin : badge, 3 cards collapse FR/HE, une seule ouverte, clair/sombre/RTL',
       appJs.text.includes("superAdmin: '★ Super admin'") && appJs.text.includes("superAdmin: '★ מנהל על'")
       && appJs.text.includes("superNotifHealth: 'Santé des notifications'") && appJs.text.includes("superNotifHealth: 'מצב ההתראות'")
@@ -376,7 +387,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('manifest à URL canonique stable (chaîne de mise à jour WebAPK intacte) + icônes v9', indexHtml.text.includes('<link rel="manifest" href="/manifest.webmanifest">') && manifest.json.id === '/' && manifest.json.icons.every((i) => i.src.includes('v=9')));
     const swText180 = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
     check('ouverture sans écran noir : coquille cache-first + color-scheme light',
-      swText180.includes('homeflow-v127') && swText180.includes('stale-while-revalidate')
+      swText180.includes('homeflow-v128') && swText180.includes('stale-while-revalidate')
       && swText180.includes("cache.match(e.request")
       && !swText180.includes("e.request.mode === 'navigate' ? 'no-store'")
       && indexHtml.text.includes('<meta name="color-scheme" content="light">'));
