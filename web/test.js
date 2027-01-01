@@ -57,6 +57,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('app.js : aucun bandeau traduction (réessai silencieux téléphone)', !appJs.text.includes('Traduction en attente') && appJs.text.includes('translatePendingTitlesFromPhone'));
     const stylesCss = await req('/styles.css');
     check('styles.css : icônes des boutons contraintes (plus de bouton géant)', stylesCss.text.includes('.btn svg{width:20px;height:20px'));
+    check('styles.css : bouton ajout Courses = dégradé exact icône Courses, clair et sombre, texte blanc',
+      stylesCss.text.includes('nav.tabs button[data-tab="courses"]{--tab-color:#d81b60;--tab-soft:#fbdce8;--tab-grad:linear-gradient(135deg,#ff7043,#e91e63)}')
+      && stylesCss.text.includes('#shop-add{background:linear-gradient(135deg,#ff7043,#e91e63);color:#fff}')
+      && stylesCss.text.includes('html[data-theme="dark"] .screen-courses #shop-add{background:linear-gradient(135deg,#ff7043,#e91e63);color:#fff}')
+      && appJs.text.includes('class="btn" id="shop-add"')
+      && appJs.text.includes("shopAdd: 'Ajouter à la liste'")
+      && appJs.text.includes("shopAdd: 'הוסף לרשימה'"));
     check('styles.css : flèches récurrence vert vif épais sur fond bleu clair',
       stylesCss.text.includes('.recur-badge{') && stylesCss.text.includes('background:var(--accent-soft);color:#00a651'));
     check('styles.css : je m’en occupe non réclamé = blanc neutre, réclamé par moi = bleu plein, autre = atténué',
@@ -338,7 +345,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('manifest à URL canonique stable (chaîne de mise à jour WebAPK intacte) + icônes v9', indexHtml.text.includes('<link rel="manifest" href="/manifest.webmanifest">') && manifest.json.id === '/' && manifest.json.icons.every((i) => i.src.includes('v=9')));
     const swText180 = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
     check('ouverture sans écran noir : coquille cache-first + color-scheme light',
-      swText180.includes('homeflow-v124') && swText180.includes('stale-while-revalidate')
+      swText180.includes('homeflow-v125') && swText180.includes('stale-while-revalidate')
       && swText180.includes("cache.match(e.request")
       && !swText180.includes("e.request.mode === 'navigate' ? 'no-store'")
       && indexHtml.text.includes('<meta name="color-scheme" content="light">'));
@@ -636,7 +643,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       && stylesNav.text.includes('border-inline-start:4px solid #ff375f')
       && stylesNav.text.includes('html[data-theme="dark"] .screen-courses .shop-check{background:#2c2c2e;border-color:#ff375f')
       && stylesNav.text.includes('html[data-theme="dark"] .screen-courses .shop-product-photo{background:#fff;border-color:#3a3a3c}')
-      && stylesNav.text.includes('html[data-theme="dark"] .screen-courses #shop-add{background:#e91e63;color:#fff}')
+      && stylesNav.text.includes('html[data-theme="dark"] .screen-courses #shop-add{background:linear-gradient(135deg,#ff7043,#e91e63);color:#fff}')
       && stylesNav.text.includes('html[data-theme="dark"] .screen-ajouter .form-section.step-when{border-inline-start:4px solid #30d158}')
       && stylesNav.text.includes('.form-section.step-who .section-num{background:#8b3dff}')
       && stylesNav.text.includes('.form-section.step-reminders .section-num{background:#f28c13}')
