@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2027-01-01-192';
+const APP_VERSION = '2027-01-01-193';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -2371,6 +2371,36 @@ function automationTaskMeta() {
     persistent: store.persistent,
   };
 }
+function automationExamSummary(exam) {
+  const child = db.users.find((u) => u.id === exam.childId);
+  return {
+    id: exam.id,
+    type: exam.type,
+    child: {
+      nameFr: child?.nameFr || knownNames(child)?.fr || child?.name || null,
+      nameHe: child?.nameHe || knownNames(child)?.he || child?.name || null,
+      pushDevices: db.pushSubs.filter((sub) => sub.userId === exam.childId).length,
+    },
+    subject: exam.subject,
+    subjectFr: exam.subjects?.fr || exam.subject,
+    subjectHe: exam.subjects?.he || exam.subject,
+    date: exam.date,
+    time: exam.time || null,
+    dueAt: exam.dueAt,
+    dueAtIso: new Date(exam.dueAt).toISOString(),
+    reminderSpecs: exam.reminderSpecs || [],
+    reminders: (exam.reminders || []).map((r) => ({
+      kind: r.kind, spec: r.spec || null, days: r.days || null,
+      at: r.at, atIso: new Date(r.at).toISOString(),
+      sent: !!r.sent, attempts: r.attempts || 0,
+      occurrenceDueAt: r.occurrenceDueAt || exam.dueAt,
+    })).sort((a, b) => a.at - b.at),
+    done: !!exam.done,
+    source: exam.source || null,
+    sourceKey: exam.sourceKey || null,
+    createdAt: exam.createdAt || null,
+  };
+}
 
 /* Seed ponctuel approuvé par יונתן le 2026-12-26 : tâches + contrôles
    d'Ella et Yair pour la semaine du 27/12/2026. Idempotent : marqueur
@@ -3520,38 +3550,92 @@ async function api(req, res, url) {
 
   /* Import automatisé des contrôles/devoirs depuis les e-mails d'école.
      Clé privée requise ; seuls Yair/Ella, dates claires déjà extraites
-     par le contrôle Gmail. Réponse : créés / doublons ignorés / rejetés. */
-  if (p === '/api/automation/exams' && method === 'POST') {
+     par le contrôle Gmail. GET relit les éléments live pour vérifier
+     avant création. POST accepte des titres FR/HE exacts et réconcilie
+     un doublon sémantique sans notification immédiate. */
+  if (p === '/api/automation/exams' && (method === 'GET' || method === 'POST')) {
     if (!automationAuthorized(req)) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+    if (method === 'GET') {
+      const child = findExamChild(db.users, url.searchParams.get('child'));
+      const type = EXAM_TYPES.includes(url.searchParams.get('type')) ? url.searchParams.get('type') : null;
+      const date = String(url.searchParams.get('date') || '').trim();
+      const sourceKey = String(url.searchParams.get('sourceKey') || '').trim();
+      if (!sourceKey && !(child && type && /^\d{4}-\d{2}-\d{2}$/.test(date))) {
+        return sendJson(res, 400, { ok: false, error: 'invalid' });
+      }
+      const exams = (db.exams || []).filter((exam) => sourceKey
+        ? exam.sourceKey === sourceKey
+        : (exam.childId === child.id && exam.type === type && exam.date === date));
+      return sendJson(res, 200, { ok: true, exams: exams.map(automationExamSummary),
+        meta: automationTaskMeta() });
+    }
     const items = Array.isArray(body.items) ? body.items.slice(0, 50) : [];
     const creator = db.users.find((u) => isAdmin(u)
       && (['yonathan','yonatan','jonathan'].includes(normName(u.username))
         || ['yonathan','yonatan','jonathan'].includes(normName(u.nameFr)) || u.nameHe === 'יונתן'))
       || db.users.find((u) => isAdmin(u));
     const created = [], skipped = [], rejected = [];
+    let changed = false;
     for (const item of items) {
       const child = findExamChild(db.users, item?.child);
       const type = EXAM_TYPES.includes(item?.type) ? item.type : null;
-      const subject = String(item?.subject || '').trim().slice(0, 80);
+      const subjectFr = String(item?.subjectFr || '').trim().slice(0, 120);
+      const subjectHe = String(item?.subjectHe || '').trim().slice(0, 120);
+      const subject = String(item?.subject || subjectFr || subjectHe || '').trim().slice(0, 120);
+      const subjectKey = String(item?.subjectKey || '').trim().slice(0, 80);
       const parsed = parseExamDate(item?.date, item?.time);
       const sourceKey = String(item?.sourceKey || '').trim().slice(0, 200) || null;
-      if (!child || !type || !subject || !parsed) {
+      if (!child || !type || !subject || !parsed || (!!subjectFr !== !!subjectHe)) {
         rejected.push({ child: item?.child || null, type: item?.type || null,
           subject: subject || null, date: item?.date || null, reason: 'invalid' });
         continue;
       }
-      const candidate = { childId: child.id, type, subject, date: parsed.date, sourceKey };
-      if (db.exams.some((e) => examDuplicate(e, candidate))) {
-        skipped.push({ child: item.child, type, subject, date: parsed.date, reason: 'duplicate' });
-        continue;
-      }
-      const subjectLang = detectTextLang(subject, 'he');
-      const localized = await localizedSubject(subject, subjectLang);
       const specs = normalizeExamReminderSpecs(
         Array.isArray(item.reminderSpecs) && item.reminderSpecs.length ? item.reminderSpecs : ['d2', 'veille']);
+      const candidate = { childId: child.id, type, subject, date: parsed.date, sourceKey };
+      const existing = (db.exams || []).find((e) => examDuplicate(e, candidate)
+        || (subjectKey && e.childId === child.id && e.type === type && e.date === parsed.date
+          && [e.subject, e.subjects?.fr, e.subjects?.he].filter(Boolean)
+            .map(normalizedSubjectKey).includes(normalizedSubjectKey(subjectKey))));
+      if (existing) {
+        let updated = false;
+        if (subjectFr && subjectHe
+            && (existing.subjects?.fr !== subjectFr || existing.subjects?.he !== subjectHe)) {
+          existing.subject = subject;
+          existing.subjectLang = 'fr';
+          existing.subjects = { fr: subjectFr, he: subjectHe };
+          existing.translationPending = [];
+          existing.manualSubjects = { fr: true, he: true };
+          updated = true;
+        }
+        if (Array.isArray(item.reminderSpecs) && item.reminderSpecs.length
+            && JSON.stringify(normalizeExamReminderSpecs(existing.reminderSpecs)) !== JSON.stringify(specs)) {
+          const oldByKind = new Map((existing.reminders || []).map((r) => [r.kind, r]));
+          existing.reminderSpecs = specs;
+          existing.reminders = examReminderInstants(existing.dueAt, specs).map((r) => {
+            const old = oldByKind.get(r.kind);
+            return old ? { ...r, sent: !!old.sent, sentAt: old.sentAt || null,
+              attempts: old.attempts || 0, lastAttemptAt: old.lastAttemptAt || null,
+              nextRetryAt: old.nextRetryAt || null } : r;
+          });
+          updated = true;
+        }
+        if (updated) {
+          existing.updatedAt = Date.now();
+          changed = true;
+        }
+        skipped.push({ id: existing.id, child: item.child, type, subject, date: parsed.date,
+          reason: 'duplicate', updated, exam: automationExamSummary(existing) });
+        continue;
+      }
+      const subjectLang = subjectFr ? 'fr' : detectTextLang(subject, 'he');
+      const localized = subjectFr && subjectHe
+        ? { subjects: { fr: subjectFr, he: subjectHe }, pending: [] }
+        : await localizedSubject(subject, subjectLang);
       const exam = {
         id: uid(), type, childId: child.id, subject, subjectLang,
         subjects: localized.subjects, translationPending: localized.pending,
+        manualSubjects: subjectFr && subjectHe ? { fr: true, he: true } : null,
         translationLastAttemptAt: Date.now(), date: parsed.date, time: parsed.time,
         dueAt: parsed.dueAt, reminderSpecs: specs,
         reminders: examReminderInstants(parsed.dueAt, specs),
@@ -3560,12 +3644,14 @@ async function api(req, res, url) {
         source: 'school-email-automation', sourceKey,
       };
       db.exams.push(exam);
-      created.push({ id: exam.id, child: item.child, type, subject, date: parsed.date });
+      changed = true;
+      created.push({ id: exam.id, child: item.child, type, subject, date: parsed.date,
+        exam: automationExamSummary(exam) });
     }
-    if (created.length) await saveDb();
-    return sendJson(res, 200, { ok: true, created, skipped, rejected });
+    if (changed) await saveDb();
+    return sendJson(res, 200, { ok: true, pushed: 0, created, skipped, rejected,
+      meta: automationTaskMeta() });
   }
-
 
 
   /* Création/lecture idempotente d'une tâche dictée par יונתן via

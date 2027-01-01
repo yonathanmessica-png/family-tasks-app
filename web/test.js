@@ -338,7 +338,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('manifest à URL canonique stable (chaîne de mise à jour WebAPK intacte) + icônes v9', indexHtml.text.includes('<link rel="manifest" href="/manifest.webmanifest">') && manifest.json.id === '/' && manifest.json.icons.every((i) => i.src.includes('v=9')));
     const swText180 = fs.readFileSync(path.join(__dirname, 'public', 'sw.js'), 'utf8');
     check('ouverture sans écran noir : coquille cache-first + color-scheme light',
-      swText180.includes('homeflow-v123') && swText180.includes('stale-while-revalidate')
+      swText180.includes('homeflow-v124') && swText180.includes('stale-while-revalidate')
       && swText180.includes("cache.match(e.request")
       && !swText180.includes("e.request.mode === 'navigate' ? 'no-store'")
       && indexHtml.text.includes('<meta name="color-scheme" content="light">'));
@@ -1449,6 +1449,48 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         && stylesLoc.text.includes('.task-nav-icon img.loc-app-icon{width:26px;height:26px')
         && stylesLoc.text.includes('.task.has-task-nav.has-recur .title{padding-inline-end:76px}')
         && stylesLoc.text.includes('html[data-theme="dark"] .task-nav-icon'));
+    }
+    {
+      const autoHeaders = { 'x-homeflow-automation-key': 'test-automation-key' };
+      const examBody = { items: [{
+        child: 'ella', type: 'homework', subject: 'Anglais — présentation à rendre',
+        subjectFr: 'Anglais — présentation à rendre', subjectHe: 'אנגלית — מצגת להגשה',
+        subjectKey: 'anglais', date: '2027-01-06', time: '08:00',
+        reminderSpecs: ['d2', 'veille'], sourceKey: 'test-ella-english-presentation-2027-01-06',
+      }] };
+      const before = await req('/api/automation/exams?child=ella&type=homework&date=2027-01-06',
+        { headers: autoHeaders });
+      const created = await req('/api/automation/exams',
+        { method: 'POST', headers: autoHeaders, body: examBody });
+      const duplicate = await req('/api/automation/exams',
+        { method: 'POST', headers: autoHeaders, body: examBody });
+      const readBack = await req('/api/automation/exams?child=ella&type=homework&date=2027-01-06',
+        { headers: autoHeaders });
+      const denied = await req('/api/automation/exams?child=ella&type=homework&date=2027-01-06');
+      const exam = readBack.json.exams?.[0] || {};
+      check('automation ecole : titres FR/HE exacts, creation idempotente, relecture live, cle requise',
+        before.status === 200 && before.json.exams.length === 0
+        && created.status === 200 && created.json.pushed === 0
+        && created.json.created.length === 1 && created.json.skipped.length === 0
+        && duplicate.status === 200 && duplicate.json.created.length === 0
+        && duplicate.json.skipped.length === 1 && duplicate.json.skipped[0].updated === false
+        && duplicate.json.skipped[0].id === created.json.created[0].id
+        && readBack.status === 200 && readBack.json.exams.length === 1
+        && exam.id === created.json.created[0].id
+        && exam.subjectFr === 'Anglais — présentation à rendre'
+        && exam.subjectHe === 'אנגלית — מצגת להגשה'
+        && exam.child.nameFr === 'Ella' && denied.status === 401,
+        JSON.stringify([before.json, created.json, duplicate.json, readBack.json]));
+      check('automation ecole : 6 janv. 08:00 Jerusalem, rappels 4 et 5 janv. 20:00 non envoyes',
+        exam.date === '2027-01-06' && exam.time === '08:00'
+        && exam.dueAtIso === '2027-01-06T06:00:00.000Z'
+        && exam.reminderSpecs.join(',') === 'd2,veille'
+        && exam.reminders.map((r) => r.kind + '@' + r.atIso).join(',')
+          === 'exam-d2@2027-01-04T18:00:00.000Z,exam-d1@2027-01-05T18:00:00.000Z'
+        && exam.reminders.every((r) => r.sent === false && r.attempts === 0)
+        && readBack.json.meta.sessions >= 0 && readBack.json.meta.pushSubscriptions >= 0,
+        JSON.stringify(exam));
+      await req('/api/exams/' + exam.id, { method: 'DELETE', token: adminToken });
     }
     check('app.js : bouton je m’en occupe + calendrier, sans dictée vocale',
       (appJs.text.match(/claimBtn:/g) || []).length === 2
