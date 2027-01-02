@@ -11,7 +11,7 @@ const ICONS = require('./icons');
 const { createStore, createSaver } = require('./storage');
 
 const PORT = process.env.PORT || 8080;
-const APP_VERSION = '2027-01-01-199';
+const APP_VERSION = '2027-01-02-200';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -3851,17 +3851,33 @@ async function api(req, res, url) {
     if (!automationAuthorized(req)) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
     if (method === 'GET') {
       const sourceKey = String(url.searchParams.get('sourceKey') || '').trim();
+      const id = String(url.searchParams.get('id') || '').trim();
       const dueAt = Number(url.searchParams.get('dueAt'));
+      const dueFrom = Number(url.searchParams.get('dueFrom'));
+      const dueTo = Number(url.searchParams.get('dueTo'));
       const titleFr = String(url.searchParams.get('titleFr') || '').trim();
       const titleHe = String(url.searchParams.get('titleHe') || '').trim();
-      if (!sourceKey && !(Number.isFinite(dueAt) && (titleFr || titleHe))) {
+      const titleContains = String(url.searchParams.get('titleContains') || '').trim();
+      if (!sourceKey && !id && !titleContains
+          && !(Number.isFinite(dueAt) && (titleFr || titleHe))) {
         return sendJson(res, 400, { ok: false, error: 'invalid' });
       }
-      const tasks = db.tasks.filter((task) => sourceKey
-        ? (task.sourceKey === sourceKey || task.seedKey === sourceKey)
-        : (task.dueAt === dueAt
+      const needle = normName(titleContains);
+      const tasks = db.tasks.filter((task) => {
+        if (sourceKey) return task.sourceKey === sourceKey || task.seedKey === sourceKey;
+        if (id) return task.id === id;
+        if (titleContains) {
+          const titles = [task.title, task.titles?.fr, task.titles?.he].filter(Boolean);
+          const titleHit = titles.some((title) => normName(title).includes(needle)
+            || title.includes(titleContains));
+          return titleHit
+            && (!Number.isFinite(dueFrom) || task.dueAt >= dueFrom)
+            && (!Number.isFinite(dueTo) || task.dueAt <= dueTo);
+        }
+        return task.dueAt === dueAt
           && ((titleFr && (task.title === titleFr || task.titles?.fr === titleFr))
-            || (titleHe && task.titles?.he === titleHe))));
+            || (titleHe && task.titles?.he === titleHe));
+      }).sort((a, b) => a.dueAt - b.dueAt).slice(0, 50);
       return sendJson(res, 200, { ok: true, tasks: tasks.map(automationTaskSummary), meta: automationTaskMeta() });
     }
     const titleFr = String(body.titleFr || '').trim().slice(0, 300);
@@ -3940,6 +3956,44 @@ async function api(req, res, url) {
     }
     return sendJson(res, 200, { ok: true, status: changed ? 'updated' : 'duplicate', pushed: 0,
       task: automationTaskSummary(task), meta: automationTaskMeta() });
+  }
+
+  /* Suppression ciblée d'une tâche dictée via Muse, quand יונתן
+     demande explicitement de l'enlever (ex. match reporté) : clé
+     automation requise, id exact + échéance exacte + fragment de
+     titre exacts, idempotent si déjà absente, aucune notification.
+     Les anniversaires restent réservés au Super admin dans l'app. */
+  const automationDeleteMatch = /^\/api\/automation\/tasks\/([^/]+)$/.exec(p);
+  if (automationDeleteMatch && method === 'DELETE') {
+    if (!automationAuthorized(req)) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+    const taskId = decodeURIComponent(automationDeleteMatch[1]);
+    const dueAt = Number(body.dueAt ?? url.searchParams.get('dueAt'));
+    const titleContains = String(body.titleContains || url.searchParams.get('titleContains') || '').trim();
+    if (!Number.isFinite(dueAt) || !titleContains) {
+      return sendJson(res, 400, { ok: false, error: 'invalid' });
+    }
+    const task = db.tasks.find((t) => t.id === taskId);
+    if (!task) {
+      return sendJson(res, 200, { ok: true, status: 'already-absent', pushed: 0,
+        deleted: null, remaining: 0, meta: automationTaskMeta() });
+    }
+    const titles = [task.title, task.titles?.fr, task.titles?.he].filter(Boolean);
+    const titleHit = titles.some((title) => normName(title).includes(normName(titleContains))
+      || title.includes(titleContains));
+    if (task.dueAt !== dueAt || !titleHit) {
+      return sendJson(res, 409, { ok: false, error: 'task-mismatch', pushed: 0,
+        task: automationTaskSummary(task), meta: automationTaskMeta() });
+    }
+    if (isBirthdayTask(task)) {
+      return sendJson(res, 403, { ok: false, error: 'superAdminOnly', pushed: 0,
+        task: automationTaskSummary(task), meta: automationTaskMeta() });
+    }
+    const deleted = automationTaskSummary(task);
+    db.tasks = db.tasks.filter((t) => t.id !== taskId);
+    await saveDb();
+    return sendJson(res, 200, { ok: true, status: 'deleted', pushed: 0,
+      deleted, remaining: db.tasks.filter((t) => t.id === taskId).length,
+      meta: automationTaskMeta() });
   }
 
   /* Completion ponctuelle demandee par un admin via Muse (ex. Ella a

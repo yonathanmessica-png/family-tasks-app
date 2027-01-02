@@ -1439,6 +1439,36 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         appJs.text.includes("reminderH3: '3h avant'")
         && appJs.text.includes("reminderH3: '3 שעות לפני'")
         && appJs.text.includes("['h3', 'checkH3']"));
+      const searched = await req('/api/automation/tasks?titleContains='
+        + encodeURIComponent('Hapoel Tel Aviv')
+        + '&dueFrom=' + (dictatedDue - 3600000) + '&dueTo=' + (dictatedDue + 3600000),
+        { headers: autoHeaders });
+      const deleteDenied = await req('/api/automation/tasks/' + created.json.task.id,
+        { method: 'DELETE', body: { dueAt: dictatedDue, titleContains: 'Hapoel Tel Aviv' } });
+      const deleteMismatch = await req('/api/automation/tasks/' + created.json.task.id,
+        { method: 'DELETE', headers: autoHeaders,
+          body: { dueAt: dictatedDue + 3600000, titleContains: 'Hapoel Tel Aviv' } });
+      const deleted = await req('/api/automation/tasks/' + created.json.task.id,
+        { method: 'DELETE', headers: autoHeaders,
+          body: { dueAt: dictatedDue, titleContains: 'Hapoel Tel Aviv' } });
+      const afterDelete = await req('/api/automation/tasks?sourceKey='
+        + encodeURIComponent(dictatedBody.sourceKey), { headers: autoHeaders });
+      const deleteAgain = await req('/api/automation/tasks/' + created.json.task.id,
+        { method: 'DELETE', headers: autoHeaders,
+          body: { dueAt: dictatedDue, titleContains: 'Hapoel Tel Aviv' } });
+      check('automation suppression tache dictee : recherche, cle requise, mismatch refuse, suppression idempotente sans push',
+        searched.status === 200 && searched.json.tasks.length === 1
+        && searched.json.tasks[0].id === created.json.task.id
+        && deleteDenied.status === 401
+        && deleteMismatch.status === 409
+        && deleted.status === 200 && deleted.json.status === 'deleted'
+        && deleted.json.pushed === 0 && deleted.json.remaining === 0
+        && deleted.json.deleted.id === created.json.task.id
+        && afterDelete.status === 200 && afterDelete.json.tasks.length === 0
+        && deleteAgain.status === 200 && deleteAgain.json.status === 'already-absent'
+        && deleteAgain.json.pushed === 0,
+        JSON.stringify([searched.json, deleteDenied.json, deleteMismatch.json,
+          deleted.json, afterDelete.json, deleteAgain.json]));
     }
     {
       const locDue = Date.now() + 3 * 86400000;
